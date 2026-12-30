@@ -124,27 +124,31 @@ class SettingsSubagentPageTest {
     private fun Content() {
         SettingsSubagentContent(
             subagentToolsEnabled = enabled,
-            subagentEnabledModels = configured,
-            subagentRecommendedModel = recommended,
-            enabledModels = globalModels,
-            modelAliases = mapOf(alpha to "Alpha", beta to "Beta", gamma to "Gamma"),
-            customProviders = emptyList<CustomProviderConfig>(),
+            models = SubagentModelSelection(
+                subagentEnabledModels = configured,
+                subagentRecommendedModel = recommended,
+                onAddModels = {
+                    additions += it
+                    configured = configured.orEmpty() + it
+                },
+                onRemoveModel = {
+                    removals += it
+                    configured = configured.orEmpty() - it
+                    if (recommended == it) recommended = null
+                },
+                onRecommendedModelChange = {
+                    recommendations += it
+                    recommended = it
+                },
+            ),
+            catalog = ModelCatalog(
+                enabledModels = globalModels,
+                modelAliases = mapOf(alpha to "Alpha", beta to "Beta", gamma to "Gamma"),
+                customProviders = emptyList<CustomProviderConfig>(),
+            ),
             onSubagentToolsEnabledChange = {
                 enableChanges += it
                 enabled = it
-            },
-            onAddModels = {
-                additions += it
-                configured = configured.orEmpty() + it
-            },
-            onRemoveModel = {
-                removals += it
-                configured = configured.orEmpty() - it
-                if (recommended == it) recommended = null
-            },
-            onRecommendedModelChange = {
-                recommendations += it
-                recommended = it
             },
             onBack = { backs++ },
             capsuleDisplayMode = capsuleMode,

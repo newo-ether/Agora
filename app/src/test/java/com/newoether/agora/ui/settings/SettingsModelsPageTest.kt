@@ -172,7 +172,8 @@ class SettingsModelsPageTest {
 
     @Test
     fun `both model editors keep provider choice local until the explicit save action`() {
-        val page = sourceFile("app/src/main/java/com/newoether/agora/ui/settings/SettingsModelsPage.kt")
+        val page = sourceFile("app/src/main/java/com/newoether/agora/ui/settings/SettingsModelsPage.kt") +
+            sourceFile("app/src/main/java/com/newoether/agora/ui/settings/ManualModelDraft.kt")
         assertEquals(2, Regex("ModelProviderNameSwitch\\(showProviderName\\)").findAll(page).count())
         assertEquals(3, Regex("showProviderName = showProviderName,").findAll(page).count())
         val rename = page.substringAfter("showModelAliasDialog?.let { model ->")

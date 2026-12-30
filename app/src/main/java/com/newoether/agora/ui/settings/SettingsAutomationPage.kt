@@ -139,27 +139,7 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         floatingActionButton = { if (showDocFab) DocumentationFab("automation.md") }
     ) {
         SettingsGroupColumn(modifier = Modifier.fillMaxWidth()) {
-            SettingsGroup(
-                title = stringResource(R.string.settings_group_tools),
-                items = listOf({
-                    SettingsItem(
-                        headlineContent = { Text(stringResource(R.string.automation_ai_tools)) },
-                        supportingContent = { Text(stringResource(R.string.automation_ai_tools_desc)) },
-                        leadingContent = {
-                            Icon(Icons.Rounded.Repeat, null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = toolsEnabled,
-                                onCheckedChange = viewModel.settings.automation.automationToolsEnabled::set,
-                            )
-                        },
-                        modifier = Modifier.clickable {
-                            viewModel.settings.automation.automationToolsEnabled.set(!toolsEnabled)
-                        },
-                    )
-                }),
-            )
+            AutomationToolsGroup(toolsEnabled, viewModel.settings.automation.automationToolsEnabled::set)
 
             SettingsGroup(
                 title = stringResource(R.string.automation_background_execution),
@@ -257,3 +237,31 @@ fun SettingsAutomationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
 private fun canScheduleExactAlarms(alarmManager: AlarmManager): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+
+@Composable
+private fun AutomationToolsGroup(
+    toolsEnabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.settings_group_tools),
+        items = listOf({
+            SettingsItem(
+                headlineContent = { Text(stringResource(R.string.automation_ai_tools)) },
+                supportingContent = { Text(stringResource(R.string.automation_ai_tools_desc)) },
+                leadingContent = {
+                    Icon(Icons.Rounded.Repeat, null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Switch(
+                        checked = toolsEnabled,
+                        onCheckedChange = onEnabledChange,
+                    )
+                },
+                modifier = Modifier.clickable {
+                    onEnabledChange(!toolsEnabled)
+                },
+            )
+        }),
+    )
+}

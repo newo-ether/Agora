@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.DEFAULT_SUBAGENT_MAX_CONCURRENT
 import com.newoether.agora.data.DEFAULT_SUBAGENT_MAX_TOTAL
 import com.newoether.agora.data.SUBAGENT_MAX_CONCURRENT_RANGE
@@ -67,59 +65,61 @@ fun SettingsSubagentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     SettingsSubagentContent(
         subagentToolsEnabled = subagentToolsEnabled,
-        subagentEnabledModels = subagentEnabledModels,
-        subagentRecommendedModel = subagentRecommendedModel,
-        enabledModels = enabledModels,
-        modelAliases = modelAliases,
-        customProviders = customProviders,
+        models = SubagentModelSelection(
+            subagentEnabledModels = subagentEnabledModels,
+            subagentRecommendedModel = subagentRecommendedModel,
+            onAddModels = viewModel.settings.models::addSubagentModels,
+            onRemoveModel = viewModel.settings.models::removeSubagentModel,
+            onRecommendedModelChange = viewModel.settings.models::setSubagentRecommendedModel,
+        ),
+        catalog = ModelCatalog(
+            enabledModels = enabledModels,
+            modelAliases = modelAliases,
+            customProviders = customProviders,
+        ),
         onSubagentToolsEnabledChange = viewModel.settings.automation.subagentToolsEnabled::set,
-        onAddModels = viewModel.settings.models::addSubagentModels,
-        onRemoveModel = viewModel.settings.models::removeSubagentModel,
-        onRecommendedModelChange = viewModel.settings.models::setSubagentRecommendedModel,
         onBack = onBack,
         capsuleDisplayMode = capsuleDisplayMode,
         onCapsuleDisplayModeChange = viewModel.settings.appearance.subagentCapsuleDisplayMode::set,
-        subagentMaxTotal = subagentMaxTotal,
-        subagentMaxConcurrent = subagentMaxConcurrent,
-        onSubagentMaxTotalChange = viewModel.settings.automation.subagentMaxTotal::set,
-        onSubagentMaxConcurrentChange = viewModel.settings.automation.subagentMaxConcurrent::set,
+        limits = SubagentLimits(
+            subagentMaxTotal = subagentMaxTotal,
+            subagentMaxConcurrent = subagentMaxConcurrent,
+            onSubagentMaxTotalChange = viewModel.settings.automation.subagentMaxTotal::set,
+            onSubagentMaxConcurrentChange = viewModel.settings.automation.subagentMaxConcurrent::set,
+        ),
         subagentDeleteEnabled = subagentDeleteEnabled,
         onSubagentDeleteEnabledChange = viewModel.settings.automation.subagentDeleteEnabled::set,
     )
 }
 
+internal class SubagentModelSelection(
+    val subagentEnabledModels: Set<String>?,
+    val subagentRecommendedModel: String?,
+    val onAddModels: (Set<String>) -> Unit,
+    val onRemoveModel: (String) -> Unit,
+    val onRecommendedModelChange: (String?) -> Unit,
+)
+
+internal class SubagentLimits(
+    val subagentMaxTotal: Int = DEFAULT_SUBAGENT_MAX_TOTAL,
+    val subagentMaxConcurrent: Int = DEFAULT_SUBAGENT_MAX_CONCURRENT,
+    val onSubagentMaxTotalChange: (Int) -> Unit = {},
+    val onSubagentMaxConcurrentChange: (Int) -> Unit = {},
+)
+
 @Composable
 internal fun SettingsSubagentContent(
     subagentToolsEnabled: Boolean,
-    subagentEnabledModels: Set<String>?,
-    subagentRecommendedModel: String?,
-    enabledModels: Set<String>,
-    modelAliases: Map<String, String>,
-    customProviders: List<CustomProviderConfig>,
+    catalog: ModelCatalog,
+    models: SubagentModelSelection,
+    limits: SubagentLimits = SubagentLimits(),
     onSubagentToolsEnabledChange: (Boolean) -> Unit,
-    onAddModels: (Set<String>) -> Unit,
-    onRemoveModel: (String) -> Unit,
-    onRecommendedModelChange: (String?) -> Unit,
     onBack: () -> Unit,
     capsuleDisplayMode: String = SubagentCapsuleDisplayModes.DEFAULT,
     onCapsuleDisplayModeChange: (String) -> Unit = {},
-    subagentMaxTotal: Int = DEFAULT_SUBAGENT_MAX_TOTAL,
-    subagentMaxConcurrent: Int = DEFAULT_SUBAGENT_MAX_CONCURRENT,
-    onSubagentMaxTotalChange: (Int) -> Unit = {},
-    onSubagentMaxConcurrentChange: (Int) -> Unit = {},
     subagentDeleteEnabled: Boolean = false,
     onSubagentDeleteEnabledChange: (Boolean) -> Unit = {},
 ) {
-    val allowedModels = remember(subagentEnabledModels, enabledModels) {
-        subagentEnabledModels.orEmpty().intersect(enabledModels).sorted()
-    }
-    val availableToAdd = remember(enabledModels, allowedModels) {
-        (enabledModels - allowedModels.toSet()).sorted()
-    }
-    val recommendedModel = subagentRecommendedModel?.takeIf { it in allowedModels }
-    var showRecommendedDialog by remember(subagentToolsEnabled) { mutableStateOf(false) }
-    var showAddDialog by remember(subagentToolsEnabled) { mutableStateOf(false) }
-    var showMenuForModel by remember(subagentToolsEnabled) { mutableStateOf<String?>(null) }
     val displayMode = SubagentCapsuleDisplayModes.normalize(capsuleDisplayMode)
     val displayOptions = listOf(
         SubagentCapsuleDisplayModes.INDIVIDUAL to R.string.subagents_capsule_display_individual,
@@ -156,139 +156,7 @@ internal fun SettingsSubagentContent(
                 },
             )
             if (subagentToolsEnabled) {
-                SettingsGroup(
-                    title = stringResource(R.string.subagents_recommended_model_title),
-                    items = listOf {
-                        val providerName = recommendedModel?.let {
-                            providerDisplayName(ModelId.parse(it).providerName, customProviders)
-                        }
-                        SettingsItem(
-                            headlineContent = {
-                                Text(
-                                    recommendedModel?.let {
-                                        modelAliasDisplayName(it, modelAliases, customProviders)
-                                    } ?: stringResource(R.string.subagents_no_recommended_model),
-                                    color = if (recommendedModel == null) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else MaterialTheme.colorScheme.onSurface,
-                                )
-                            },
-                            supportingContent = providerName?.let { provider ->
-                                {
-                                    Text(
-                                        provider,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    )
-                                }
-                            },
-                            leadingContent = { SubagentModelIcon(providerName) },
-                            modifier = Modifier
-                                .testTag("subagent-recommended-model")
-                                .heightIn(min = 64.dp)
-                                .clickable(enabled = allowedModels.isNotEmpty()) {
-                                    showRecommendedDialog = true
-                                },
-                        )
-                    },
-                )
-                SettingsGroup(
-                    title = stringResource(R.string.subagents_model_list_title),
-                    items = buildList {
-                        if (allowedModels.isEmpty()) {
-                            add {
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(
-                                            stringResource(R.string.subagents_no_models),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            stringResource(R.string.subagents_no_models_desc),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        )
-                                    },
-                                    leadingContent = { SubagentModelIcon(null) },
-                                    modifier = Modifier.heightIn(min = 64.dp),
-                                )
-                            }
-                        }
-                        for (model in allowedModels) {
-                            add {
-                                val providerName = providerDisplayName(
-                                    ModelId.parse(model).providerName,
-                                    customProviders,
-                                )
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(modelAliasDisplayName(model, modelAliases, customProviders))
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            providerName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        )
-                                    },
-                                    leadingContent = { SubagentModelIcon(providerName) },
-                                    trailingContent = {
-                                        Box {
-                                            IconButton(
-                                                onClick = { showMenuForModel = model },
-                                                modifier = Modifier.size(24.dp),
-                                            ) {
-                                                Icon(
-                                                    Icons.Rounded.MoreVert,
-                                                    contentDescription = stringResource(R.string.options),
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                            AgoraDropdownMenu(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                                expanded = showMenuForModel == model,
-                                                onDismissRequest = { showMenuForModel = null },
-                                            ) {
-                                                AgoraDropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            stringResource(R.string.delete),
-                                                            color = MaterialTheme.colorScheme.error,
-                                                        )
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Rounded.Delete,
-                                                            null,
-                                                            tint = MaterialTheme.colorScheme.error,
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        showMenuForModel = null
-                                                        onRemoveModel(model)
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .testTag("subagent-model:$model")
-                                        .clickable { showMenuForModel = model },
-                                )
-                            }
-                        }
-                        if (availableToAdd.isNotEmpty()) {
-                            add {
-                                SettingsAddItem(
-                                    label = stringResource(R.string.subagents_add_models),
-                                    onClick = { showAddDialog = true },
-                                )
-                            }
-                        }
-                    },
-                )
+                SubagentModelGroups(catalog, models)
             }
             SettingsGroup(
                 title = stringResource(R.string.subagents_capsule_display_title),
@@ -305,165 +173,349 @@ internal fun SettingsSubagentContent(
                     }
                 },
             )
-            SettingsGroup(
-                title = stringResource(R.string.subagents_limits_title),
-                items = listOf(
-                    {
-                        SubagentLimitSlider(
-                            value = subagentMaxTotal,
-                            valueRange = SUBAGENT_MAX_TOTAL_RANGE,
-                            title = R.string.subagents_max_total,
-                            description = R.string.subagents_max_total_desc,
-                            onValueChange = onSubagentMaxTotalChange,
-                            modifier = Modifier.testTag("subagent-max-total"),
-                        )
-                    },
-                    {
-                        SubagentLimitSlider(
-                            value = subagentMaxConcurrent,
-                            valueRange = SUBAGENT_MAX_CONCURRENT_RANGE.first..minOf(
-                                SUBAGENT_MAX_CONCURRENT_RANGE.last,
-                                subagentMaxTotal.coerceIn(SUBAGENT_MAX_TOTAL_RANGE),
-                            ),
-                            title = R.string.subagents_max_concurrent,
-                            description = R.string.subagents_max_concurrent_desc,
-                            onValueChange = onSubagentMaxConcurrentChange,
-                            modifier = Modifier.testTag("subagent-max-concurrent"),
-                        )
-                    },
-                ),
-            )
+            SubagentLimitGroup(limits)
         }
     }
+}
 
-    if (subagentToolsEnabled && showRecommendedDialog) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { showRecommendedDialog = false },
-            title = {
-                Text(
-                    stringResource(R.string.subagents_recommended_model_title),
-                    fontWeight = FontWeight.Bold,
+@Composable
+private fun SubagentLimitGroup(
+    limits: SubagentLimits,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.subagents_limits_title),
+        items = listOf(
+            {
+                SubagentLimitSlider(
+                    value = limits.subagentMaxTotal,
+                    valueRange = SUBAGENT_MAX_TOTAL_RANGE,
+                    title = R.string.subagents_max_total,
+                    description = R.string.subagents_max_total_desc,
+                    onValueChange = limits.onSubagentMaxTotalChange,
+                    modifier = Modifier.testTag("subagent-max-total"),
                 )
             },
-            text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    item(key = "no-preference") {
-                        SettingsItem(
-                            headlineContent = {
-                                Text(stringResource(R.string.subagents_no_recommended_model))
-                            },
-                            leadingContent = {
-                                RadioButton(
-                                    selected = recommendedModel == null,
-                                    onClick = {
-                                        onRecommendedModelChange(null)
-                                        showRecommendedDialog = false
-                                    },
-                                )
-                            },
-                            modifier = Modifier.optionClickable {
-                                onRecommendedModelChange(null)
-                                showRecommendedDialog = false
-                            },
-                        )
-                    }
-                    items(allowedModels, key = { it }) { model ->
-                        SettingsItem(
-                            headlineContent = {
-                                Text(
-                                    modelAliasDisplayName(model, modelAliases, customProviders),
-                                    fontWeight = if (recommendedModel == model) {
-                                        FontWeight.Bold
-                                    } else FontWeight.Normal,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    providerDisplayName(ModelId.parse(model).providerName, customProviders),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            },
-                            leadingContent = {
-                                RadioButton(
-                                    selected = recommendedModel == model,
-                                    onClick = {
-                                        onRecommendedModelChange(model)
-                                        showRecommendedDialog = false
-                                    },
-                                )
-                            },
-                            modifier = Modifier.optionClickable {
-                                onRecommendedModelChange(model)
-                                showRecommendedDialog = false
-                            },
-                        )
-                    }
-                }
+            {
+                SubagentLimitSlider(
+                    value = limits.subagentMaxConcurrent,
+                    valueRange = SUBAGENT_MAX_CONCURRENT_RANGE.first..minOf(
+                        SUBAGENT_MAX_CONCURRENT_RANGE.last,
+                        limits.subagentMaxTotal.coerceIn(SUBAGENT_MAX_TOTAL_RANGE),
+                    ),
+                    title = R.string.subagents_max_concurrent,
+                    description = R.string.subagents_max_concurrent_desc,
+                    onValueChange = limits.onSubagentMaxConcurrentChange,
+                    modifier = Modifier.testTag("subagent-max-concurrent"),
+                )
             },
-            confirmButton = {
-                TextButton(onClick = { showRecommendedDialog = false }) {
-                    Text(stringResource(R.string.provider_cancel))
-                }
-            },
-        )
-    }
+        ),
+    )
+}
 
-    if (subagentToolsEnabled && showAddDialog) {
-        var selected by remember { mutableStateOf(emptySet<String>()) }
-        val selectedAvailable = selected.intersect(availableToAdd.toSet())
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { showAddDialog = false },
-            title = {
-                Text(stringResource(R.string.subagents_add_models_title), fontWeight = FontWeight.Bold)
-            },
-            text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    items(availableToAdd, key = { it }) { model ->
-                        val checked = model in selected
-                        SettingsItem(
-                            headlineContent = {
-                                Text(modelAliasDisplayName(model, modelAliases, customProviders))
-                            },
-                            supportingContent = {
-                                Text(
-                                    providerDisplayName(ModelId.parse(model).providerName, customProviders),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            },
-                            leadingContent = {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = {
-                                        selected = if (checked) selected - model else selected + model
-                                    },
-                                )
-                            },
-                            modifier = Modifier.optionClickable {
-                                selected = if (checked) selected - model else selected + model
-                            },
+@Composable
+private fun SubagentModelGroups(
+    catalog: ModelCatalog,
+    models: SubagentModelSelection,
+) {
+    val (enabledModels, modelAliases, customProviders) = catalog
+    val subagentEnabledModels = models.subagentEnabledModels
+    val subagentRecommendedModel = models.subagentRecommendedModel
+    val allowedModels = remember(subagentEnabledModels, enabledModels) {
+        subagentEnabledModels.orEmpty().intersect(enabledModels).sorted()
+    }
+    val availableToAdd = remember(enabledModels, allowedModels) {
+        (enabledModels - allowedModels.toSet()).sorted()
+    }
+    val recommendedModel = subagentRecommendedModel?.takeIf { it in allowedModels }
+    var showRecommendedDialog by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showMenuForModel by remember { mutableStateOf<String?>(null) }
+    SettingsGroup(
+        title = stringResource(R.string.subagents_recommended_model_title),
+        items = listOf {
+            val providerName = recommendedModel?.let {
+                providerDisplayName(ModelId.parse(it).providerName, customProviders)
+            }
+            SettingsItem(
+                headlineContent = {
+                    Text(
+                        recommendedModel?.let {
+                            modelAliasDisplayName(it, modelAliases, customProviders)
+                        } ?: stringResource(R.string.subagents_no_recommended_model),
+                        color = if (recommendedModel == null) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else MaterialTheme.colorScheme.onSurface,
+                    )
+                },
+                supportingContent = providerName?.let { provider ->
+                    {
+                        Text(
+                            provider,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onAddModels(selectedAvailable)
-                        showAddDialog = false
+                },
+                leadingContent = { SubagentModelIcon(providerName) },
+                modifier = Modifier
+                    .testTag("subagent-recommended-model")
+                    .heightIn(min = 64.dp)
+                    .clickable(enabled = allowedModels.isNotEmpty()) {
+                        showRecommendedDialog = true
                     },
-                ) {
-                    Text(stringResource(R.string.provider_add))
+            )
+        },
+    )
+    SettingsGroup(
+        title = stringResource(R.string.subagents_model_list_title),
+        items = buildList {
+            if (allowedModels.isEmpty()) {
+                add {
+                    SettingsItem(
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.subagents_no_models),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.subagents_no_models_desc),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
+                        },
+                        leadingContent = { SubagentModelIcon(null) },
+                        modifier = Modifier.heightIn(min = 64.dp),
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text(stringResource(R.string.provider_cancel))
+            }
+            for (model in allowedModels) {
+                add {
+                    val providerName = providerDisplayName(
+                        ModelId.parse(model).providerName,
+                        customProviders,
+                    )
+                    SettingsItem(
+                        headlineContent = {
+                            Text(modelAliasDisplayName(model, modelAliases, customProviders))
+                        },
+                        supportingContent = {
+                            Text(
+                                providerName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            )
+                        },
+                        leadingContent = { SubagentModelIcon(providerName) },
+                        trailingContent = {
+                            Box {
+                                IconButton(
+                                    onClick = { showMenuForModel = model },
+                                    modifier = Modifier.size(24.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.options),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                AgoraDropdownMenu(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    tonalElevation = 16.dp,
+                                    expanded = showMenuForModel == model,
+                                    onDismissRequest = { showMenuForModel = null },
+                                ) {
+                                    AgoraDropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(R.string.delete),
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Rounded.Delete,
+                                                null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
+                                        },
+                                        onClick = {
+                                            showMenuForModel = null
+                                            models.onRemoveModel(model)
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .testTag("subagent-model:$model")
+                            .clickable { showMenuForModel = model },
+                    )
                 }
-            },
-        )
+            }
+            if (availableToAdd.isNotEmpty()) {
+                add {
+                    SettingsAddItem(
+                        label = stringResource(R.string.subagents_add_models),
+                        onClick = { showAddDialog = true },
+                    )
+                }
+            }
+        },
+    )
+
+    if (showRecommendedDialog) {
+        RecommendedModelDialog(catalog, allowedModels, recommendedModel, models.onRecommendedModelChange) {
+            showRecommendedDialog = false
+        }
     }
+    if (showAddDialog) {
+        AddSubagentModelsDialog(catalog, availableToAdd, models.onAddModels) { showAddDialog = false }
+    }
+}
+
+@Composable
+private fun RecommendedModelDialog(
+    catalog: ModelCatalog,
+    allowedModels: List<String>,
+    recommendedModel: String?,
+    onRecommendedModelChange: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val (_, modelAliases, customProviders) = catalog
+    AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = { onDismiss() },
+        title = {
+            Text(
+                stringResource(R.string.subagents_recommended_model_title),
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                item(key = "no-preference") {
+                    SettingsItem(
+                        headlineContent = {
+                            Text(stringResource(R.string.subagents_no_recommended_model))
+                        },
+                        leadingContent = {
+                            RadioButton(
+                                selected = recommendedModel == null,
+                                onClick = {
+                                    onRecommendedModelChange(null)
+                                    onDismiss()
+                                },
+                            )
+                        },
+                        modifier = Modifier.optionClickable {
+                            onRecommendedModelChange(null)
+                            onDismiss()
+                        },
+                    )
+                }
+                items(allowedModels, key = { it }) { model ->
+                    SettingsItem(
+                        headlineContent = {
+                            Text(
+                                modelAliasDisplayName(model, modelAliases, customProviders),
+                                fontWeight = if (recommendedModel == model) {
+                                    FontWeight.Bold
+                                } else FontWeight.Normal,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                providerDisplayName(ModelId.parse(model).providerName, customProviders),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        },
+                        leadingContent = {
+                            RadioButton(
+                                selected = recommendedModel == model,
+                                onClick = {
+                                    onRecommendedModelChange(model)
+                                    onDismiss()
+                                },
+                            )
+                        },
+                        modifier = Modifier.optionClickable {
+                            onRecommendedModelChange(model)
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDismiss() }) {
+                Text(stringResource(R.string.provider_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddSubagentModelsDialog(
+    catalog: ModelCatalog,
+    availableToAdd: List<String>,
+    onAddModels: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val (_, modelAliases, customProviders) = catalog
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    val selectedAvailable = selected.intersect(availableToAdd.toSet())
+    AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = { onDismiss() },
+        title = {
+            Text(stringResource(R.string.subagents_add_models_title), fontWeight = FontWeight.Bold)
+        },
+        text = {
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(availableToAdd, key = { it }) { model ->
+                    val checked = model in selected
+                    SettingsItem(
+                        headlineContent = {
+                            Text(modelAliasDisplayName(model, modelAliases, customProviders))
+                        },
+                        supportingContent = {
+                            Text(
+                                providerDisplayName(ModelId.parse(model).providerName, customProviders),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        },
+                        leadingContent = {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = {
+                                    selected = if (checked) selected - model else selected + model
+                                },
+                            )
+                        },
+                        modifier = Modifier.optionClickable {
+                            selected = if (checked) selected - model else selected + model
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onAddModels(selectedAvailable)
+                    onDismiss()
+                },
+            ) {
+                Text(stringResource(R.string.provider_add))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDismiss() }) {
+                Text(stringResource(R.string.provider_cancel))
+            }
+        },
+    )
 }
 
 @Composable

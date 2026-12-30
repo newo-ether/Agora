@@ -68,20 +68,26 @@ class SettingsSubagentLimitsTest {
     ) {
         SettingsSubagentContent(
             subagentToolsEnabled = false,
-            subagentEnabledModels = null,
-            subagentRecommendedModel = null,
-            enabledModels = emptySet(),
-            modelAliases = emptyMap(),
-            customProviders = emptyList(),
+            models = SubagentModelSelection(
+                subagentEnabledModels = null,
+                subagentRecommendedModel = null,
+                onAddModels = {},
+                onRemoveModel = {},
+                onRecommendedModelChange = {},
+            ),
+            catalog = ModelCatalog(
+                enabledModels = emptySet(),
+                modelAliases = emptyMap(),
+                customProviders = emptyList(),
+            ),
             onSubagentToolsEnabledChange = {},
-            onAddModels = {},
-            onRemoveModel = {},
-            onRecommendedModelChange = {},
             onBack = {},
-            subagentMaxTotal = maxTotal,
-            subagentMaxConcurrent = maxConcurrent,
-            onSubagentMaxTotalChange = onTotalChange,
-            onSubagentMaxConcurrentChange = onConcurrentChange,
+            limits = SubagentLimits(
+                subagentMaxTotal = maxTotal,
+                subagentMaxConcurrent = maxConcurrent,
+                onSubagentMaxTotalChange = onTotalChange,
+                onSubagentMaxConcurrentChange = onConcurrentChange,
+            ),
         )
     }
 

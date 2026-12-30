@@ -315,10 +315,12 @@ private fun PeerChatList(
         refreshing = refreshing,
         onRefresh = { user -> refreshing = user; generation++ },
         onBack = onBack,
-        records = records,
-        pending = pending,
-        onDetails = { details = it },
-        onEmptyTrash = { emptyRequest = it },
+        management = PeerManagement(
+            records = records,
+            pending = pending,
+            onDetails = { details = it },
+            onEmptyTrash = { emptyRequest = it },
+        ),
         onChange = { id, share ->
             if (busy[id] != true && peer.state.value.paired) {
                 busy[id] = true
@@ -338,6 +340,13 @@ private fun PeerChatList(
     )
 }
 
+internal class PeerManagement(
+    val records: List<PeerRecord> = emptyList(),
+    val pending: Set<String> = emptySet(),
+    val onDetails: (PeerRecord) -> Unit = {},
+    val onEmptyTrash: (List<PeerRecord>) -> Unit = {},
+)
+
 @Composable
 internal fun PeerChatContent(
     conversations: List<ChatConversation>?,
@@ -349,12 +358,13 @@ internal fun PeerChatContent(
     onRefresh: (Boolean) -> Unit,
     onBack: () -> Unit,
     onChange: (String, Boolean) -> Unit,
-    records: List<PeerRecord> = emptyList(),
-    pending: Set<String> = emptySet(),
-    onDetails: (PeerRecord) -> Unit = {},
-    onEmptyTrash: (List<PeerRecord>) -> Unit = {},
+    management: PeerManagement,
     header: @Composable () -> Unit,
 ) {
+    val records = management.records
+    val pending = management.pending
+    val onDetails = management.onDetails
+    val onEmptyTrash = management.onEmptyTrash
     var query by remember(paired) { mutableStateOf("") }
     var sharedOnly by remember(paired) { mutableStateOf(false) }
     val latestRefresh by rememberUpdatedState(onRefresh)

@@ -109,7 +109,6 @@ internal fun SettingsDeveloperCapturePage(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val motionPolicy = LocalAgoraMotionPolicy.current
     val scope = rememberCoroutineScope()
     val listState = rememberSettingsLazyListState()
     val snapshot by DeveloperDiagnostics.snapshots.collectAsState()
@@ -139,14 +138,7 @@ internal fun SettingsDeveloperCapturePage(
     var viewMode by rememberSaveable { mutableStateOf(CaptureViewMode.SUMMARY) }
     var selectedEvent by remember { mutableStateOf<DiagnosticEvent?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
-    var showActionsMenu by remember { mutableStateOf(false) }
-    val hasCaptureData = snapshot.hasCaptureData()
     val chooserTitle = stringResource(R.string.developer_options_export_share_title)
-    val playLabel = stringResource(R.string.developer_options_capture_play)
-    val pauseLabel = stringResource(R.string.developer_options_capture_pause)
-    val scrollUpLabel = stringResource(R.string.developer_options_capture_scroll_to_top)
-    val scrollDownLabel = stringResource(R.string.developer_options_capture_scroll_to_bottom)
-    val moreActionsLabel = stringResource(R.string.developer_options_capture_more_actions)
 
     fun requestDirectionalScroll(toTop: Boolean) {
         scope.launch {
@@ -228,205 +220,29 @@ internal fun SettingsDeveloperCapturePage(
         )
     }
 
-    val captureRunning = snapshot.state == DiagnosticCaptureState.RUNNING
-    val captureActionLabel = if (captureRunning) pauseLabel else playLabel
 
     CollapsingSettingsLazyScaffold(
         title = stringResource(R.string.developer_options_capture),
         onBack = onBack,
         listState = listState,
         actions = {
-            Box {
-                CaptureTooltip(label = moreActionsLabel) {
-                    IconButton(onClick = { showActionsMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = moreActionsLabel,
-                        )
-                    }
-                }
-                AgoraDropdownMenu(
-                    expanded = showActionsMenu,
-                    onDismissRequest = { showActionsMenu = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 16.dp,
-                ) {
-                    AgoraDropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.developer_options_clear_diagnostics_action,
-                                ),
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null)
-                        },
-                        enabled = hasCaptureData,
-                        onClick = {
-                            showActionsMenu = false
-                            showClearConfirmation = true
-                        },
-                    )
-                    CaptureExportMenuItem(
-                        label = stringResource(
-                            R.string.developer_options_capture_export_redacted_json,
-                        ),
-                        enabled = hasCaptureData,
-                        onClick = {
-                            showActionsMenu = false
-                            scope.launch {
-                                exportCapture(
-                                    context = context,
-                                    format = DiagnosticExportFormat.REDACTED_JSON,
-                                    chooserTitle = chooserTitle,
-                                    onExportFailed = onExportFailed,
-                                )
-                            }
-                        },
-                    )
-                    CaptureExportMenuItem(
-                        label = stringResource(
-                            R.string.developer_options_capture_export_summary_text,
-                        ),
-                        enabled = hasCaptureData,
-                        onClick = {
-                            showActionsMenu = false
-                            scope.launch {
-                                exportCapture(
-                                    context = context,
-                                    format = DiagnosticExportFormat.SUMMARY_TEXT,
-                                    chooserTitle = chooserTitle,
-                                    onExportFailed = onExportFailed,
-                                )
-                            }
-                        },
-                    )
-                }
-            }
+            CaptureSettingsMenu(
+                snapshot.hasCaptureData(),
+                onClear = { showClearConfirmation = true },
+                onExport = { format ->
+                    scope.launch { exportCapture(context, format, chooserTitle, onExportFailed) }
+                },
+            )
         },
         floatingActionButton = {
-            val captureActionEnabled = !snapshot.capacityLimitReached
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = 24.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    AnimatedVisibility(
-                        visible = hasNavigableEvents && canScrollUp,
-                        enter = if (motionPolicy.allowSpatialTransitions) {
-                            fadeIn(tween(CaptureCrossfadeDurationMillis)) +
-                                expandVertically(tween(CaptureCrossfadeDurationMillis))
-                        } else {
-                            fadeIn(tween(CaptureCrossfadeDurationMillis))
-                        },
-                        exit = if (motionPolicy.allowSpatialTransitions) {
-                            fadeOut(tween(CaptureCrossfadeDurationMillis)) +
-                                shrinkVertically(tween(CaptureCrossfadeDurationMillis))
-                        } else {
-                            fadeOut(tween(CaptureCrossfadeDurationMillis))
-                        },
-                    ) {
-                        Box(modifier = Modifier.padding(bottom = 12.dp)) {
-                            CaptureTooltip(label = scrollUpLabel) {
-                                SmallFloatingActionButton(
-                                    onClick = { requestDirectionalScroll(toTop = true) },
-                                    shape = CircleShape,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowUp,
-                                        contentDescription = scrollUpLabel,
-                                    )
-                                }
-                            }
-                        }
+            CaptureControls(
+                snapshot, hasNavigableEvents, canScrollUp, canScrollDown, ::requestDirectionalScroll,
+                onToggle = { running ->
+                    scope.launch {
+                        if (running) DeveloperDiagnostics.pauseCapture() else DeveloperDiagnostics.startCapture()
                     }
-                    AnimatedVisibility(
-                        visible = hasNavigableEvents && canScrollDown,
-                        enter = if (motionPolicy.allowSpatialTransitions) {
-                            fadeIn(tween(CaptureCrossfadeDurationMillis)) +
-                                expandVertically(tween(CaptureCrossfadeDurationMillis))
-                        } else {
-                            fadeIn(tween(CaptureCrossfadeDurationMillis))
-                        },
-                        exit = if (motionPolicy.allowSpatialTransitions) {
-                            fadeOut(tween(CaptureCrossfadeDurationMillis)) +
-                                shrinkVertically(tween(CaptureCrossfadeDurationMillis))
-                        } else {
-                            fadeOut(tween(CaptureCrossfadeDurationMillis))
-                        },
-                    ) {
-                        Box(modifier = Modifier.padding(bottom = 12.dp)) {
-                            CaptureTooltip(label = scrollDownLabel) {
-                                SmallFloatingActionButton(
-                                    onClick = { requestDirectionalScroll(toTop = false) },
-                                    shape = CircleShape,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = scrollDownLabel,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    CaptureTooltip(label = captureActionLabel) {
-                        FloatingActionButton(
-                            onClick = {
-                                if (captureActionEnabled) {
-                                    scope.launch {
-                                        if (captureRunning) {
-                                            DeveloperDiagnostics.pauseCapture()
-                                        } else {
-                                            DeveloperDiagnostics.startCapture()
-                                        }
-                                    }
-                                }
-                            },
-                            modifier = if (captureActionEnabled) {
-                                Modifier
-                            } else {
-                                Modifier.semantics { disabled() }
-                            },
-                            shape = CircleShape,
-                            containerColor = if (captureActionEnabled) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            contentColor = if (captureActionEnabled) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        ) {
-                            Crossfade(
-                                targetState = captureRunning,
-                                animationSpec = tween(CaptureCrossfadeDurationMillis),
-                                label = "capturePlayPause",
-                            ) { running ->
-                                val label = if (running) pauseLabel else playLabel
-                                Icon(
-                                    imageVector = if (running) {
-                                        Icons.Rounded.Pause
-                                    } else {
-                                        Icons.Rounded.PlayArrow
-                                    },
-                                    contentDescription = label,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+                },
+            )
         },
     ) {
         item(key = "capture-header") {
@@ -768,5 +584,202 @@ private suspend fun shareDiagnosticCapture(
         val chooser = Intent.createChooser(sendIntent, chooserTitle)
         if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
+    }
+}
+
+@Composable
+private fun CaptureSettingsMenu(
+    hasCaptureData: Boolean,
+    onClear: () -> Unit,
+    onExport: (DiagnosticExportFormat) -> Unit,
+) {
+    var showActionsMenu by remember { mutableStateOf(false) }
+    val moreActionsLabel = stringResource(R.string.developer_options_capture_more_actions)
+    Box {
+        CaptureTooltip(label = moreActionsLabel) {
+            IconButton(onClick = { showActionsMenu = true }) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = moreActionsLabel,
+                )
+            }
+        }
+        AgoraDropdownMenu(
+            expanded = showActionsMenu,
+            onDismissRequest = { showActionsMenu = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 16.dp,
+        ) {
+            AgoraDropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.developer_options_clear_diagnostics_action,
+                        ),
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null)
+                },
+                enabled = hasCaptureData,
+                onClick = {
+                    showActionsMenu = false
+                    onClear()
+                },
+            )
+            CaptureExportMenuItem(
+                label = stringResource(
+                    R.string.developer_options_capture_export_redacted_json,
+                ),
+                enabled = hasCaptureData,
+                onClick = {
+                    showActionsMenu = false
+                    onExport(DiagnosticExportFormat.REDACTED_JSON)
+                },
+            )
+            CaptureExportMenuItem(
+                label = stringResource(
+                    R.string.developer_options_capture_export_summary_text,
+                ),
+                enabled = hasCaptureData,
+                onClick = {
+                    showActionsMenu = false
+                    onExport(DiagnosticExportFormat.SUMMARY_TEXT)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CaptureControls(
+    snapshot: DiagnosticSnapshot,
+    hasNavigableEvents: Boolean,
+    canScrollUp: Boolean,
+    canScrollDown: Boolean,
+    requestDirectionalScroll: (Boolean) -> Unit,
+    onToggle: (Boolean) -> Unit,
+) {
+    val motionPolicy = LocalAgoraMotionPolicy.current
+    val playLabel = stringResource(R.string.developer_options_capture_play)
+    val pauseLabel = stringResource(R.string.developer_options_capture_pause)
+    val scrollUpLabel = stringResource(R.string.developer_options_capture_scroll_to_top)
+    val scrollDownLabel = stringResource(R.string.developer_options_capture_scroll_to_bottom)
+    val captureRunning = snapshot.state == DiagnosticCaptureState.RUNNING
+    val captureActionLabel = if (captureRunning) pauseLabel else playLabel
+    val captureActionEnabled = !snapshot.capacityLimitReached
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 24.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.End,
+        ) {
+            AnimatedVisibility(
+                visible = hasNavigableEvents && canScrollUp,
+                enter = if (motionPolicy.allowSpatialTransitions) {
+                    fadeIn(tween(CaptureCrossfadeDurationMillis)) +
+                        expandVertically(tween(CaptureCrossfadeDurationMillis))
+                } else {
+                    fadeIn(tween(CaptureCrossfadeDurationMillis))
+                },
+                exit = if (motionPolicy.allowSpatialTransitions) {
+                    fadeOut(tween(CaptureCrossfadeDurationMillis)) +
+                        shrinkVertically(tween(CaptureCrossfadeDurationMillis))
+                } else {
+                    fadeOut(tween(CaptureCrossfadeDurationMillis))
+                },
+            ) {
+                Box(modifier = Modifier.padding(bottom = 12.dp)) {
+                    CaptureTooltip(label = scrollUpLabel) {
+                        SmallFloatingActionButton(
+                            onClick = { requestDirectionalScroll(true) },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowUp,
+                                contentDescription = scrollUpLabel,
+                            )
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(
+                visible = hasNavigableEvents && canScrollDown,
+                enter = if (motionPolicy.allowSpatialTransitions) {
+                    fadeIn(tween(CaptureCrossfadeDurationMillis)) +
+                        expandVertically(tween(CaptureCrossfadeDurationMillis))
+                } else {
+                    fadeIn(tween(CaptureCrossfadeDurationMillis))
+                },
+                exit = if (motionPolicy.allowSpatialTransitions) {
+                    fadeOut(tween(CaptureCrossfadeDurationMillis)) +
+                        shrinkVertically(tween(CaptureCrossfadeDurationMillis))
+                } else {
+                    fadeOut(tween(CaptureCrossfadeDurationMillis))
+                },
+            ) {
+                Box(modifier = Modifier.padding(bottom = 12.dp)) {
+                    CaptureTooltip(label = scrollDownLabel) {
+                        SmallFloatingActionButton(
+                            onClick = { requestDirectionalScroll(false) },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = scrollDownLabel,
+                            )
+                        }
+                    }
+                }
+            }
+            CaptureTooltip(label = captureActionLabel) {
+                FloatingActionButton(
+                    onClick = {
+                        if (captureActionEnabled) {
+                            onToggle(captureRunning)
+                        }
+                    },
+                    modifier = if (captureActionEnabled) {
+                        Modifier
+                    } else {
+                        Modifier.semantics { disabled() }
+                    },
+                    shape = CircleShape,
+                    containerColor = if (captureActionEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = if (captureActionEnabled) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                ) {
+                    Crossfade(
+                        targetState = captureRunning,
+                        animationSpec = tween(CaptureCrossfadeDurationMillis),
+                        label = "capturePlayPause",
+                    ) { running ->
+                        val label = if (running) pauseLabel else playLabel
+                        Icon(
+                            imageVector = if (running) {
+                                Icons.Rounded.Pause
+                            } else {
+                                Icons.Rounded.PlayArrow
+                            },
+                            contentDescription = label,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

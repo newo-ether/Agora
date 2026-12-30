@@ -6,13 +6,9 @@ import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
@@ -22,12 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.viewmodel.ChatViewModel
-import com.newoether.agora.util.UpdateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -198,83 +192,7 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 )
             }))
 
-            // -- Links --
-            SettingsGroup(title = stringResource(R.string.about_links), items = listOf({
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_website)) },
-                    supportingContent = { Text("agora.newoether.com") },
-                    leadingContent = { Icon(Icons.Rounded.Language, contentDescription = null) },
-                    trailingContent = {
-                        Icon(
-                            Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    modifier = Modifier.clickable { openUrl("https://agora.newoether.com") }
-                )
-            }, {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_github), modifier = Modifier.padding(vertical = 6.dp)) },
-                    leadingContent = { Icon(Icons.Rounded.Code, contentDescription = null) },
-                    trailingContent = {
-                        Icon(
-                            Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora") }
-                )
-            }, {
-                AboutSponsorItem(available = GITHUB_SPONSORS_AVAILABLE, openUrl = ::openUrl)
-            }, {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_issue_tracker), modifier = Modifier.padding(vertical = 6.dp)) },
-                    leadingContent = { Icon(Icons.Rounded.BugReport, contentDescription = null) },
-                    trailingContent = {
-                        Icon(
-                            Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/issues") }
-                )
-            }, {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_contribute), modifier = Modifier.padding(vertical = 6.dp)) },
-                    leadingContent = { Icon(Icons.Rounded.VolunteerActivism, contentDescription = null) },
-                    trailingContent = {
-                        Icon(
-                            Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/pulls") }
-                )
-            }, {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_privacy_policy), modifier = Modifier.padding(vertical = 6.dp)) },
-                    leadingContent = { Icon(Icons.Rounded.VerifiedUser, contentDescription = null) },
-                    trailingContent = {
-                        Icon(
-                            Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/blob/master/PRIVACY.md") }
-                )
-            }, {
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.about_license)) },
-                    supportingContent = { Text(stringResource(R.string.about_license_desc)) },
-                    leadingContent = { Icon(Icons.Rounded.Policy, contentDescription = null) },
-                    modifier = Modifier.clickable { showLicenseDialog = true }
-                )
-            }))
+            AboutLinks(::openUrl) { showLicenseDialog = true }
 
             // -- Rating Section (title + card as one unit so the title stays tight to the card) --
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -319,4 +237,87 @@ internal fun AboutSponsorItem(available: Boolean, openUrl: (String) -> Unit) {
             Modifier.clickable { openUrl("https://github.com/sponsors/newo-ether") }
         } else Modifier,
     )
+}
+
+@Composable
+private fun AboutLinks(
+    openUrl: (String) -> Unit,
+    onLicense: () -> Unit,
+) {
+    SettingsGroup(title = stringResource(R.string.about_links), items = listOf({
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_website)) },
+            supportingContent = { Text("agora.newoether.com") },
+            leadingContent = { Icon(Icons.Rounded.Language, contentDescription = null) },
+            trailingContent = {
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            modifier = Modifier.clickable { openUrl("https://agora.newoether.com") }
+        )
+    }, {
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_github), modifier = Modifier.padding(vertical = 6.dp)) },
+            leadingContent = { Icon(Icons.Rounded.Code, contentDescription = null) },
+            trailingContent = {
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora") }
+        )
+    }, {
+        AboutSponsorItem(available = GITHUB_SPONSORS_AVAILABLE, openUrl = openUrl)
+    }, {
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_issue_tracker), modifier = Modifier.padding(vertical = 6.dp)) },
+            leadingContent = { Icon(Icons.Rounded.BugReport, contentDescription = null) },
+            trailingContent = {
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/issues") }
+        )
+    }, {
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_contribute), modifier = Modifier.padding(vertical = 6.dp)) },
+            leadingContent = { Icon(Icons.Rounded.VolunteerActivism, contentDescription = null) },
+            trailingContent = {
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/pulls") }
+        )
+    }, {
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_privacy_policy), modifier = Modifier.padding(vertical = 6.dp)) },
+            leadingContent = { Icon(Icons.Rounded.VerifiedUser, contentDescription = null) },
+            trailingContent = {
+                Icon(
+                    Icons.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            modifier = Modifier.clickable { openUrl("https://github.com/newo-ether/Agora/blob/master/PRIVACY.md") }
+        )
+    }, {
+        SettingsItem(
+            headlineContent = { Text(stringResource(R.string.about_license)) },
+            supportingContent = { Text(stringResource(R.string.about_license_desc)) },
+            leadingContent = { Icon(Icons.Rounded.Policy, contentDescription = null) },
+            modifier = Modifier.clickable { onLicense() }
+        )
+    }))
 }

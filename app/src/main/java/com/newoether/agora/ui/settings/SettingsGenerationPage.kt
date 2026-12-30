@@ -1,33 +1,19 @@
 package com.newoether.agora.ui.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.util.Constants
 import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.common.ThinkingControlPanel
@@ -36,23 +22,12 @@ import com.newoether.agora.ui.common.thinkingControlShortLabel
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlin.math.roundToInt
 import java.util.Locale
+import com.newoether.agora.data.repository.GenerationSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val defaultTemperature by viewModel.settings.generation.defaultTemperature.state.collectAsState()
-    val defaultMaxTokens by viewModel.settings.generation.defaultMaxTokens.state.collectAsState()
-    val defaultTopP by viewModel.settings.generation.defaultTopP.state.collectAsState()
-    val defaultFrequencyPenalty by viewModel.settings.generation.defaultFrequencyPenalty.state.collectAsState()
-    val defaultPresencePenalty by viewModel.settings.generation.defaultPresencePenalty.state.collectAsState()
-    val thinkingEnabled by viewModel.settings.generation.thinkingEnabled.state.collectAsState()
-    val thinkingLevel by viewModel.settings.generation.thinkingLevel.state.collectAsState()
-    val thinkingBudgetEnabled by viewModel.settings.generation.thinkingBudgetEnabled.state.collectAsState()
-    val thinkingBudgetTokens by viewModel.settings.generation.thinkingBudgetTokens.state.collectAsState()
     val replayReasoningInHistory by viewModel.settings.generation.replayReasoningInHistory.state.collectAsState()
-    val openAiServiceTierEnabled by
-        viewModel.settings.generation.openAiServiceTierEnabled.state.collectAsState()
-    val openAiServiceTier by viewModel.settings.generation.openAiServiceTier.state.collectAsState()
     val imageQuality by viewModel.settings.attachments.quality.collectAsState()
     val modes by viewModel.settings.attachments.modes.collectAsState()
     val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
@@ -68,162 +43,8 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         floatingActionButton = { if (showDocFab) DocumentationFab("generation.md") }
     ) {
             SettingsGroupColumn {
-                // Default Thinking
-                SettingsGroup(
-                    title = stringResource(R.string.default_thinking),
-                    items = listOf(
-                        {
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.gen_thinking_enabled)) },
-                                supportingContent = {
-                                    Text(thinkingControlShortLabel(thinkingEnabled, thinkingLevel, thinkingBudgetEnabled, thinkingBudgetTokens))
-                                },
-                                leadingContent = {
-                                    Icon(painterResource(id = R.drawable.neurology_24), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                },
-                                trailingContent = {
-                                    Switch(checked = thinkingEnabled, onCheckedChange = { viewModel.settings.generation.thinkingEnabled.set(it) })
-                                },
-                                modifier = Modifier.clickable { viewModel.settings.generation.thinkingEnabled.set(!thinkingEnabled) }
-                            )
-                        },
-                        {
-                            ThinkingControlPanel(
-                                enabled = thinkingEnabled,
-                                level = thinkingLevel,
-                                budgetEnabled = thinkingBudgetEnabled,
-                                budgetTokens = thinkingBudgetTokens,
-                                onEnabledChange = { viewModel.settings.generation.thinkingEnabled.set(it) },
-                                onLevelChange = { viewModel.settings.generation.thinkingLevel.set(it) },
-                                onBudgetEnabledChange = { viewModel.settings.generation.thinkingBudgetEnabled.set(it) },
-                                onBudgetTokensChange = { viewModel.settings.generation.thinkingBudgetTokens.set(it) },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                                showHeader = false,
-                                animateSections = true
-                            )
-                        }
-                    )
-                )
-
-                // ── Section 3: Default OpenAI service tier ──
-                SettingsGroup(
-                    title = stringResource(R.string.default_service_tier),
-                    items = listOf(
-                        {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(stringResource(R.string.openai_service_tier_title))
-                                },
-                                supportingContent = {
-                                    Text(
-                                        openAiServiceTierShortLabel(
-                                            openAiServiceTierEnabled,
-                                            openAiServiceTier,
-                                        )
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Rounded.Speed,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                trailingContent = {
-                                    Switch(
-                                        checked = openAiServiceTierEnabled,
-                                        onCheckedChange =
-                                            viewModel.settings.generation.openAiServiceTierEnabled::set,
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    viewModel.settings.generation.openAiServiceTierEnabled.set(
-                                        !openAiServiceTierEnabled,
-                                    )
-                                },
-                            )
-                        },
-                        {
-                            OpenAiServiceTierControlPanel(
-                                enabled = openAiServiceTierEnabled,
-                                tier = openAiServiceTier,
-                                onEnabledChange =
-                                    viewModel.settings.generation.openAiServiceTierEnabled::set,
-                                onTierChange = viewModel.settings.generation.openAiServiceTier::set,
-                                modifier = Modifier.padding(
-                                    horizontal = 16.dp,
-                                    vertical = 16.dp,
-                                ),
-                                showHeader = false,
-                            )
-                        },
-                    ),
-                )
-
-                // ── Section 4: Generation Parameters ──
-                SettingsGroup(
-                    title = stringResource(R.string.generation_params),
-                    items = listOf(
-                        {
-                            GenParamSlider(
-                                label = stringResource(R.string.gen_temperature),
-                                desc = stringResource(R.string.gen_temperature_desc),
-                                value = defaultTemperature,
-                                valueRange = 0f..2f,
-                                format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.generation.defaultTemperature.set(it) },
-                                onReset = { viewModel.settings.generation.defaultTemperature.set(null) }
-                            )
-                        },
-                        {
-                            val maxTokensPresets =
-                                intArrayOf(256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
-                            GenParamSlider(
-                                label = stringResource(R.string.gen_max_tokens),
-                                desc = stringResource(R.string.gen_max_tokens_desc),
-                                value = defaultMaxTokens,
-                                presets = maxTokensPresets,
-                                format = { it.toString() },
-                                onValueChange = { viewModel.settings.generation.defaultMaxTokens.set(it) },
-                                onReset = { viewModel.settings.generation.defaultMaxTokens.set(null) }
-                            )
-                        },
-                        {
-                            GenParamSlider(
-                                label = stringResource(R.string.gen_top_p),
-                                desc = stringResource(R.string.gen_top_p_desc),
-                                value = defaultTopP,
-                                valueRange = 0f..1f,
-                                format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.generation.defaultTopP.set(it) },
-                                onReset = { viewModel.settings.generation.defaultTopP.set(null) }
-                            )
-                        },
-                        {
-                            GenParamSlider(
-                                label = stringResource(R.string.gen_frequency_penalty),
-                                desc = stringResource(R.string.gen_frequency_penalty_desc),
-                                value = defaultFrequencyPenalty,
-                                valueRange = -2f..2f,
-                                format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.generation.defaultFrequencyPenalty.set(it) },
-                                onReset = { viewModel.settings.generation.defaultFrequencyPenalty.set(null) }
-                            )
-                        },
-                        {
-                            GenParamSlider(
-                                label = stringResource(R.string.gen_presence_penalty),
-                                desc = stringResource(R.string.gen_presence_penalty_desc),
-                                value = defaultPresencePenalty,
-                                valueRange = -2f..2f,
-                                format = { v -> String.format(Locale.US, "%.2f", v) },
-                                onValueChange = { viewModel.settings.generation.defaultPresencePenalty.set(it) },
-                                onReset = { viewModel.settings.generation.defaultPresencePenalty.set(null) }
-                            )
-                        }
-                    )
-                )
-
+                ThinkingAndServiceDefaults(viewModel.settings.generation)
+                GenerationParameterDefaults(viewModel.settings.generation)
                 val retries by viewModel.settings.generation.retries.collectAsState()
                 GenerationRetryGroup(retries) { change -> viewModel.settings.generation.updateRetries(change) }
 
@@ -513,4 +334,182 @@ private fun GenParamSlider(
             }
         }
     }
+}
+
+@Composable
+private fun ThinkingAndServiceDefaults(
+    settings: GenerationSettings,
+) {
+    val thinkingEnabled by settings.thinkingEnabled.state.collectAsState()
+    val thinkingLevel by settings.thinkingLevel.state.collectAsState()
+    val thinkingBudgetEnabled by settings.thinkingBudgetEnabled.state.collectAsState()
+    val thinkingBudgetTokens by settings.thinkingBudgetTokens.state.collectAsState()
+    val openAiServiceTierEnabled by
+        settings.openAiServiceTierEnabled.state.collectAsState()
+    val openAiServiceTier by settings.openAiServiceTier.state.collectAsState()
+    // Default Thinking
+    SettingsGroup(
+        title = stringResource(R.string.default_thinking),
+        items = listOf(
+            {
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.gen_thinking_enabled)) },
+                    supportingContent = {
+                        Text(thinkingControlShortLabel(thinkingEnabled, thinkingLevel, thinkingBudgetEnabled, thinkingBudgetTokens))
+                    },
+                    leadingContent = {
+                        Icon(painterResource(id = R.drawable.neurology_24), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = {
+                        Switch(checked = thinkingEnabled, onCheckedChange = { settings.thinkingEnabled.set(it) })
+                    },
+                    modifier = Modifier.clickable { settings.thinkingEnabled.set(!thinkingEnabled) }
+                )
+            },
+            {
+                ThinkingControlPanel(
+                    enabled = thinkingEnabled,
+                    level = thinkingLevel,
+                    budgetEnabled = thinkingBudgetEnabled,
+                    budgetTokens = thinkingBudgetTokens,
+                    onEnabledChange = { settings.thinkingEnabled.set(it) },
+                    onLevelChange = { settings.thinkingLevel.set(it) },
+                    onBudgetEnabledChange = { settings.thinkingBudgetEnabled.set(it) },
+                    onBudgetTokensChange = { settings.thinkingBudgetTokens.set(it) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    showHeader = false,
+                    animateSections = true
+                )
+            }
+        )
+    )
+
+    // ── Section 3: Default OpenAI service tier ──
+    SettingsGroup(
+        title = stringResource(R.string.default_service_tier),
+        items = listOf(
+            {
+                SettingsItem(
+                    headlineContent = {
+                        Text(stringResource(R.string.openai_service_tier_title))
+                    },
+                    supportingContent = {
+                        Text(
+                            openAiServiceTierShortLabel(
+                                openAiServiceTierEnabled,
+                                openAiServiceTier,
+                            )
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            Icons.Rounded.Speed,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = openAiServiceTierEnabled,
+                            onCheckedChange =
+                                settings.openAiServiceTierEnabled::set,
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        settings.openAiServiceTierEnabled.set(
+                            !openAiServiceTierEnabled,
+                        )
+                    },
+                )
+            },
+            {
+                OpenAiServiceTierControlPanel(
+                    enabled = openAiServiceTierEnabled,
+                    tier = openAiServiceTier,
+                    onEnabledChange =
+                        settings.openAiServiceTierEnabled::set,
+                    onTierChange = settings.openAiServiceTier::set,
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = 16.dp,
+                    ),
+                    showHeader = false,
+                )
+            },
+        ),
+    )
+}
+
+@Composable
+private fun GenerationParameterDefaults(
+    settings: GenerationSettings,
+) {
+    val defaultTemperature by settings.defaultTemperature.state.collectAsState()
+    val defaultMaxTokens by settings.defaultMaxTokens.state.collectAsState()
+    val defaultTopP by settings.defaultTopP.state.collectAsState()
+    val defaultFrequencyPenalty by settings.defaultFrequencyPenalty.state.collectAsState()
+    val defaultPresencePenalty by settings.defaultPresencePenalty.state.collectAsState()
+    // ── Section 4: Generation Parameters ──
+    SettingsGroup(
+        title = stringResource(R.string.generation_params),
+        items = listOf(
+            {
+                GenParamSlider(
+                    label = stringResource(R.string.gen_temperature),
+                    desc = stringResource(R.string.gen_temperature_desc),
+                    value = defaultTemperature,
+                    valueRange = 0f..2f,
+                    format = { v -> String.format(Locale.US, "%.2f", v) },
+                    onValueChange = { settings.defaultTemperature.set(it) },
+                    onReset = { settings.defaultTemperature.set(null) }
+                )
+            },
+            {
+                val maxTokensPresets =
+                    intArrayOf(256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072)
+                GenParamSlider(
+                    label = stringResource(R.string.gen_max_tokens),
+                    desc = stringResource(R.string.gen_max_tokens_desc),
+                    value = defaultMaxTokens,
+                    presets = maxTokensPresets,
+                    format = { it.toString() },
+                    onValueChange = { settings.defaultMaxTokens.set(it) },
+                    onReset = { settings.defaultMaxTokens.set(null) }
+                )
+            },
+            {
+                GenParamSlider(
+                    label = stringResource(R.string.gen_top_p),
+                    desc = stringResource(R.string.gen_top_p_desc),
+                    value = defaultTopP,
+                    valueRange = 0f..1f,
+                    format = { v -> String.format(Locale.US, "%.2f", v) },
+                    onValueChange = { settings.defaultTopP.set(it) },
+                    onReset = { settings.defaultTopP.set(null) }
+                )
+            },
+            {
+                GenParamSlider(
+                    label = stringResource(R.string.gen_frequency_penalty),
+                    desc = stringResource(R.string.gen_frequency_penalty_desc),
+                    value = defaultFrequencyPenalty,
+                    valueRange = -2f..2f,
+                    format = { v -> String.format(Locale.US, "%.2f", v) },
+                    onValueChange = { settings.defaultFrequencyPenalty.set(it) },
+                    onReset = { settings.defaultFrequencyPenalty.set(null) }
+                )
+            },
+            {
+                GenParamSlider(
+                    label = stringResource(R.string.gen_presence_penalty),
+                    desc = stringResource(R.string.gen_presence_penalty_desc),
+                    value = defaultPresencePenalty,
+                    valueRange = -2f..2f,
+                    format = { v -> String.format(Locale.US, "%.2f", v) },
+                    onValueChange = { settings.defaultPresencePenalty.set(it) },
+                    onReset = { settings.defaultPresencePenalty.set(null) }
+                )
+            }
+        )
+    )
 }

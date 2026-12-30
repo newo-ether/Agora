@@ -2,25 +2,19 @@ package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.data.MemoryManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,21 +40,38 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val unknownError = stringResource(R.string.unknown_error)
     var activeMemoryContent by remember { mutableStateOf("") }
-    var memoryFiles by remember { mutableStateOf<List<com.newoether.agora.data.MemoryManager.MemoryFileInfo>>(emptyList()) }
+    var memoryFiles by remember { mutableStateOf<List<MemoryManager.MemoryFileInfo>>(emptyList()) }
     var memoryLoaded by remember { mutableStateOf(false) }
     var memoryOperationInFlight by remember { mutableStateOf(false) }
     var showFileEditor by remember { mutableStateOf<String?>(null) }
     var fileEditorContent by remember { mutableStateOf("") }
     var fileEditorDesc by remember { mutableStateOf("") }
     var showNewFileDialog by remember { mutableStateOf(false) }
-    var newFileName by remember { mutableStateOf("") }
-    var newFileContent by remember { mutableStateOf("") }
-    var newFileDesc by remember { mutableStateOf("") }
     var showDeleteFileConfirm by remember { mutableStateOf<String?>(null) }
 
     fun reportMemoryFailure(action: String, error: Throwable) {
         DebugLog.e("SettingsMemory", action, error)
         viewModel.emitSnackbar(error.localizedMessage ?: unknownError)
+    }
+
+    fun <T> execute(action: String, operation: MemoryManager.() -> T, success: (T) -> Unit) {
+        if (memoryOperationInFlight) return
+        memoryOperationInFlight = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { runCatching { viewModel.memoryManager.operation() } }
+                    .onSuccess(success)
+                    .onFailure { reportMemoryFailure(action, it) }
+            } finally {
+                memoryOperationInFlight = false
+            }
+        }
+    }
+
+    fun closeEditor() {
+        showFileEditor = null
+        fileEditorContent = ""
+        fileEditorDesc = ""
     }
 
     LaunchedEffect(catalogRevision, activeMemoryRevision) {
@@ -143,108 +155,19 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 )
 
-                SettingsGroup(
-                    title = stringResource(R.string.memory_saved_title),
-                items = buildList {
-                    if (!memoryLoaded) {
-                        add {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
+                SavedMemoryGroup(
+                    memoryFiles, memoryLoaded, memoryOperationInFlight,
+                    onOpen = { name ->
+                        execute("Unable to open memory file", { readFile(name) to getDescription(name) }) {
+                            (content, description) ->
+                            fileEditorContent = content
+                            fileEditorDesc = description
+                            showFileEditor = name
                         }
-                    } else if (memoryFiles.isEmpty()) {
-                        add {
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.memory_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                                supportingContent = { Text(stringResource(R.string.memory_create_hint), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) },
-                                leadingContent = { Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)) },
-                                modifier = Modifier.heightIn(min = 64.dp)
-                            )
-                        }
-                    } else {
-                        memoryFiles.forEach { file ->
-                            add {
-                                var showFileMenu by remember { mutableStateOf(false) }
-                                val displayName = file.name.removeSuffix(".md")
-                                SettingsItem(
-                                    headlineContent = { Text(displayName, fontWeight = FontWeight.Medium) },
-                                    supportingContent = if (file.description.isNotBlank()) {{ Text(file.description) }} else null,
-                                    leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) },
-                                    trailingContent = {
-                                        Box {
-                                            IconButton(onClick = { showFileMenu = true }) {
-                                                Icon(
-                                                    Icons.Rounded.MoreVert,
-                                                    stringResource(R.string.menu),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            AgoraDropdownMenu(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                                expanded = showFileMenu,
-                                                onDismissRequest = { showFileMenu = false }
-                                            ) {
-                                                AgoraDropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.provider_edit)) },
-                                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                                    onClick = {
-                                                        showFileMenu = false
-                                                        if (!memoryOperationInFlight) {
-                                                            memoryOperationInFlight = true
-                                                            scope.launch {
-                                                                val loaded = withContext(Dispatchers.IO) {
-                                                                    runCatching {
-                                                                        viewModel.memoryManager.readFile(file.name) to
-                                                                            viewModel.memoryManager.getDescription(file.name)
-                                                                    }
-                                                                }
-                                                                loaded.onSuccess { (content, description) ->
-                                                                    fileEditorContent = content
-                                                                    fileEditorDesc = description
-                                                                    showFileEditor = file.name
-                                                                }.onFailure { error ->
-                                                                    reportMemoryFailure(
-                                                                        "Unable to open memory file",
-                                                                        error,
-                                                                    )
-                                                                }
-                                                                memoryOperationInFlight = false
-                                                            }
-                                                        }
-                                                    },
-                                                    enabled = !memoryOperationInFlight,
-                                                )
-                                                AgoraDropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.provider_delete), color = MaterialTheme.colorScheme.error) },
-                                                    leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                                    onClick = {
-                                                        showFileMenu = false
-                                                        showDeleteFileConfirm = file.name
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    add {
-                        SettingsAddItem(
-                            label = stringResource(R.string.memory_add),
-                            enabled = memoryLoaded && !memoryOperationInFlight,
-                            onClick = { showNewFileDialog = true },
-                        )
-                    }
-                }
-            )
+                    },
+                    onDelete = { showDeleteFileConfirm = it },
+                    onAdd = { showNewFileDialog = true },
+                )
             }
             if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }
     }
@@ -259,23 +182,9 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (!memoryOperationInFlight) {
-                            memoryOperationInFlight = true
-                            scope.launch {
-                                val deleted = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        viewModel.memoryManager.deleteFile(fileName)
-                                        viewModel.memoryManager.listFiles()
-                                    }
-                                }
-                                deleted.onSuccess { files ->
-                                    memoryFiles = files
-                                    showDeleteFileConfirm = null
-                                }.onFailure { error ->
-                                    reportMemoryFailure("Unable to delete memory file", error)
-                                }
-                                memoryOperationInFlight = false
-                            }
+                        execute("Unable to delete memory file", { deleteFile(fileName); listFiles() }) {
+                            memoryFiles = it
+                            showDeleteFileConfirm = null
                         }
                     },
                     enabled = !memoryOperationInFlight,
@@ -288,126 +197,229 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // File Editor Dialog
     showFileEditor?.let { fileName ->
-        val isActiveMemory = fileName == "ACTIVE_MEMORY"
-        var editFileName by remember { mutableStateOf(if (isActiveMemory) "" else fileName.removeSuffix(".md")) }
-        var editContent by remember { mutableStateOf(fileEditorContent) }
-        var editDesc by remember { mutableStateOf(fileEditorDesc) }
+        EditMemoryDialog(fileName, fileEditorContent, fileEditorDesc, memoryOperationInFlight, ::closeEditor) {
+            content, description, newName ->
+            execute("Unable to save memory", {
+                if (fileName == "ACTIVE_MEMORY") {
+                    updateActiveMemory(content, "replace")
+                    getActiveMemory() to null
+                } else {
+                    editFile(name = fileName, content = content, newName = newName, description = description)
+                    null to listFiles()
+                }
+            }) { (active, files) ->
+                if (active != null) activeMemoryContent = active
+                if (files != null) memoryFiles = files
+                closeEditor()
+            }
+        }
+    }
+    NewMemoryDialog(showNewFileDialog, memoryOperationInFlight, { showNewFileDialog = false }) {
+        name, content, description, onCreated ->
+        execute("Unable to create memory file", {
+            createFile(name, content, description)
+            listFiles()
+        }) {
+            memoryFiles = it
+            onCreated()
+        }
+    }
+}
 
-        AlertDialog(
-            modifier = Modifier.clearFocusOnTap(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = {
-                showFileEditor = null
-                fileEditorContent = ""
-                fileEditorDesc = ""
-            },
-            title = { Text(if (isActiveMemory) stringResource(R.string.memory_edit_active) else stringResource(R.string.memory_edit), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    if (isActiveMemory) {
-                        Text(
-                            stringResource(R.string.memory_active_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+@Composable
+private fun SavedMemoryGroup(
+    memoryFiles: List<MemoryManager.MemoryFileInfo>,
+    memoryLoaded: Boolean,
+    memoryOperationInFlight: Boolean,
+    onOpen: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onAdd: () -> Unit,
+) {
+        SettingsGroup(
+            title = stringResource(R.string.memory_saved_title),
+        items = buildList {
+            if (!memoryLoaded) {
+                add {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                    } else {
-                        OutlinedTextField(
-                            value = editFileName,
-                            onValueChange = { editFileName = it },
-                            label = { Text(stringResource(R.string.memory_title_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                     }
-                    if (!isActiveMemory) {
-                        OutlinedTextField(
-                            value = editDesc,
-                            onValueChange = { editDesc = it },
-                            label = { Text(stringResource(R.string.memory_desc_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-                    OutlinedTextField(
-                        value = editContent,
-                        onValueChange = { editContent = it },
-                        label = { Text(stringResource(R.string.memory_content_hint)) },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 200.dp, max = 400.dp),
-                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace
-                        )
+                }
+            } else if (memoryFiles.isEmpty()) {
+                add {
+                    SettingsItem(
+                        headlineContent = { Text(stringResource(R.string.memory_no_files), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        supportingContent = { Text(stringResource(R.string.memory_create_hint), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) },
+                        leadingContent = { Icon(Icons.Rounded.Layers, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)) },
+                        modifier = Modifier.heightIn(min = 64.dp)
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (!memoryOperationInFlight) {
-                            val contentSnapshot = editContent
-                            val descriptionSnapshot = editDesc
-                            val editedName = editFileName.trim()
-                            val newName = editedName.takeIf {
-                                !isActiveMemory && it != fileName.removeSuffix(".md")
-                            }
-                            memoryOperationInFlight = true
-                            scope.launch {
-                                val saved = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        if (isActiveMemory) {
-                                            viewModel.memoryManager.updateActiveMemory(contentSnapshot, "replace")
-                                            viewModel.memoryManager.getActiveMemory() to null
-                                        } else {
-                                            viewModel.memoryManager.editFile(
-                                                name = fileName,
-                                                content = contentSnapshot,
-                                                newName = newName,
-                                                description = descriptionSnapshot,
-                                            )
-                                            null to viewModel.memoryManager.listFiles()
-                                        }
+            } else {
+                memoryFiles.forEach { file ->
+                    add {
+                        var showFileMenu by remember { mutableStateOf(false) }
+                        val displayName = file.name.removeSuffix(".md")
+                        SettingsItem(
+                            headlineContent = { Text(displayName, fontWeight = FontWeight.Medium) },
+                            supportingContent = if (file.description.isNotBlank()) {{ Text(file.description) }} else null,
+                            leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) },
+                            trailingContent = {
+                                Box {
+                                    IconButton(onClick = { showFileMenu = true }) {
+                                        Icon(
+                                            Icons.Rounded.MoreVert,
+                                            stringResource(R.string.menu),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    AgoraDropdownMenu(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        tonalElevation = 16.dp,
+                                        expanded = showFileMenu,
+                                        onDismissRequest = { showFileMenu = false }
+                                    ) {
+                                        AgoraDropdownMenuItem(
+                                            text = { Text(stringResource(R.string.provider_edit)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                            onClick = {
+                                                showFileMenu = false
+                                                onOpen(file.name)
+                                            },
+                                            enabled = !memoryOperationInFlight,
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = { Text(stringResource(R.string.provider_delete), color = MaterialTheme.colorScheme.error) },
+                                            leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                            onClick = {
+                                                showFileMenu = false
+                                                onDelete(file.name)
+                                            }
+                                        )
                                     }
                                 }
-                                saved.onSuccess { (active, files) ->
-                                    if (active != null) activeMemoryContent = active
-                                    if (files != null) memoryFiles = files
-                                    showFileEditor = null
-                                    fileEditorContent = ""
-                                    fileEditorDesc = ""
-                                }.onFailure { error ->
-                                    reportMemoryFailure("Unable to save memory", error)
-                                }
-                                memoryOperationInFlight = false
                             }
-                        }
-                    },
-                    enabled = !memoryOperationInFlight &&
-                        (isActiveMemory || editFileName.isNotBlank()),
-                ) { Text(stringResource(R.string.provider_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showFileEditor = null
-                    fileEditorContent = ""
-                    fileEditorDesc = ""
-                }) { Text(stringResource(R.string.provider_cancel)) }
+                        )
+                    }
+                }
             }
-        )
-    }
+            add {
+                SettingsAddItem(
+                    label = stringResource(R.string.memory_add),
+                    enabled = memoryLoaded && !memoryOperationInFlight,
+                    onClick = { onAdd() },
+                )
+            }
+        }
+    )
+}
 
-    // New File Dialog
+@Composable
+private fun EditMemoryDialog(
+    fileName: String,
+    fileEditorContent: String,
+    fileEditorDesc: String,
+    memoryOperationInFlight: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?) -> Unit,
+) {
+    val isActiveMemory = fileName == "ACTIVE_MEMORY"
+    var editFileName by remember { mutableStateOf(if (isActiveMemory) "" else fileName.removeSuffix(".md")) }
+    var editContent by remember { mutableStateOf(fileEditorContent) }
+    var editDesc by remember { mutableStateOf(fileEditorDesc) }
+
+    AlertDialog(
+        modifier = Modifier.clearFocusOnTap(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss,
+        title = { Text(if (isActiveMemory) stringResource(R.string.memory_edit_active) else stringResource(R.string.memory_edit), fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                if (isActiveMemory) {
+                    Text(
+                        stringResource(R.string.memory_active_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
+                    OutlinedTextField(
+                        value = editFileName,
+                        onValueChange = { editFileName = it },
+                        label = { Text(stringResource(R.string.memory_title_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (!isActiveMemory) {
+                    OutlinedTextField(
+                        value = editDesc,
+                        onValueChange = { editDesc = it },
+                        label = { Text(stringResource(R.string.memory_desc_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                OutlinedTextField(
+                    value = editContent,
+                    onValueChange = { editContent = it },
+                    label = { Text(stringResource(R.string.memory_content_hint)) },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 200.dp, max = 400.dp),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (!memoryOperationInFlight) {
+                        val contentSnapshot = editContent
+                        val descriptionSnapshot = editDesc
+                        val editedName = editFileName.trim()
+                        val newName = editedName.takeIf {
+                            !isActiveMemory && it != fileName.removeSuffix(".md")
+                        }
+                        onSave(contentSnapshot, descriptionSnapshot, newName)
+                    }
+                },
+                enabled = !memoryOperationInFlight &&
+                    (isActiveMemory || editFileName.isNotBlank()),
+            ) { Text(stringResource(R.string.provider_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun NewMemoryDialog(
+    showNewFileDialog: Boolean,
+    memoryOperationInFlight: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, () -> Unit) -> Unit,
+) {
+    var newFileName by remember { mutableStateOf("") }
+    var newFileContent by remember { mutableStateOf("") }
+    var newFileDesc by remember { mutableStateOf("") }
     if (showNewFileDialog) {
         AlertDialog(
             modifier = Modifier.clearFocusOnTap(),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { showNewFileDialog = false },
+            onDismissRequest = { onDismiss() },
             title = { Text(stringResource(R.string.memory_add_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth()) {
@@ -448,28 +460,11 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             val nameSnapshot = newFileName
                             val contentSnapshot = newFileContent
                             val descriptionSnapshot = newFileDesc
-                            memoryOperationInFlight = true
-                            scope.launch {
-                                val created = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        viewModel.memoryManager.createFile(
-                                            nameSnapshot,
-                                            contentSnapshot,
-                                            descriptionSnapshot,
-                                        )
-                                        viewModel.memoryManager.listFiles()
-                                    }
-                                }
-                                created.onSuccess { files ->
-                                    memoryFiles = files
-                                    showNewFileDialog = false
-                                    newFileName = ""
-                                    newFileContent = ""
-                                    newFileDesc = ""
-                                }.onFailure { error ->
-                                    reportMemoryFailure("Unable to create memory file", error)
-                                }
-                                memoryOperationInFlight = false
+                            onSave(nameSnapshot, contentSnapshot, descriptionSnapshot) {
+                                onDismiss()
+                                newFileName = ""
+                                newFileContent = ""
+                                newFileDesc = ""
                             }
                         }
                     },
@@ -478,7 +473,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showNewFileDialog = false
+                    onDismiss()
                     newFileName = ""
                     newFileContent = ""
                     newFileDesc = ""

@@ -5,13 +5,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.speechBase
@@ -45,6 +40,7 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.MutableState
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class TtsDraft(
@@ -93,7 +89,8 @@ internal fun TextToSpeechEditor(
             downloadSource = ModelDownloadSource.fromId(initial.downloadSource).id,
         )
     }
-    var draft by remember(initial.id) { mutableStateOf(start) }
+    val draftState = remember(initial.id) { mutableStateOf(start) }
+    var draft by draftState
     var systemVoices by remember(initial.id) { mutableStateOf<List<SystemTtsVoiceOption>>(emptyList()) }
     if (isSystem) {
         LaunchedEffect(initial.id) {
@@ -103,10 +100,10 @@ internal fun TextToSpeechEditor(
 
     val preset = TtsCloudPresets.byId(draft.presetId)
     val localModel = if (isLocal) LocalTtsModels.byId(draft.presetId) ?: LocalTtsModels.all.first() else null
-    val localStatuses by viewModel.speechOutput.localModels.status.collectAsState()
-    val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val showLanguage = isSystem || (isCloud && preset.supportsLanguageHint) || (localModel?.languages?.isNotEmpty() == true)
     val showSpeed = !isCloud || preset.protocol == TtsProtocols.OPENAI || preset.protocol == TtsProtocols.ELEVENLABS
+    val localStatuses by viewModel.speechOutput.localModels.status.collectAsState()
+    val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
     val effectiveKey = if (usingSavedKey) savedKey.key else draft.apiKey.trim()
@@ -193,236 +190,186 @@ internal fun TextToSpeechEditor(
                 )
             }
             if (isCloud) {
-                SettingsGroup(
-                    title = stringResource(R.string.speech_connection),
-                    items = buildList {
-                        add {
-                            val customLabel = stringResource(R.string.speech_preset_custom)
-                            SpeechDropdownItem(
-                                title = stringResource(R.string.speech_provider),
-                                description = stringResource(R.string.speech_provider_desc),
-                                icon = Icons.Rounded.Api,
-                                selectedLabel = if (preset.custom) customLabel else preset.displayName,
-                                options = TtsCloudPresets.all.map { p ->
-                                    p.id to (if (p.custom) customLabel else p.displayName)
-                                },
-                                selectedKey = preset.id,
-                                onSelect = { id ->
-                                    if (id != draft.presetId) {
-                                        val next = TtsCloudPresets.byId(id)
-                                        draft = draft.copy(
-                                            presetId = next.id,
-                                            baseUrl = next.baseUrl,
-                                            model = next.defaultModel,
-                                            voice = next.defaultVoice,
-                                            useSavedKey = true,
-                                            apiKey = "",
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Link) {
-                                McpLabeledField(
-                                    label = stringResource(R.string.speech_base_url),
-                                    value = draft.baseUrl,
-                                    onValueChange = { url ->
-                                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
-                                            draft.copy(baseUrl = url)
-                                        } else {
-                                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
-                                        }
-                                    },
-                                    keyboardType = KeyboardType.Uri,
-                                    placeholder = "https://api.example.com/v1",
-                                )
-                            }
-                        }
-                        if (savedKey != null) {
-                            add {
-                                SettingsSwitchItem(
-                                    title = stringResource(R.string.embedding_use_saved_key, preset.savedKeyProvider.orEmpty()),
-                                    description = stringResource(R.string.speech_use_saved_key_desc),
-                                    icon = Icons.Rounded.VpnKey,
-                                    checked = draft.useSavedKey,
-                                    onCheckedChange = { draft = draft.copy(useSavedKey = it) },
-                                )
-                            }
-                        }
-                        if (!usingSavedKey) {
-                            add {
-                                SettingsIconContent(icon = Icons.Rounded.VpnKey) {
-                                    McpLabeledField(
-                                        label = stringResource(R.string.embedding_api_key),
-                                        value = draft.apiKey,
-                                        onValueChange = { draft = draft.copy(apiKey = it) },
-                                        password = true,
-                                        placeholder = stringResource(R.string.embedding_api_key_hint),
-                                    )
-                                }
-                            }
-                        }
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Tag) {
-                                var modelMenu by remember { mutableStateOf(false) }
-                                McpLabeledField(
-                                    label = stringResource(R.string.model_id_label),
-                                    value = draft.model,
-                                    onValueChange = { draft = draft.copy(model = it) },
-                                    placeholder = preset.defaultModel.ifBlank { "gpt-4o-mini-tts" },
-                                    trailingContent = if (preset.models.size > 1) {
-                                        {
-                                            Box {
-                                                IconButton(onClick = { modelMenu = true }) {
-                                                    Icon(Icons.Rounded.ArrowDropDown, stringResource(R.string.speech_model_presets))
-                                                }
-                                                AgoraDropdownMenu(
-                                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                    tonalElevation = 16.dp,
-                                                    expanded = modelMenu,
-                                                    onDismissRequest = { modelMenu = false },
-                                                ) {
-                                                    preset.models.forEach { model ->
-                                                        AgoraDropdownMenuItem(
-                                                            text = { Text(model) },
-                                                            onClick = {
-                                                                draft = draft.copy(model = model)
-                                                                modelMenu = false
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
+                SpeechConnectionGroup(
+                    draft.baseUrl, draft.apiKey, draft.model, preset.models,
+                    preset.defaultModel.ifBlank { "gpt-4o-mini-tts" },
+                    savedKeyProvider = if (savedKey != null) preset.savedKeyProvider.orEmpty() else null,
+                    useSavedKey = draft.useSavedKey,
+                    onUrl = { url ->
+                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
+                            draft.copy(baseUrl = url)
+                        } else {
+                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
                         }
                     },
-                )
-            }
-            SettingsGroup(
-                title = stringResource(R.string.tts_options),
-                items = buildList {
-                    when {
-                        isCloud -> add {
-                            SettingsIconContent(icon = Icons.Rounded.RecordVoiceOver) {
-                                var voiceMenu by remember { mutableStateOf(false) }
-                                McpLabeledField(
-                                    label = stringResource(R.string.tts_voice),
-                                    value = draft.voice,
-                                    onValueChange = { draft = draft.copy(voice = it) },
-                                    placeholder = preset.defaultVoice.ifBlank { "alloy" },
-                                    trailingContent = if (preset.voices.isNotEmpty()) {
-                                        {
-                                            Box {
-                                                IconButton(onClick = { voiceMenu = true }) {
-                                                    Icon(Icons.Rounded.ArrowDropDown, stringResource(R.string.tts_voice_presets))
-                                                }
-                                                AgoraDropdownMenu(
-                                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                    tonalElevation = 16.dp,
-                                                    expanded = voiceMenu,
-                                                    onDismissRequest = { voiceMenu = false },
-                                                ) {
-                                                    preset.voices.forEach { v ->
-                                                        val itemText = if (v.label != v.id) "${v.label} (${v.id})" else v.label
-                                                        AgoraDropdownMenuItem(
-                                                            text = { Text(itemText) },
-                                                            onClick = {
-                                                                draft = draft.copy(voice = v.id)
-                                                                voiceMenu = false
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
+                    onKey = { draft = draft.copy(apiKey = it) },
+                    onUseSavedKey = { draft = draft.copy(useSavedKey = it) },
+                    onModel = { draft = draft.copy(model = it) },
+                ) {
+                    val customLabel = stringResource(R.string.speech_preset_custom)
+                    SpeechDropdownItem(
+                        title = stringResource(R.string.speech_provider),
+                        description = stringResource(R.string.speech_provider_desc),
+                        icon = Icons.Rounded.Api,
+                        selectedLabel = if (preset.custom) customLabel else preset.displayName,
+                        options = TtsCloudPresets.all.map { p ->
+                            p.id to (if (p.custom) customLabel else p.displayName)
+                        },
+                        selectedKey = preset.id,
+                        onSelect = { id ->
+                            if (id != draft.presetId) {
+                                val next = TtsCloudPresets.byId(id)
+                                draft = draft.copy(
+                                    presetId = next.id,
+                                    baseUrl = next.baseUrl,
+                                    model = next.defaultModel,
+                                    voice = next.defaultVoice,
+                                    useSavedKey = true,
+                                    apiKey = "",
                                 )
                             }
-                        }
-                        localModel != null && localModel.voices.size > 1 -> add {
-                            val selectedLabel = localModel.voices.firstOrNull { it.id == draft.voice }?.label
-                                ?: localModel.voices.first().label
-                            SpeechDropdownItem(
-                                title = stringResource(R.string.tts_voice),
-                                description = stringResource(R.string.tts_voice_desc),
-                                icon = Icons.Rounded.RecordVoiceOver,
-                                selectedLabel = selectedLabel,
-                                options = localModel.voices.map { it.id to it.label },
-                                selectedKey = draft.voice,
-                                onSelect = { draft = draft.copy(voice = it) },
-                            )
-                        }
-                        isSystem -> add {
-                            val defaultLabel = stringResource(R.string.tts_voice_system_default)
-                            val options = listOf("" to defaultLabel) + systemVoices.map { it.id to it.label }
-                            val selectedLabel = options.firstOrNull { it.first == draft.voice }?.second
-                                ?: draft.voice.ifBlank { defaultLabel }
-                            SpeechDropdownItem(
-                                title = stringResource(R.string.tts_voice),
-                                description = stringResource(R.string.tts_voice_desc),
-                                icon = Icons.Rounded.RecordVoiceOver,
-                                selectedLabel = selectedLabel,
-                                options = options,
-                                selectedKey = draft.voice,
-                                onSelect = { draft = draft.copy(voice = it) },
-                            )
-                        }
-                    }
-                    if (showSpeed) add {
-                        SpeechDropdownItem(
-                            title = stringResource(R.string.tts_speed),
-                            description = stringResource(R.string.tts_speed_desc),
-                            icon = Icons.Rounded.Speed,
-                            selectedLabel = TtsCloudPresets.formatSpeed(draft.speed),
-                            options = TtsCloudPresets.speedOptions.map { it.toString() to TtsCloudPresets.formatSpeed(it) },
-                            selectedKey = draft.speed.toString(),
-                            onSelect = { draft = draft.copy(speed = it.toFloatOrNull() ?: 1.0f) },
-                        )
-                    }
-                    if (showLanguage) add {
-                        val autoLabel = stringResource(R.string.speech_language_auto)
-                        val choices = localModel?.let { m -> SpeechLanguages.choices.filter { it.first in m.languages } }
-                            ?: SpeechLanguages.choices
-                        val options = listOf("" to autoLabel) + choices
-                        val current = options.firstOrNull { it.first == draft.language }?.second ?: draft.language
-                        SpeechDropdownItem(
-                            title = stringResource(R.string.speech_language),
-                            description = stringResource(R.string.tts_language_desc),
-                            icon = Icons.Rounded.Translate,
-                            selectedLabel = current,
-                            options = options,
-                            selectedKey = draft.language,
-                            onSelect = { draft = draft.copy(language = it) },
-                        )
-                    }
-                    add {
-                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
-                            McpLabeledField(
-                                label = stringResource(R.string.model_name_label),
-                                value = draft.name,
-                                onValueChange = { draft = draft.copy(name = it) },
-                                placeholder = defaultName.ifBlank { null },
-                            )
-                        }
-                    }
-                    add {
-                        TtsTestSettingsItem(
-                            viewModel = viewModel,
-                            config = buildConfig(),
-                            previewId = "tts_editor_test_${initial.id}",
-                            enabled = canSave,
-                        )
-                    }
-                },
-            )
+                        },
+                    )
+                }
+            }
+            TtsOptions(draftState, initial.type, showLanguage, showSpeed, defaultName, systemVoices) {
+                TtsTestSettingsItem(
+                    viewModel = viewModel,
+                    config = buildConfig(),
+                    previewId = "tts_editor_test_${initial.id}",
+                    enabled = canSave,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun TtsOptions(
+    draftState: MutableState<TtsDraft>,
+    engine: SpeechEngineType,
+    showLanguage: Boolean,
+    showSpeed: Boolean,
+    defaultName: String,
+    systemVoices: List<SystemTtsVoiceOption>,
+    testRow: @Composable () -> Unit,
+) {
+    var draft by draftState
+    val isCloud = engine == SpeechEngineType.CLOUD
+    val isLocal = engine == SpeechEngineType.LOCAL
+    val isSystem = engine == SpeechEngineType.SYSTEM
+    val preset = TtsCloudPresets.byId(draft.presetId)
+    val localModel = if (isLocal) LocalTtsModels.byId(draft.presetId) ?: LocalTtsModels.all.first() else null
+    SettingsGroup(
+        title = stringResource(R.string.tts_options),
+        items = buildList {
+            when {
+                isCloud -> add {
+                    SettingsIconContent(icon = Icons.Rounded.RecordVoiceOver) {
+                        var voiceMenu by remember { mutableStateOf(false) }
+                        McpLabeledField(
+                            label = stringResource(R.string.tts_voice),
+                            value = draft.voice,
+                            onValueChange = { draft = draft.copy(voice = it) },
+                            placeholder = preset.defaultVoice.ifBlank { "alloy" },
+                            trailingContent = if (preset.voices.isNotEmpty()) {
+                                {
+                                    Box {
+                                        IconButton(onClick = { voiceMenu = true }) {
+                                            Icon(Icons.Rounded.ArrowDropDown, stringResource(R.string.tts_voice_presets))
+                                        }
+                                        AgoraDropdownMenu(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            tonalElevation = 16.dp,
+                                            expanded = voiceMenu,
+                                            onDismissRequest = { voiceMenu = false },
+                                        ) {
+                                            preset.voices.forEach { v ->
+                                                val itemText = if (v.label != v.id) "${v.label} (${v.id})" else v.label
+                                                AgoraDropdownMenuItem(
+                                                    text = { Text(itemText) },
+                                                    onClick = {
+                                                        draft = draft.copy(voice = v.id)
+                                                        voiceMenu = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+                localModel != null && localModel.voices.size > 1 -> add {
+                    val selectedLabel = localModel.voices.firstOrNull { it.id == draft.voice }?.label
+                        ?: localModel.voices.first().label
+                    SpeechDropdownItem(
+                        title = stringResource(R.string.tts_voice),
+                        description = stringResource(R.string.tts_voice_desc),
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        selectedLabel = selectedLabel,
+                        options = localModel.voices.map { it.id to it.label },
+                        selectedKey = draft.voice,
+                        onSelect = { draft = draft.copy(voice = it) },
+                    )
+                }
+                isSystem -> add {
+                    val defaultLabel = stringResource(R.string.tts_voice_system_default)
+                    val options = listOf("" to defaultLabel) + systemVoices.map { it.id to it.label }
+                    val selectedLabel = options.firstOrNull { it.first == draft.voice }?.second
+                        ?: draft.voice.ifBlank { defaultLabel }
+                    SpeechDropdownItem(
+                        title = stringResource(R.string.tts_voice),
+                        description = stringResource(R.string.tts_voice_desc),
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        selectedLabel = selectedLabel,
+                        options = options,
+                        selectedKey = draft.voice,
+                        onSelect = { draft = draft.copy(voice = it) },
+                    )
+                }
+            }
+            if (showSpeed) add {
+                SpeechDropdownItem(
+                    title = stringResource(R.string.tts_speed),
+                    description = stringResource(R.string.tts_speed_desc),
+                    icon = Icons.Rounded.Speed,
+                    selectedLabel = TtsCloudPresets.formatSpeed(draft.speed),
+                    options = TtsCloudPresets.speedOptions.map { it.toString() to TtsCloudPresets.formatSpeed(it) },
+                    selectedKey = draft.speed.toString(),
+                    onSelect = { draft = draft.copy(speed = it.toFloatOrNull() ?: 1.0f) },
+                )
+            }
+            if (showLanguage) add {
+                val autoLabel = stringResource(R.string.speech_language_auto)
+                val choices = localModel?.let { m -> SpeechLanguages.choices.filter { it.first in m.languages } }
+                    ?: SpeechLanguages.choices
+                val options = listOf("" to autoLabel) + choices
+                val current = options.firstOrNull { it.first == draft.language }?.second ?: draft.language
+                SpeechDropdownItem(
+                    title = stringResource(R.string.speech_language),
+                    description = stringResource(R.string.tts_language_desc),
+                    icon = Icons.Rounded.Translate,
+                    selectedLabel = current,
+                    options = options,
+                    selectedKey = draft.language,
+                    onSelect = { draft = draft.copy(language = it) },
+                )
+            }
+            add {
+                SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
+                    McpLabeledField(
+                        label = stringResource(R.string.model_name_label),
+                        value = draft.name,
+                        onValueChange = { draft = draft.copy(name = it) },
+                        placeholder = defaultName.ifBlank { null },
+                    )
+                }
+            }
+            add { testRow() }
+        },
+    )
 }

@@ -278,37 +278,47 @@ fun SystemPromptEditorPage(
 
     // Variable picker bottom sheet
     if (showVariablePicker) {
-        ModalBottomSheet(
-            onDismissRequest = { showVariablePicker = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            DialogWindowEdgeToEdge()
-            Text(
-                text = stringResource(R.string.template_variable_picker_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            val availableVars = document.availableVariables()
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                for (key in availableVars) {
-                    SettingsItem(
-                        headlineContent = { Text(variableDisplayName(key, selectedTab)) },
-                        supportingContent = { Text("{{$key}}") },
-                        leadingContent = {
-                            Icon(variableIcon(key), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        startPadding = SETTINGS_ITEM_SHEET_PADDING,
-                        endPadding = SETTINGS_ITEM_SHEET_PADDING,
-                        modifier = Modifier.fillMaxWidth().sheetOptionClickable {
-                            document.insert(key)
-                            showVariablePicker = false
-                        }
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
+        PromptVariableSheet(document, selectedTab) { showVariablePicker = false }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PromptVariableSheet(
+    document: PromptDocument,
+    selectedTab: Int,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = { onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        DialogWindowEdgeToEdge()
+        Text(
+            text = stringResource(R.string.template_variable_picker_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val availableVars = document.availableVariables()
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            for (key in availableVars) {
+                SettingsItem(
+                    headlineContent = { Text(variableDisplayName(key, selectedTab)) },
+                    supportingContent = { Text("{{$key}}") },
+                    leadingContent = {
+                        Icon(variableIcon(key), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    startPadding = SETTINGS_ITEM_SHEET_PADDING,
+                    endPadding = SETTINGS_ITEM_SHEET_PADDING,
+                    modifier = Modifier.fillMaxWidth().sheetOptionClickable {
+                        document.insert(key)
+                        onDismiss()
+                    }
+                )
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

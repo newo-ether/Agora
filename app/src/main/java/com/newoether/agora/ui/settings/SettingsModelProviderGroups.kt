@@ -10,42 +10,39 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.modelApiDisplayName
 import com.newoether.agora.data.providerDisplayName
-import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.components.providerIcon
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.util.Constants
-import com.newoether.agora.util.noOpBringIntoView
-import com.newoether.agora.viewmodel.ChatViewModel
+
+internal data class ModelCatalog(
+    val enabledModels: Set<String>,
+    val modelAliases: Map<String, String>,
+    val customProviders: List<CustomProviderConfig>,
+)
+
+internal class ProviderExpansion {
+    val expandedProviders = mutableStateMapOf<String, MutableTransitionState<Boolean>>()
+    val modelBlockHeights = mutableStateMapOf<String, Float>()
+}
 
 internal fun LazyListScope.modelProviderGroups(
     keyPrefix: String,
@@ -54,15 +51,15 @@ internal fun LazyListScope.modelProviderGroups(
     lastGroupClosesSection: Boolean,
     allowSpatialTransitions: Boolean,
     searchActive: Boolean,
-    enabledModels: Set<String>,
-    modelAliases: Map<String, String>,
-    customProviders: List<CustomProviderConfig>,
-    expandedProviders: MutableMap<String, MutableTransitionState<Boolean>>,
-    modelBlockHeights: MutableMap<String, Float>,
+    catalog: ModelCatalog,
+    expansion: ProviderExpansion,
     onAliasClick: ((String) -> Unit)?,
     onDetailsClick: ((String) -> Unit)?,
     onEnabledChange: (String, Boolean) -> Unit,
 ) {
+    val (enabledModels, modelAliases, customProviders) = catalog
+    val expandedProviders = expansion.expandedProviders
+    val modelBlockHeights = expansion.modelBlockHeights
     groups.forEachIndexed { providerIndex, group ->
         val providerName = group.providerName
         val displayProviderName = providerDisplayName(providerName, customProviders)

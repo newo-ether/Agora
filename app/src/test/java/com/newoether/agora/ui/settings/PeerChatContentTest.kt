@@ -68,8 +68,10 @@ class PeerChatContentTest {
                         onRefresh = { refreshes++ },
                         onBack = {},
                         onChange = { id, enable -> changes.add(id to enable) },
-                        records = records,
-                        onDetails = details,
+                        management = PeerManagement(
+                            records = records,
+                            onDetails = details,
+                        ),
                     ) { Text("Connection") }
                 }
             }

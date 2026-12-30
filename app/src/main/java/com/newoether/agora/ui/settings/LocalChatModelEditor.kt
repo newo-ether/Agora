@@ -182,114 +182,15 @@ internal fun LocalChatModelEditor(
         floatingActionButton = { if (showDocFab) DocumentationFab("provider.md") },
     ) { openRecommendations ->
         SettingsGroupColumn {
-            SettingsGroup(
-                title = stringResource(R.string.embedding_general),
-                items = buildList {
-                    if (initial == null) {
-                        add {
-                            ModelImportItem(
-                                title = stringResource(R.string.local_chat_import_title),
-                                filePath = draft.modelPath,
-                                description = stringResource(R.string.local_chat_import_desc),
-                                icon = LocalModelIcon,
-                                importing = importingProjector == false,
-                                enabled = !busy && !closed,
-                                onClick = { pick(false) },
-                            )
-                        }
-                        if (draft.modelPath.isBlank()) add {
-                            RecommendedModelsEntry(enabled = !busy && !closed, onClick = openRecommendations)
-                        }
-                    }
-                    add {
-                        SettingsIconContent(icon = Icons.Rounded.Tag) {
-                            McpLabeledField(
-                                label = stringResource(R.string.model_id_label),
-                                value = draft.modelId,
-                                onValueChange = { update(draft.copy(modelId = it)) },
-                                isError = idError,
-                                supportingText = errorText.takeIf { idError },
-                            )
-                        }
-                    }
-                    add {
-                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
-                            McpLabeledField(
-                                label = stringResource(R.string.model_alias_label),
-                                value = draft.alias,
-                                onValueChange = { update(draft.copy(alias = it)) },
-                            )
-                        }
-                    }
-                    add {
-                        ModelImportItem(
-                            title = stringResource(R.string.local_projector_title),
-                            filePath = draft.projectorPath,
-                            description = stringResource(R.string.local_projector_desc),
-                            icon = Icons.Rounded.Visibility,
-                            emptyIcon = Icons.Rounded.VisibilityOff,
-                            importedEffect = stringResource(R.string.local_projector_enabled),
-                            importing = importingProjector == true,
-                            enabled = !busy && !closed,
-                            onClick = { pick(true) },
-                            onRemove = {
-                                imports.discard(draft.projectorPath)
-                                update(draft.copy(projectorPath = ""))
-                            },
-                        )
-                    }
+            LocalModelFiles(
+                draft, initial == null, busy || closed, importingProjector,
+                idError, errorText, ::pick, openRecommendations, ::update,
+                onRemove = {
+                    imports.discard(draft.projectorPath)
+                    update(draft.copy(projectorPath = ""))
                 },
             )
-            SettingsGroup(
-                title = stringResource(R.string.advanced_title),
-                items = listOf(
-                    {
-                        SettingsIconContent(icon = Icons.Rounded.Memory) {
-                            McpLabeledField(
-                                label = stringResource(R.string.local_ctx_size),
-                                value = draft.nCtx,
-                                onValueChange = { update(draft.copy(nCtx = it)) },
-                                keyboardType = KeyboardType.Number,
-                                isError = error == LocalChatModelDraftError.CONTEXT,
-                            )
-                        }
-                    },
-                    {
-                        SettingsIconContent(icon = Icons.Rounded.Tune) {
-                            McpLabeledField(
-                                label = stringResource(R.string.local_temperature),
-                                value = draft.temperature,
-                                onValueChange = { update(draft.copy(temperature = it)) },
-                                keyboardType = KeyboardType.Decimal,
-                                isError = error == LocalChatModelDraftError.TEMPERATURE,
-                            )
-                        }
-                    },
-                    {
-                        SettingsIconContent(icon = Icons.Rounded.Tune) {
-                            McpLabeledField(
-                                label = stringResource(R.string.local_top_p),
-                                value = draft.topP,
-                                onValueChange = { update(draft.copy(topP = it)) },
-                                keyboardType = KeyboardType.Decimal,
-                                isError = error == LocalChatModelDraftError.TOP_P,
-                            )
-                        }
-                    },
-                    {
-                        SettingsIconContent(icon = Icons.Rounded.Tune) {
-                            McpLabeledField(
-                                label = stringResource(R.string.local_max_tokens),
-                                value = draft.maxTokens,
-                                onValueChange = { update(draft.copy(maxTokens = it)) },
-                                keyboardType = KeyboardType.Number,
-                                isError = error == LocalChatModelDraftError.MAX_TOKENS ||
-                                    error == LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT,
-                            )
-                        }
-                    },
-                ),
-            )
+            LocalModelGenerationGroup(draft, error, ::update)
             if (errorText != null && !idError) {
                 Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -320,4 +221,132 @@ private fun LocalChatModelDraftError.messageResource(): Int = when (this) {
     LocalChatModelDraftError.TOP_P -> R.string.local_model_error_top_p
     LocalChatModelDraftError.MAX_TOKENS -> R.string.local_model_error_max_tokens
     LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT -> R.string.local_model_error_output
+}
+
+@Composable
+private fun LocalModelFiles(
+    draft: LocalChatModelDraft,
+    isNew: Boolean,
+    busy: Boolean,
+    importingProjector: Boolean?,
+    idError: Boolean,
+    errorText: String?,
+    pick: (Boolean) -> Unit,
+    openRecommendations: () -> Unit,
+    update: (LocalChatModelDraft) -> Unit,
+    onRemove: () -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.embedding_general),
+        items = buildList {
+            if (isNew) {
+                add {
+                    ModelImportItem(
+                        title = stringResource(R.string.local_chat_import_title),
+                        filePath = draft.modelPath,
+                        description = stringResource(R.string.local_chat_import_desc),
+                        icon = LocalModelIcon,
+                        importing = importingProjector == false,
+                        enabled = !busy,
+                        onClick = { pick(false) },
+                    )
+                }
+                if (draft.modelPath.isBlank()) add {
+                    RecommendedModelsEntry(enabled = !busy, onClick = openRecommendations)
+                }
+            }
+            add {
+                SettingsIconContent(icon = Icons.Rounded.Tag) {
+                    McpLabeledField(
+                        label = stringResource(R.string.model_id_label),
+                        value = draft.modelId,
+                        onValueChange = { update(draft.copy(modelId = it)) },
+                        isError = idError,
+                        supportingText = errorText.takeIf { idError },
+                    )
+                }
+            }
+            add {
+                SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
+                    McpLabeledField(
+                        label = stringResource(R.string.model_alias_label),
+                        value = draft.alias,
+                        onValueChange = { update(draft.copy(alias = it)) },
+                    )
+                }
+            }
+            add {
+                ModelImportItem(
+                    title = stringResource(R.string.local_projector_title),
+                    filePath = draft.projectorPath,
+                    description = stringResource(R.string.local_projector_desc),
+                    icon = Icons.Rounded.Visibility,
+                    emptyIcon = Icons.Rounded.VisibilityOff,
+                    importedEffect = stringResource(R.string.local_projector_enabled),
+                    importing = importingProjector == true,
+                    enabled = !busy,
+                    onClick = { pick(true) },
+                    onRemove = onRemove,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun LocalModelGenerationGroup(
+    draft: LocalChatModelDraft,
+    error: LocalChatModelDraftError?,
+    update: (LocalChatModelDraft) -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.advanced_title),
+        items = listOf(
+            {
+                SettingsIconContent(icon = Icons.Rounded.Memory) {
+                    McpLabeledField(
+                        label = stringResource(R.string.local_ctx_size),
+                        value = draft.nCtx,
+                        onValueChange = { update(draft.copy(nCtx = it)) },
+                        keyboardType = KeyboardType.Number,
+                        isError = error == LocalChatModelDraftError.CONTEXT,
+                    )
+                }
+            },
+            {
+                SettingsIconContent(icon = Icons.Rounded.Tune) {
+                    McpLabeledField(
+                        label = stringResource(R.string.local_temperature),
+                        value = draft.temperature,
+                        onValueChange = { update(draft.copy(temperature = it)) },
+                        keyboardType = KeyboardType.Decimal,
+                        isError = error == LocalChatModelDraftError.TEMPERATURE,
+                    )
+                }
+            },
+            {
+                SettingsIconContent(icon = Icons.Rounded.Tune) {
+                    McpLabeledField(
+                        label = stringResource(R.string.local_top_p),
+                        value = draft.topP,
+                        onValueChange = { update(draft.copy(topP = it)) },
+                        keyboardType = KeyboardType.Decimal,
+                        isError = error == LocalChatModelDraftError.TOP_P,
+                    )
+                }
+            },
+            {
+                SettingsIconContent(icon = Icons.Rounded.Tune) {
+                    McpLabeledField(
+                        label = stringResource(R.string.local_max_tokens),
+                        value = draft.maxTokens,
+                        onValueChange = { update(draft.copy(maxTokens = it)) },
+                        keyboardType = KeyboardType.Number,
+                        isError = error == LocalChatModelDraftError.MAX_TOKENS ||
+                            error == LocalChatModelDraftError.OUTPUT_EXCEEDS_CONTEXT,
+                    )
+                }
+            },
+        ),
+    )
 }

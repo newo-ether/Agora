@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.Label
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Spellcheck
-import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -47,6 +42,7 @@ import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.MutableState
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class SpeechDraft(
@@ -97,13 +93,14 @@ internal fun SpeechRecognitionEditor(
             downloadSource = ModelDownloadSource.fromId(initial.downloadSource).id,
         )
     }
-    var draft by remember(initial.id) { mutableStateOf(start) }
+    val draftState = remember(initial.id) { mutableStateOf(start) }
+    var draft by draftState
     val preset = SpeechCloudPresets.byId(draft.presetId)
     val localModel = if (isLocal) LocalSpeechModels.byId(draft.presetId) ?: LocalSpeechModels.all.first() else null
-    val localStatuses by viewModel.speechInput.localModels.status.collectAsState()
-    val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val showLanguage = localModel == null || localModel.languages.isNotEmpty()
     val showVocabulary = isCloud || localModel?.supportsVocabulary == true
+    val localStatuses by viewModel.speechInput.localModels.status.collectAsState()
+    val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
     val effectiveKey = if (usingSavedKey) savedKey.key else draft.apiKey.trim()
@@ -189,179 +186,55 @@ internal fun SpeechRecognitionEditor(
                 )
             }
             if (isCloud) {
-                SettingsGroup(
-                    title = stringResource(R.string.speech_connection),
-                    items = buildList {
-                        add {
-                            val customLabel = stringResource(R.string.speech_preset_custom)
-                            SpeechDropdownItem(
-                                title = stringResource(R.string.speech_provider),
-                                description = stringResource(R.string.speech_provider_desc),
-                                icon = Icons.Rounded.Api,
-                                selectedLabel = if (preset.custom) customLabel else preset.displayName,
-                                options = SpeechCloudPresets.all.map { p ->
-                                    p.id to (if (p.custom) customLabel else p.displayName)
-                                },
-                                selectedKey = preset.id,
-                                onSelect = { id ->
-                                    if (id != draft.presetId) {
-                                        val next = SpeechCloudPresets.byId(id)
-                                        draft = draft.copy(
-                                            presetId = next.id,
-                                            baseUrl = next.baseUrl,
-                                            model = next.models.firstOrNull().orEmpty(),
-                                            useSavedKey = true,
-                                            apiKey = "",
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Link) {
-                                McpLabeledField(
-                                    label = stringResource(R.string.speech_base_url),
-                                    value = draft.baseUrl,
-                                    onValueChange = { url ->
-                                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
-                                            draft.copy(baseUrl = url)
-                                        } else {
-                                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
-                                        }
-                                    },
-                                    keyboardType = KeyboardType.Uri,
-                                    placeholder = "https://api.example.com/v1",
-                                )
-                            }
-                        }
-                        if (savedKey != null) {
-                            add {
-                                SettingsSwitchItem(
-                                    title = stringResource(R.string.embedding_use_saved_key, preset.savedKeyProvider.orEmpty()),
-                                    description = stringResource(R.string.speech_use_saved_key_desc),
-                                    icon = Icons.Rounded.VpnKey,
-                                    checked = draft.useSavedKey,
-                                    onCheckedChange = { draft = draft.copy(useSavedKey = it) },
-                                )
-                            }
-                        }
-                        if (!usingSavedKey) {
-                            add {
-                                SettingsIconContent(icon = Icons.Rounded.VpnKey) {
-                                    McpLabeledField(
-                                        label = stringResource(R.string.embedding_api_key),
-                                        value = draft.apiKey,
-                                        onValueChange = { draft = draft.copy(apiKey = it) },
-                                        password = true,
-                                        placeholder = stringResource(R.string.embedding_api_key_hint),
-                                    )
-                                }
-                            }
-                        }
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Tag) {
-                                var modelMenu by remember { mutableStateOf(false) }
-                                McpLabeledField(
-                                    label = stringResource(R.string.model_id_label),
-                                    value = draft.model,
-                                    onValueChange = { draft = draft.copy(model = it) },
-                                    placeholder = preset.models.firstOrNull() ?: "whisper-1",
-                                    trailingContent = if (preset.models.size > 1) {
-                                        {
-                                            Box {
-                                                IconButton(onClick = { modelMenu = true }) {
-                                                    Icon(Icons.Rounded.ArrowDropDown, stringResource(R.string.speech_model_presets))
-                                                }
-                                                AgoraDropdownMenu(
-                                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                    tonalElevation = 16.dp,
-                                                    expanded = modelMenu,
-                                                    onDismissRequest = { modelMenu = false },
-                                                ) {
-                                                    preset.models.forEach { model ->
-                                                        AgoraDropdownMenuItem(
-                                                            text = { Text(model) },
-                                                            onClick = {
-                                                                draft = draft.copy(model = model)
-                                                                modelMenu = false
-                                                            },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
+                SpeechConnectionGroup(
+                    draft.baseUrl, draft.apiKey, draft.model, preset.models,
+                    preset.models.firstOrNull() ?: "whisper-1",
+                    savedKeyProvider = if (savedKey != null) preset.savedKeyProvider.orEmpty() else null,
+                    useSavedKey = draft.useSavedKey,
+                    onUrl = { url ->
+                        draft = if (draft.baseUrl.speechBase() == url.speechBase()) {
+                            draft.copy(baseUrl = url)
+                        } else {
+                            draft.copy(baseUrl = url, apiKey = "", useSavedKey = false)
                         }
                     },
-                )
-            }
-            SettingsGroup(
-                title = stringResource(R.string.speech_recognition_options),
-                items = buildList {
-                    if (showLanguage) add {
-                        val autoLabel = stringResource(R.string.speech_language_auto)
-                        val choices = localModel?.let { m -> SpeechLanguages.choices.filter { it.first in m.languages } }
-                            ?: SpeechLanguages.choices
-                        val options = listOf("" to autoLabel) + choices
-                        val current = options.firstOrNull { it.first == draft.language }?.second ?: draft.language
-                        SpeechDropdownItem(
-                            title = stringResource(R.string.speech_language),
-                            description = stringResource(R.string.speech_language_desc),
-                            icon = Icons.Rounded.Translate,
-                            selectedLabel = current,
-                            options = options,
-                            selectedKey = draft.language,
-                            onSelect = { draft = draft.copy(language = it) },
-                        )
-                    }
-                    if (showVocabulary) {
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Spellcheck) {
-                                McpLabeledField(
-                                    label = stringResource(R.string.speech_vocabulary),
-                                    value = draft.vocabulary,
-                                    onValueChange = { draft = draft.copy(vocabulary = it) },
-                                    supportingText = stringResource(R.string.speech_vocabulary_desc),
-                                    placeholder = "Agora, Kotlin, Compose",
+                    onKey = { draft = draft.copy(apiKey = it) },
+                    onUseSavedKey = { draft = draft.copy(useSavedKey = it) },
+                    onModel = { draft = draft.copy(model = it) },
+                ) {
+                    val customLabel = stringResource(R.string.speech_preset_custom)
+                    SpeechDropdownItem(
+                        title = stringResource(R.string.speech_provider),
+                        description = stringResource(R.string.speech_provider_desc),
+                        icon = Icons.Rounded.Api,
+                        selectedLabel = if (preset.custom) customLabel else preset.displayName,
+                        options = SpeechCloudPresets.all.map { p ->
+                            p.id to (if (p.custom) customLabel else p.displayName)
+                        },
+                        selectedKey = preset.id,
+                        onSelect = { id ->
+                            if (id != draft.presetId) {
+                                val next = SpeechCloudPresets.byId(id)
+                                draft = draft.copy(
+                                    presetId = next.id,
+                                    baseUrl = next.baseUrl,
+                                    model = next.models.firstOrNull().orEmpty(),
+                                    useSavedKey = true,
+                                    apiKey = "",
                                 )
                             }
-                        }
-                    }
-                    if (initial.type == SpeechEngineType.SYSTEM) {
-                        add {
-                            SettingsSwitchItem(
-                                title = stringResource(R.string.speech_prefer_offline),
-                                description = stringResource(R.string.speech_prefer_offline_desc),
-                                icon = Icons.Rounded.WifiOff,
-                                checked = draft.preferOffline,
-                                onCheckedChange = { draft = draft.copy(preferOffline = it) },
-                            )
-                        }
-                    }
-                    add {
-                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
-                            McpLabeledField(
-                                label = stringResource(R.string.model_name_label),
-                                value = draft.name,
-                                onValueChange = { draft = draft.copy(name = it) },
-                                placeholder = defaultName.ifBlank { null },
-                            )
-                        }
-                    }
-                    add {
-                        SttTestSettingsItem(
-                            viewModel = viewModel,
-                            config = buildConfig(),
-                            ownerId = "stt_editor_test_${initial.id}",
-                            enabled = canSave,
-                        )
-                    }
-                },
-            )
+                        },
+                    )
+                }
+            }
+            RecognitionOptions(draftState, initial.type, showLanguage, showVocabulary, defaultName) {
+                SttTestSettingsItem(
+                    viewModel = viewModel,
+                    config = buildConfig(),
+                    ownerId = "stt_editor_test_${initial.id}",
+                    enabled = canSave,
+                )
+            }
         }
     }
 }
@@ -418,5 +291,75 @@ internal fun SpeechDropdownItem(
             }
         },
         modifier = Modifier.clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button) { expanded = true },
+    )
+}
+
+@Composable
+private fun RecognitionOptions(
+    draftState: MutableState<SpeechDraft>,
+    engine: SpeechEngineType,
+    showLanguage: Boolean,
+    showVocabulary: Boolean,
+    defaultName: String,
+    testRow: @Composable () -> Unit,
+) {
+    var draft by draftState
+    val isLocal = engine == SpeechEngineType.LOCAL
+    val localModel = if (isLocal) LocalSpeechModels.byId(draft.presetId) ?: LocalSpeechModels.all.first() else null
+    SettingsGroup(
+        title = stringResource(R.string.speech_recognition_options),
+        items = buildList {
+            if (showLanguage) add {
+                val autoLabel = stringResource(R.string.speech_language_auto)
+                val choices = localModel?.let { m -> SpeechLanguages.choices.filter { it.first in m.languages } }
+                    ?: SpeechLanguages.choices
+                val options = listOf("" to autoLabel) + choices
+                val current = options.firstOrNull { it.first == draft.language }?.second ?: draft.language
+                SpeechDropdownItem(
+                    title = stringResource(R.string.speech_language),
+                    description = stringResource(R.string.speech_language_desc),
+                    icon = Icons.Rounded.Translate,
+                    selectedLabel = current,
+                    options = options,
+                    selectedKey = draft.language,
+                    onSelect = { draft = draft.copy(language = it) },
+                )
+            }
+            if (showVocabulary) {
+                add {
+                    SettingsIconContent(icon = Icons.Rounded.Spellcheck) {
+                        McpLabeledField(
+                            label = stringResource(R.string.speech_vocabulary),
+                            value = draft.vocabulary,
+                            onValueChange = { draft = draft.copy(vocabulary = it) },
+                            supportingText = stringResource(R.string.speech_vocabulary_desc),
+                            placeholder = "Agora, Kotlin, Compose",
+                        )
+                    }
+                }
+            }
+            if (engine == SpeechEngineType.SYSTEM) {
+                add {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.speech_prefer_offline),
+                        description = stringResource(R.string.speech_prefer_offline_desc),
+                        icon = Icons.Rounded.WifiOff,
+                        checked = draft.preferOffline,
+                        onCheckedChange = { draft = draft.copy(preferOffline = it) },
+                    )
+                }
+            }
+            add {
+                SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
+                    McpLabeledField(
+                        label = stringResource(R.string.model_name_label),
+                        value = draft.name,
+                        onValueChange = { draft = draft.copy(name = it) },
+                        placeholder = defaultName.ifBlank { null },
+                    )
+                }
+            }
+            add { testRow() }
+        },
     )
 }

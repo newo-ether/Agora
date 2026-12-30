@@ -325,41 +325,9 @@ private fun ProviderListPage(
     }
 
     renameTarget?.let { target ->
-        var value by remember(target) { mutableStateOf(target.name) }
-        var error by remember(target) { mutableStateOf(false) }
-        AlertDialog(
-            modifier = Modifier.clearFocusOnTap(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { renameTarget = null },
-            title = { Text(stringResource(R.string.custom_provider_rename_title), fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it; error = false },
-                    label = { Text(stringResource(R.string.custom_provider_name_label)) },
-                    isError = error,
-                    supportingText = if (error) {{ Text(stringResource(R.string.custom_provider_name_error)) }} else null,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val trimmed = value.trim()
-                    error = CustomProviderNamePolicy.hasConflict(
-                        name = trimmed,
-                        existingNames = customProviders.map { it.name },
-                        currentName = target.name,
-                    )
-                    if (!error) {
-                        if (trimmed != target.name) report(viewModel.customModelConfiguration.renameProvider(target, trimmed))
-                        renameTarget = null
-                    }
-                }) { Text(stringResource(R.string.custom_provider_rename)) }
-            },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel)) } },
-        )
+        RenameProviderDialog(target, customProviders, { renameTarget = null }) { trimmed ->
+            report(viewModel.customModelConfiguration.renameProvider(target, trimmed))
+        }
     }
 
     deleteTarget?.let { target ->
@@ -398,5 +366,49 @@ internal fun ProviderUserCaRow(checked: Boolean, onChange: (Boolean) -> Unit) {
         supportingContent = { Text(stringResource(R.string.provider_user_ca_desc)) },
         leadingContent = { Icon(Icons.Rounded.VerifiedUser, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    )
+}
+
+@Composable
+private fun RenameProviderDialog(
+    target: CustomProviderConfig,
+    customProviders: List<CustomProviderConfig>,
+    onDismiss: () -> Unit,
+    onRename: (String) -> Unit,
+) {
+    var value by remember(target) { mutableStateOf(target.name) }
+    var error by remember(target) { mutableStateOf(false) }
+    AlertDialog(
+        modifier = Modifier.clearFocusOnTap(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = { onDismiss() },
+        title = { Text(stringResource(R.string.custom_provider_rename_title), fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it; error = false },
+                label = { Text(stringResource(R.string.custom_provider_name_label)) },
+                isError = error,
+                supportingText = if (error) {{ Text(stringResource(R.string.custom_provider_name_error)) }} else null,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val trimmed = value.trim()
+                error = CustomProviderNamePolicy.hasConflict(
+                    name = trimmed,
+                    existingNames = customProviders.map { it.name },
+                    currentName = target.name,
+                )
+                if (!error) {
+                    if (trimmed != target.name) onRename(trimmed)
+                    onDismiss()
+                }
+            }) { Text(stringResource(R.string.custom_provider_rename)) }
+        },
+        dismissButton = { TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.cancel)) } },
     )
 }

@@ -59,10 +59,6 @@ fun RatingForm(
         SubmissionMessageDialog(message) { responseMessage = null }
     }
     val packageName = context.packageName
-    val modifiedPackage = remember(packageName) { ratingUsesDifferentPackage(packageName) }
-    val projectUrl = remember {
-        decodeRatingOriginText("aHR0cHM6Ly9naXRodWIuY29tL25ld28tZXRoZXIvQWdvcmE=")
-    }
     var rating by remember { mutableIntStateOf(0) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -75,94 +71,8 @@ fun RatingForm(
     Column(
         Modifier.clearFocusOnTap()
     ) {
-        Text(
-            text = stringResource(R.string.rating_title),
-            style = ChatType.ratingTitle,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.about_rating_desc),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 20.dp)
-        )
-
-        if (modifiedPackage) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        text = decodeRatingOriginText(stringResource(R.string.rating_origin_modified_title_b64)),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = decodeRatingOriginText(stringResource(R.string.rating_origin_modified_body_b64)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        Text(
-            text = decodeRatingOriginText(stringResource(R.string.rating_origin_credit_b64)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        TextButton(
-            onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(projectUrl))) },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = decodeRatingOriginText(stringResource(
-                    if (modifiedPackage) R.string.rating_origin_view_project_b64
-                    else R.string.rating_origin_project_b64
-                )),
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-
-        // Stars
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
-        ) {
-            for (i in 1..5) {
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
-                val isSelected = i <= rating
-                val scale by animateFloatAsState(
-                    targetValue = if (isPressed) 0.85f else if (isSelected) 1.15f else 1f,
-                    animationSpec = tween(150), label = "starScale"
-                )
-                IconButton(
-                    onClick = { rating = if (rating == i) 0 else i },
-                    interactionSource = interactionSource,
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isSelected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = stringResource(R.string.rating_star, i),
-                        tint = if (isSelected) MaterialTheme.colorScheme.primary
-                               else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                        modifier = Modifier
-                            .size(36.dp)
-                            .scale(scale)
-                    )
-                }
-                if (i < 5) Spacer(modifier = Modifier.width(2.dp))
-            }
-        }
-
+        RatingIntroduction()
+        RatingStars(rating) { rating = if (rating == it) 0 else it }
         // Name
         OutlinedTextField(
             value = name,
@@ -325,6 +235,108 @@ fun RatingForm(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RatingIntroduction() {
+    val context = LocalContext.current
+    val packageName = context.packageName
+    val modifiedPackage = remember(packageName) { ratingUsesDifferentPackage(packageName) }
+    val projectUrl = remember {
+        decodeRatingOriginText("aHR0cHM6Ly9naXRodWIuY29tL25ld28tZXRoZXIvQWdvcmE=")
+    }
+    Text(
+        text = stringResource(R.string.rating_title),
+        style = ChatType.ratingTitle,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    Text(
+        text = stringResource(R.string.about_rating_desc),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 20.dp)
+    )
+
+    if (modifiedPackage) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    text = decodeRatingOriginText(stringResource(R.string.rating_origin_modified_title_b64)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = decodeRatingOriginText(stringResource(R.string.rating_origin_modified_body_b64)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+    Text(
+        text = decodeRatingOriginText(stringResource(R.string.rating_origin_credit_b64)),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    TextButton(
+        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(projectUrl))) },
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = decodeRatingOriginText(stringResource(
+                if (modifiedPackage) R.string.rating_origin_view_project_b64
+                else R.string.rating_origin_project_b64
+            )),
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+}
+
+@Composable
+private fun RatingStars(
+    rating: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
+    ) {
+        for (i in 1..5) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val isSelected = i <= rating
+            val scale by animateFloatAsState(
+                targetValue = if (isPressed) 0.85f else if (isSelected) 1.15f else 1f,
+                animationSpec = tween(150), label = "starScale"
+            )
+            IconButton(
+                onClick = { onSelect(i) },
+                interactionSource = interactionSource,
+                modifier = Modifier.size(52.dp)
+            ) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    contentDescription = stringResource(R.string.rating_star, i),
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary
+                           else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .scale(scale)
+                )
+            }
+            if (i < 5) Spacer(modifier = Modifier.width(2.dp))
         }
     }
 }

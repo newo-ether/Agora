@@ -56,6 +56,7 @@ import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import androidx.compose.runtime.MutableState
 
 /** A preset (provider name, base URL, known model ids) for the remote embedding editor. */
 internal data class EmbeddingProviderPreset(
@@ -157,13 +158,14 @@ internal fun EmbeddingModelEditor(
     val presets = remember { embeddingProviderPresets() }
     val isRemote = initial.type == EmbeddingModelType.REMOTE
     val start = remember(initial.id) { initialDraft(initial, isNew, presets[0]) }
-    var draft by remember(initial.id) { mutableStateOf(start) }
+    val draftState = remember(initial.id) { mutableStateOf(start) }
+    var draft by draftState
     val lifecycle = remember(initial.id) { EmbeddingEditorLifecycle() }
     var isTesting by remember(initial.id) { mutableStateOf(false) }
-    var isImporting by remember(initial.id) { mutableStateOf(false) }
+    val importState = remember(initial.id) { mutableStateOf(false) }
+    val isImporting by importState
     var showGgufError by remember(initial.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val resources by rememberUpdatedState(LocalResources.current)
 
     DisposableEffect(lifecycle) {
@@ -269,28 +271,7 @@ internal fun EmbeddingModelEditor(
         }
     }
 
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null || lifecycle.closed || isImporting) return@rememberLauncherForActivityResult
-        isImporting = true
-        scope.launch {
-            try {
-                val imported = importEmbeddingGguf(context, uri, lifecycle.imports)
-                if (lifecycle.closed) return@launch
-                if (imported == null) {
-                    showGgufError = true
-                } else {
-                    lifecycle.imports.discard(draft.localFilePath)
-                    draft = draft.copy(localFilePath = imported.path, localFileName = imported.displayName)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (!lifecycle.closed) showGgufError = true
-            } finally {
-                if (!lifecycle.closed) isImporting = false
-            }
-        }
-    }
+    val importFile = rememberEmbeddingImport(lifecycle, draftState, importState) { showGgufError = true }
 
     ModelEditorScaffold(
         imports = lifecycle.imports,
@@ -317,219 +298,15 @@ internal fun EmbeddingModelEditor(
     ) { openRecommendations ->
         SettingsGroupColumn {
             if (isRemote) {
-                SettingsGroup(
-                    title = stringResource(R.string.embedding_connection),
-                    items = buildList {
-                        if (isNew) {
-                            add {
-                                var providerExpanded by remember { mutableStateOf(false) }
-                                SettingsItem(
-                                    headlineContent = { Text(stringResource(R.string.embedding_provider_label)) },
-                                    supportingContent = { Text(stringResource(R.string.embedding_type_remote_desc)) },
-                                    leadingContent = {
-                                        Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.primary)
-                                    },
-                                    trailingContent = {
-                                        Box {
-                                            Text(
-                                                if (preset.custom) {
-                                                    stringResource(R.string.embedding_provider_custom)
-                                                } else {
-                                                    preset.name
-                                                },
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.width(80.dp),
-                                                textAlign = TextAlign.Center,
-                                            )
-                                            AgoraDropdownMenu(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                                expanded = providerExpanded,
-                                                onDismissRequest = { providerExpanded = false },
-                                            ) {
-                                                presets.forEachIndexed { index, p ->
-                                                    AgoraDropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                if (p.custom) {
-                                                                    stringResource(R.string.embedding_provider_custom)
-                                                                } else {
-                                                                    p.name
-                                                                },
-                                                            )
-                                                        },
-                                                        leadingIcon = {
-                                                            if (index == draft.providerIndex) {
-                                                                Icon(
-                                                                    Icons.Rounded.Check,
-                                                                    null,
-                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                )
-                                                            }
-                                                        },
-                                                        onClick = {
-                                                            if (index != draft.providerIndex) {
-                                                                draft = draft.copy(
-                                                                    providerIndex = index,
-                                                                    baseUrl = p.baseUrl,
-                                                                    modelName = p.models.firstOrNull().orEmpty(),
-                                                                    useSavedKey = true,
-                                                                    apiKey = "",
-                                                                )
-                                                            }
-                                                            providerExpanded = false
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.clickable { providerExpanded = true },
-                                )
-                            }
-                        }
-                        if (!isNew || preset.editableUrl || usingSavedKey && effectiveUrl != preset.baseUrl) {
-                            add {
-                                SettingsIconContent(icon = Icons.Rounded.Link) {
-                                    if (isNew && preset.editableUrl) {
-                                        McpLabeledField(
-                                            label = stringResource(R.string.embedding_base_url_label),
-                                            value = draft.baseUrl,
-                                            onValueChange = { draft = draft.copy(baseUrl = it) },
-                                            keyboardType = KeyboardType.Uri,
-                                            placeholder = "https://api.example.com/v1",
-                                        )
-                                    } else {
-                                        ReadOnlyField(
-                                            stringResource(R.string.embedding_base_url_label),
-                                            if (isNew) effectiveUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}:${it.port}" }
-                                                ?: "-" else initial.remoteBaseUrl.ifBlank { "-" },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (!isNew || preset.needsKey) {
-                            if (savedKey != null) {
-                                add {
-                                    SettingsSwitchItem(
-                                        title = stringResource(R.string.embedding_use_saved_key, savedKey.name),
-                                        description = stringResource(R.string.embedding_use_saved_key_desc),
-                                        icon = Icons.Rounded.VpnKey,
-                                        checked = draft.useSavedKey,
-                                        onCheckedChange = { draft = draft.copy(useSavedKey = it) },
-                                    )
-                                }
-                            }
-                            if (!usingSavedKey) {
-                                add {
-                                    SettingsIconContent(icon = Icons.Rounded.VpnKey) {
-                                        McpLabeledField(
-                                            label = stringResource(R.string.embedding_api_key),
-                                            value = draft.apiKey,
-                                            onValueChange = { draft = draft.copy(apiKey = it) },
-                                            password = true,
-                                            placeholder = stringResource(R.string.embedding_api_key_hint),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    },
-                )
-                SettingsGroup(
-                    title = stringResource(R.string.embedding_model_label),
-                    items = buildList {
-                        add {
-                            SettingsIconContent(icon = Icons.Rounded.Tag) {
-                                if (isNew) {
-                                    McpLabeledField(
-                                        label = stringResource(R.string.model_id_label),
-                                        value = draft.modelName,
-                                        onValueChange = { draft = draft.copy(modelName = it) },
-                                        placeholder = stringResource(R.string.embedding_model_id_hint),
-                                    )
-                                } else {
-                                    ReadOnlyField(
-                                        stringResource(R.string.model_id_label),
-                                        initial.remoteModelName,
-                                        stringResource(R.string.embedding_model_locked_desc),
-                                    )
-                                }
-                            }
-                        }
-                    },
+                EmbeddingConnectionGroup(
+                    initial, isNew, draftState, presets, savedKey?.name, usingSavedKey, effectiveUrl,
                 )
             } else if (isNew) {
-                SettingsGroup(
-                    title = stringResource(R.string.embedding_model_file),
-                    items = buildList {
-                        add {
-                            ModelImportItem(
-                                title = stringResource(R.string.embedding_import_title),
-                                filePath = draft.localFilePath,
-                                description = stringResource(R.string.embedding_import_desc),
-                                icon = LocalModelIcon,
-                                importing = isImporting,
-                                onClick = { filePicker.launch(arrayOf("*/*")) },
-                            )
-                        }
-                        if (draft.localFilePath.isBlank()) add {
-                            RecommendedModelsEntry(embedding = true, enabled = !isImporting, onClick = openRecommendations)
-                        }
-                    },
-                )
+                EmbeddingFileGroup(draft.localFilePath, isImporting, importFile, openRecommendations)
             }
-            SettingsGroup(
-                title = stringResource(R.string.embedding_general),
-                items = listOf(
-                    {
-                        SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
-                            McpLabeledField(
-                                label = stringResource(R.string.model_name_label),
-                                value = draft.name,
-                                onValueChange = { draft = draft.copy(name = it) },
-                                placeholder = defaultName.ifBlank { null },
-                            )
-                        }
-                    },
-                    {
-                        SettingsIconContent(icon = Icons.Rounded.Tune) {
-                            McpLabeledField(
-                                label = stringResource(R.string.embedding_batch_size),
-                                value = draft.batchSize,
-                                onValueChange = { value -> draft = draft.copy(batchSize = value.filter(Char::isDigit)) },
-                                keyboardType = KeyboardType.Number,
-                                supportingText = stringResource(R.string.embedding_batch_size_desc),
-                            )
-                        }
-                    },
-                ),
-            )
+            EmbeddingGeneralGroup(draftState, defaultName)
             if (!isNew) {
-                SettingsGroup(
-                    title = stringResource(R.string.embedding_cache_status),
-                    items = listOf {
-                        SettingsItem(
-                            headlineContent = { Text(stringResource(R.string.embedding_cache_status)) },
-                            supportingContent = { Text(embeddingCacheLabel(cacheRow) ?: "-") },
-                            leadingContent = {
-                                Icon(Icons.Rounded.Cached, null, tint = MaterialTheme.colorScheme.primary)
-                            },
-                            trailingContent = {
-                                EmbeddingCacheAction(
-                                    modelId = initial.id,
-                                    cacheRow = cacheRow,
-                                    size = rememberEmbeddingCacheActionSize(),
-                                    onCache = onCache,
-                                    onStopCache = onStopCache,
-                                    onRecache = onRecache,
-                                )
-                            },
-                        )
-                    },
-                )
+                EmbeddingCacheGroup(initial.id, cacheRow, onCache, onStopCache, onRecache)
             }
         }
         if (showDocFab) Spacer(modifier = Modifier.height(80.dp))
@@ -564,4 +341,291 @@ private fun ReadOnlyField(label: String, value: String, note: String? = null) {
         Spacer(Modifier.height(4.dp))
         Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun rememberEmbeddingImport(
+    lifecycle: EmbeddingEditorLifecycle,
+    draftState: MutableState<EmbeddingDraft>,
+    importState: MutableState<Boolean>,
+    onError: () -> Unit,
+): () -> Unit {
+    var draft by draftState
+    var isImporting by importState
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || lifecycle.closed || isImporting) return@rememberLauncherForActivityResult
+        isImporting = true
+        scope.launch {
+            try {
+                val imported = importEmbeddingGguf(context, uri, lifecycle.imports)
+                if (lifecycle.closed) return@launch
+                if (imported == null) {
+                    onError()
+                } else {
+                    lifecycle.imports.discard(draft.localFilePath)
+                    draft = draft.copy(localFilePath = imported.path, localFileName = imported.displayName)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (!lifecycle.closed) onError()
+            } finally {
+                if (!lifecycle.closed) isImporting = false
+            }
+        }
+    }
+    return { filePicker.launch(arrayOf("*/*")) }
+}
+
+@Composable
+private fun EmbeddingConnectionGroup(
+    initial: EmbeddingModelConfig,
+    isNew: Boolean,
+    draftState: MutableState<EmbeddingDraft>,
+    presets: List<EmbeddingProviderPreset>,
+    savedKeyName: String?,
+    usingSavedKey: Boolean,
+    effectiveUrl: String,
+) {
+    var draft by draftState
+    val preset = presets[draft.providerIndex]
+    SettingsGroup(
+        title = stringResource(R.string.embedding_connection),
+        items = buildList {
+            if (isNew) {
+                add {
+                    var providerExpanded by remember { mutableStateOf(false) }
+                    SettingsItem(
+                        headlineContent = { Text(stringResource(R.string.embedding_provider_label)) },
+                        supportingContent = { Text(stringResource(R.string.embedding_type_remote_desc)) },
+                        leadingContent = {
+                            Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            Box {
+                                Text(
+                                    if (preset.custom) {
+                                        stringResource(R.string.embedding_provider_custom)
+                                    } else {
+                                        preset.name
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(80.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                                AgoraDropdownMenu(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    tonalElevation = 16.dp,
+                                    expanded = providerExpanded,
+                                    onDismissRequest = { providerExpanded = false },
+                                ) {
+                                    presets.forEachIndexed { index, p ->
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (p.custom) {
+                                                        stringResource(R.string.embedding_provider_custom)
+                                                    } else {
+                                                        p.name
+                                                    },
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                if (index == draft.providerIndex) {
+                                                    Icon(
+                                                        Icons.Rounded.Check,
+                                                        null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                if (index != draft.providerIndex) {
+                                                    draft = draft.copy(
+                                                        providerIndex = index,
+                                                        baseUrl = p.baseUrl,
+                                                        modelName = p.models.firstOrNull().orEmpty(),
+                                                        useSavedKey = true,
+                                                        apiKey = "",
+                                                    )
+                                                }
+                                                providerExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.clickable { providerExpanded = true },
+                    )
+                }
+            }
+            if (!isNew || preset.editableUrl || usingSavedKey && effectiveUrl != preset.baseUrl) {
+                add {
+                    SettingsIconContent(icon = Icons.Rounded.Link) {
+                        if (isNew && preset.editableUrl) {
+                            McpLabeledField(
+                                label = stringResource(R.string.embedding_base_url_label),
+                                value = draft.baseUrl,
+                                onValueChange = { draft = draft.copy(baseUrl = it) },
+                                keyboardType = KeyboardType.Uri,
+                                placeholder = "https://api.example.com/v1",
+                            )
+                        } else {
+                            ReadOnlyField(
+                                stringResource(R.string.embedding_base_url_label),
+                                if (isNew) effectiveUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}:${it.port}" }
+                                    ?: "-" else initial.remoteBaseUrl.ifBlank { "-" },
+                            )
+                        }
+                    }
+                }
+            }
+            if (!isNew || preset.needsKey) {
+                if (savedKeyName != null) {
+                    add {
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.embedding_use_saved_key, savedKeyName),
+                            description = stringResource(R.string.embedding_use_saved_key_desc),
+                            icon = Icons.Rounded.VpnKey,
+                            checked = draft.useSavedKey,
+                            onCheckedChange = { draft = draft.copy(useSavedKey = it) },
+                        )
+                    }
+                }
+                if (!usingSavedKey) {
+                    add {
+                        SettingsIconContent(icon = Icons.Rounded.VpnKey) {
+                            McpLabeledField(
+                                label = stringResource(R.string.embedding_api_key),
+                                value = draft.apiKey,
+                                onValueChange = { draft = draft.copy(apiKey = it) },
+                                password = true,
+                                placeholder = stringResource(R.string.embedding_api_key_hint),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+    SettingsGroup(
+        title = stringResource(R.string.embedding_model_label),
+        items = buildList {
+            add {
+                SettingsIconContent(icon = Icons.Rounded.Tag) {
+                    if (isNew) {
+                        McpLabeledField(
+                            label = stringResource(R.string.model_id_label),
+                            value = draft.modelName,
+                            onValueChange = { draft = draft.copy(modelName = it) },
+                            placeholder = stringResource(R.string.embedding_model_id_hint),
+                        )
+                    } else {
+                        ReadOnlyField(
+                            stringResource(R.string.model_id_label),
+                            initial.remoteModelName,
+                            stringResource(R.string.embedding_model_locked_desc),
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun EmbeddingFileGroup(
+    localFilePath: String,
+    isImporting: Boolean,
+    importFile: () -> Unit,
+    openRecommendations: () -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.embedding_model_file),
+        items = buildList {
+            add {
+                ModelImportItem(
+                    title = stringResource(R.string.embedding_import_title),
+                    filePath = localFilePath,
+                    description = stringResource(R.string.embedding_import_desc),
+                    icon = LocalModelIcon,
+                    importing = isImporting,
+                    onClick = importFile,
+                )
+            }
+            if (localFilePath.isBlank()) add {
+                RecommendedModelsEntry(embedding = true, enabled = !isImporting, onClick = openRecommendations)
+            }
+        },
+    )
+}
+
+@Composable
+private fun EmbeddingGeneralGroup(
+    draftState: MutableState<EmbeddingDraft>,
+    defaultName: String,
+) {
+    var draft by draftState
+    SettingsGroup(
+        title = stringResource(R.string.embedding_general),
+        items = listOf(
+            {
+                SettingsIconContent(icon = Icons.AutoMirrored.Rounded.Label) {
+                    McpLabeledField(
+                        label = stringResource(R.string.model_name_label),
+                        value = draft.name,
+                        onValueChange = { draft = draft.copy(name = it) },
+                        placeholder = defaultName.ifBlank { null },
+                    )
+                }
+            },
+            {
+                SettingsIconContent(icon = Icons.Rounded.Tune) {
+                    McpLabeledField(
+                        label = stringResource(R.string.embedding_batch_size),
+                        value = draft.batchSize,
+                        onValueChange = { value -> draft = draft.copy(batchSize = value.filter(Char::isDigit)) },
+                        keyboardType = KeyboardType.Number,
+                        supportingText = stringResource(R.string.embedding_batch_size_desc),
+                    )
+                }
+            },
+        ),
+    )
+}
+
+@Composable
+private fun EmbeddingCacheGroup(
+    modelId: String,
+    cacheRow: EmbeddingCacheRowSnapshot?,
+    onCache: () -> Unit,
+    onStopCache: () -> Unit,
+    onRecache: () -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.embedding_cache_status),
+        items = listOf {
+            SettingsItem(
+                headlineContent = { Text(stringResource(R.string.embedding_cache_status)) },
+                supportingContent = { Text(embeddingCacheLabel(cacheRow) ?: "-") },
+                leadingContent = {
+                    Icon(Icons.Rounded.Cached, null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    EmbeddingCacheAction(
+                        modelId = modelId,
+                        cacheRow = cacheRow,
+                        size = rememberEmbeddingCacheActionSize(),
+                        onCache = onCache,
+                        onStopCache = onStopCache,
+                        onRecache = onRecache,
+                    )
+                },
+            )
+        },
+    )
 }

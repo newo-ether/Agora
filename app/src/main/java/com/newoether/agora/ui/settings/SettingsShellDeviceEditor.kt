@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
 
 /** One explicit-save draft. Its opening snapshot never follows persisted device emissions. */
 @Composable
@@ -48,7 +49,8 @@ internal fun SettingsShellDeviceEditor(
     val openingSnapshot = remember {
         if (isNew && initial.sshUser == "root") initial.copy(sshUser = "") else initial
     }
-    var draft by remember { mutableStateOf(openingSnapshot) }
+    val draftState = remember { mutableStateOf(openingSnapshot) }
+    var draft by draftState
     var portInput by remember { mutableStateOf(openingSnapshot.sshPort.toString()) }
     var guideVisible by remember { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
@@ -57,12 +59,8 @@ internal fun SettingsShellDeviceEditor(
     var saveRejected by remember { mutableStateOf(false) }
     var importingKey by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<Int?>(null) }
-    var verifying by remember { mutableStateOf(false) }
-    var verifyError by remember { mutableStateOf<String?>(null) }
-    var verifiedDraft by remember { mutableStateOf<ShellDeviceConfig?>(null) }
-    var pendingVerify by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val verification = remember { HostKeyVerification() }
     var validationJob by remember { mutableStateOf<Job?>(null) }
-    var verifyJob by remember { mutableStateOf<Job?>(null) }
     val latestIsCurrent by rememberUpdatedState(isCurrent)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -72,7 +70,7 @@ internal fun SettingsShellDeviceEditor(
     fun close() {
         closed = true
         validationJob?.cancel()
-        verifyJob?.cancel()
+        verification.cancel()
     }
     fun ownsEditor() = !closed && latestIsCurrent() && !guideVisible
     fun leave() {
@@ -100,37 +98,17 @@ internal fun SettingsShellDeviceEditor(
         draft = next
         saveRejected = false
         authError = null
-        pendingVerify = null
-        verifiedDraft = null
+        verification.invalidate()
     }
-    fun normalizedDraft(): ShellDeviceConfig {
-        val ssh = draft.type == "ssh"
-        val privateKey = ssh && draft.sshAuthMode == SSH_AUTH_PRIVATE_KEY
-        return draft.copy(
-            name = draft.name.trim(),
-            description = draft.description.trim(),
-            serverUrl = if (ssh) "" else draft.serverUrl.trim(),
-            apiKey = if (ssh) "" else draft.apiKey.trim(),
-            conchPublicKey = if (ssh) "" else draft.conchPublicKey,
-            sshHost = if (ssh) draft.sshHost.trim() else "",
-            sshPort = portInput.toIntOrNull() ?: 22,
-            sshUser = if (ssh) draft.sshUser.trim().ifBlank { "root" } else "root",
-            sshAuthMode = if (ssh) draft.sshAuthMode else SSH_AUTH_PASSWORD,
-            sshPassword = if (ssh && !privateKey) draft.sshPassword else "",
-            sshPrivateKey = if (privateKey) draft.sshPrivateKey else "",
-            sshPrivateKeyName = if (privateKey) draft.sshPrivateKeyName else "",
-            sshKeyPassphrase = if (privateKey) draft.sshKeyPassphrase else "",
-            sshHostKey = if (ssh) draft.sshHostKey else "",
-        )
-    }
+    fun normalizedDraft() = normalizedShellDraft(draft, portInput)
     val nameAvailable = isShellDeviceNameAvailable(draft, existingDevices)
     val nameError = saveRejected || (draft.name.isNotBlank() && !nameAvailable)
-    val canSave = ownsEditor() && nameAvailable && !saving && !importingKey && !verifying &&
+    val canSave = ownsEditor() && nameAvailable && !saving && !importingKey && !verification.verifying &&
         (draft.type != "ssh" || draft.sshAuthMode != SSH_AUTH_PRIVATE_KEY || draft.sshPrivateKey.isNotBlank())
 
     fun saveDraft() {
         val nameIsAvailable = isShellDeviceNameAvailable(draft, existingDevices)
-        if (!ownsEditor() || !nameIsAvailable || saving || importingKey || verifying ||
+        if (!ownsEditor() || !nameIsAvailable || saving || importingKey || verification.verifying ||
             (draft.type == "ssh" && draft.sshAuthMode == SSH_AUTH_PRIVATE_KEY && draft.sshPrivateKey.isBlank())) return
         saving = true
         authError = null
@@ -195,275 +173,124 @@ internal fun SettingsShellDeviceEditor(
             val update: (ShellDeviceConfig) -> Unit = { if (ownsEditor()) updateDraft(it) }
             val editorBack = guardedBack
             val guardedBack = { if (ownsEditor()) editorBack() }
-    CollapsingSettingsScaffold(
-        title = if (isNew) stringResource(R.string.shell_add_device) else initial.name,
-        onBack = guardedBack,
-        actions = {
-            Box(Modifier.size(48.dp).testTag("shell-save-slot"), contentAlignment = Alignment.Center) {
-                Crossfade(
-                    targetState = saving,
-                    modifier = Modifier.fillMaxSize(),
-                    animationSpec = tween(250),
-                    label = "shell-device-save",
-                ) { busy ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (busy) {
-                            MotionAwareCircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        } else {
-                            IconButton(onClick = save, enabled = canSave && ownsEditor()) {
-                                Icon(Icons.Rounded.Save, stringResource(R.string.save))
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        floatingActionButton = { if (showDocFab) DocumentationFab("shell.md") },
-    ) {
-        SettingsGroupColumn {
-            if (isNew) SettingsInstallationHelp(
-                conch = true,
-                enabled = ownsEditor() && !saving && !verifying && !importingKey,
-                onClick = {
-                    if (ownsEditor() && !saving && !verifying && !importingKey) guideVisible = true
+            CollapsingSettingsScaffold(
+                title = if (isNew) stringResource(R.string.shell_add_device) else initial.name,
+                onBack = guardedBack,
+                actions = {
+                    ShellSaveAction(saving, canSave && ownsEditor(), save)
                 },
-            )
-            SettingsGroup(
-                title = stringResource(R.string.mcp_connection),
-                items = buildList {
-                    add {
-                        SettingsIconContent(Icons.Rounded.SwapHoriz) {
-                            Text(
-                                stringResource(R.string.shell_device_type),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            PillTabSwitcher(
-                                tabs = listOf("Conch", "SSH"),
-                                selectedIndex = if (draft.type == "ssh") 1 else 0,
-                                onSelect = { index ->
-                                    val type = if (index == 1) "ssh" else "conch"
-                                    if (ownsEditor() && !saving && draft.type != type) {
-                                        update(ShellDeviceConfig(
-                                            id = draft.id, name = draft.name,
-                                            description = draft.description, type = type, sshUser = "", enabled = draft.enabled,
-                                        ))
-                                        portInput = "22"
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    add {
-                        SettingsIconContent(
-                            Icons.AutoMirrored.Rounded.Label,
-                            modifier = Modifier.testTag("shell-device-identity"),
-                        ) {
-                            McpLabeledField(
-                                label = stringResource(R.string.shell_device_name),
-                                modifier = Modifier.testTag("shell-field-name"),
-                                value = draft.name,
-                                onValueChange = { update(draft.copy(name = it)) },
-                                isError = nameError,
-                                supportingText = if (nameError) stringResource(R.string.custom_provider_name_error) else null,
-                                placeholder = stringResource(R.string.shell_device_name_hint),
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            McpLabeledField(
-                                label = stringResource(R.string.shell_device_desc),
-                                modifier = Modifier.testTag("shell-field-description"),
-                                value = draft.description,
-                                onValueChange = { update(draft.copy(description = it)) },
-                                placeholder = stringResource(R.string.shell_device_desc_hint),
-                            )
+                floatingActionButton = { if (showDocFab) DocumentationFab("shell.md") },
+            ) {
+                SettingsGroupColumn {
+                    if (isNew) SettingsInstallationHelp(
+                        conch = true,
+                        enabled = ownsEditor() && !saving && !verification.verifying && !importingKey,
+                        onClick = {
+                            if (ownsEditor() && !saving && !verification.verifying && !importingKey) guideVisible = true
+                        },
+                    )
+                    ShellConnectionGroup(draftState, portInput, nameError, update, { ownsEditor() && !saving }) {
+                        if (ownsEditor() && !saving) {
+                            portInput = it.filter(Char::isDigit)
+                            verification.invalidate()
                         }
                     }
                     if (draft.type == "ssh") {
-                        add {
-                            SettingsIconContent(Icons.Rounded.Dns) {
-                                BoxWithConstraints(Modifier.fillMaxWidth().testTag("shell-ssh-endpoint")) {
-                                    val fontScale = LocalDensity.current.fontScale
-                                    val inline = maxWidth >= 264.dp * fontScale
-                                    if (inline) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            McpLabeledField(
-                                                label = stringResource(R.string.shell_device_host),
-                                                modifier = Modifier.weight(1f).testTag("shell-field-host"),
-                                                value = draft.sshHost,
-                                                onValueChange = { update(draft.copy(sshHost = it)) },
-                                                placeholder = stringResource(R.string.shell_device_host_hint),
-                                            )
-                                            McpLabeledField(
-                                                label = stringResource(R.string.shell_device_port),
-                                                modifier = Modifier.width(96.dp).testTag("shell-field-port"),
-                                                value = portInput,
-                                                onValueChange = {
-                                                    if (ownsEditor() && !saving) {
-                                                        portInput = it.filter(Char::isDigit)
-                                                        pendingVerify = null
-                                                        verifiedDraft = null
-                                                    }
-                                                },
-                                                keyboardType = KeyboardType.Number,
-                                            )
-                                        }
-                                    } else {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            McpLabeledField(
-                                                label = stringResource(R.string.shell_device_host),
-                                                modifier = Modifier.fillMaxWidth().testTag("shell-field-host"),
-                                                value = draft.sshHost,
-                                                onValueChange = { update(draft.copy(sshHost = it)) },
-                                                placeholder = stringResource(R.string.shell_device_host_hint),
-                                            )
-                                            McpLabeledField(
-                                                label = stringResource(R.string.shell_device_port),
-                                                modifier = Modifier.fillMaxWidth().testTag("shell-field-port"),
-                                                value = portInput,
-                                                onValueChange = {
-                                                    if (ownsEditor() && !saving) {
-                                                        portInput = it.filter(Char::isDigit)
-                                                        pendingVerify = null
-                                                        verifiedDraft = null
-                                                    }
-                                                },
-                                                keyboardType = KeyboardType.Number,
-                                            )
-                                        }
-                                    }
+                        SettingsSshAuthenticationEditor(
+                            device = draft,
+                            onChange = update,
+                            onImportingChange = { if (ownsEditor() && !saving) importingKey = it },
+                            saveError = authError,
+                            isCurrent = { ownsEditor() && pageActive },
+                            enabled = !saving,
+                        )
+                        verification.HostKeyGroup(draftState, ownsEditor() && !saving, importingKey, update) {
+                            if (ownsEditor() && !saving && !verification.verifying) {
+                                verification.start(scope, ownsEditor, ::normalizedDraft) {
+                                    viewModel.sshHostKeyVerifier.verify(it)
                                 }
                             }
                         }
                     } else {
-                        add {
-                            SettingsIconContent(Icons.Rounded.Link) {
-                                McpLabeledField(
-                                    label = stringResource(R.string.shell_device_url),
-                                    modifier = Modifier.testTag("shell-field-url"),
-                                    value = draft.serverUrl,
-                                    onValueChange = { update(draft.copy(serverUrl = it)) },
-                                    placeholder = stringResource(R.string.shell_device_url_hint),
-                                    keyboardType = KeyboardType.Uri,
-                                )
-                            }
-                        }
+                        ConchKeyGroup(draftState, update)
                     }
-                },
-            )
-            if (draft.type == "ssh") {
-                SettingsSshAuthenticationEditor(
-                    device = draft,
-                    onChange = update,
-                    onImportingChange = { if (ownsEditor() && !saving) importingKey = it },
-                    saveError = authError,
-                    isCurrent = { ownsEditor() && pageActive },
-                    enabled = !saving,
-                )
-                SettingsGroup(
-                    title = stringResource(R.string.shell_ssh_host_key),
-                    items = listOf {
-                        Column {
-                            val pinned = draft.sshHostKey.isNotBlank()
-                            val fingerprint = remember(draft.sshHostKey) {
-                                if (pinned) SshClient.fingerprintSha256(draft.sshHostKey) else ""
-                            }
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.shell_ssh_host_key)) },
-                                supportingContent = {
-                                    Text(
-                                        stringResource(if (pinned) R.string.shell_ssh_host_key_pinned else R.string.shell_ssh_host_key_not_pinned),
-                                        color = if (pinned) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                                    )
-                                    if (pinned) Text(fingerprint)
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        if (pinned) Icons.Rounded.VerifiedUser else Icons.Rounded.GppMaybe,
-                                        null,
-                                        tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                                trailingContent = if (pinned) ({
-                                    IconButton(
-                                        onClick = { update(draft.copy(sshHostKey = "")) },
-                                        enabled = ownsEditor() && !saving,
-                                    ) {
-                                        Icon(Icons.Rounded.Delete, stringResource(R.string.shell_ssh_unpin), tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }) else null,
-                            )
-                            verifyError?.let {
-                                Text(it, modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    if (ownsEditor() && !saving && !verifying) {
-                                        verifying = true
-                                        verifyError = null
-                                        val request = normalizedDraft()
-                                        verifyJob = scope.launch {
-                                            try {
-                                                val result = viewModel.sshHostKeyVerifier.verify(request)
-                                                if (ownsEditor() && request == normalizedDraft()) {
-                                                    result.fold(
-                                                        onSuccess = { verifiedDraft = request; pendingVerify = it },
-                                                        onFailure = { verifyError = it.message },
-                                                    )
-                                                }
-                                            } finally {
-                                                if (ownsEditor()) verifying = false
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = ownsEditor() && !saving && !verifying && !importingKey && draft.sshHost.isNotBlank() &&
-                                    (draft.sshAuthMode != SSH_AUTH_PRIVATE_KEY || draft.sshPrivateKey.isNotBlank()),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            ) {
-                                Crossfade(
-                                    targetState = verifying,
-                                    modifier = Modifier.size(24.dp),
-                                    animationSpec = tween(250),
-                                    label = "shell-host-key-verify",
-                                ) { busy ->
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        if (busy) MotionAwareCircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                        else Icon(Icons.Rounded.Shield, null, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.shell_ssh_verify_host_key))
-                            }
-                        }
-                    },
-                )
-            } else {
-                SettingsGroup(title = stringResource(R.string.shell_authentication), items = listOf {
-                    SettingsIconContent(Icons.Rounded.Key) {
-                        McpLabeledField(
-                            label = stringResource(R.string.shell_device_key),
-                            modifier = Modifier.testTag("shell-field-key"),
-                            value = draft.apiKey,
-                            onValueChange = { update(draft.copy(apiKey = it)) },
-                            placeholder = stringResource(R.string.shell_device_key_hint),
-                            password = true,
-                        )
-                    }
-                })
+                }
+                if (showDocFab) Spacer(Modifier.height(80.dp))
             }
-        }
-        if (showDocFab) Spacer(Modifier.height(80.dp))
-    }
         }
     }
 
+    verification.ConfirmHostKey(::ownsEditor, ::normalizedDraft, draftState, ::update)
+}
+
+internal fun normalizedShellDraft(draft: ShellDeviceConfig, portInput: String): ShellDeviceConfig {
+    val ssh = draft.type == "ssh"
+    val privateKey = ssh && draft.sshAuthMode == SSH_AUTH_PRIVATE_KEY
+    return draft.copy(
+        name = draft.name.trim(),
+        description = draft.description.trim(),
+        serverUrl = if (ssh) "" else draft.serverUrl.trim(),
+        apiKey = if (ssh) "" else draft.apiKey.trim(),
+        conchPublicKey = if (ssh) "" else draft.conchPublicKey,
+        sshHost = if (ssh) draft.sshHost.trim() else "",
+        sshPort = portInput.toIntOrNull() ?: 22,
+        sshUser = if (ssh) draft.sshUser.trim().ifBlank { "root" } else "root",
+        sshAuthMode = if (ssh) draft.sshAuthMode else SSH_AUTH_PASSWORD,
+        sshPassword = if (ssh && !privateKey) draft.sshPassword else "",
+        sshPrivateKey = if (privateKey) draft.sshPrivateKey else "",
+        sshPrivateKeyName = if (privateKey) draft.sshPrivateKeyName else "",
+        sshKeyPassphrase = if (privateKey) draft.sshKeyPassphrase else "",
+        sshHostKey = if (ssh) draft.sshHostKey else "",
+    )
+}
+
+private class HostKeyVerification {
+    var verifying by mutableStateOf(false)
+    var verifyError by mutableStateOf<String?>(null)
+    var verifiedDraft by mutableStateOf<ShellDeviceConfig?>(null)
+    var pendingVerify by mutableStateOf<Pair<String, String>?>(null)
+    private var verifyJob: Job? = null
+
+    fun cancel() { verifyJob?.cancel() }
+
+    fun invalidate() {
+        pendingVerify = null
+        verifiedDraft = null
+    }
+
+    fun start(
+        scope: CoroutineScope,
+        ownsEditor: () -> Boolean,
+        normalizedDraft: () -> ShellDeviceConfig,
+        verify: suspend (ShellDeviceConfig) -> Result<Pair<String, String>>,
+    ) {
+        verifying = true
+        verifyError = null
+        val request = normalizedDraft()
+        verifyJob = scope.launch {
+            try {
+                val result = verify(request)
+                if (ownsEditor() && request == normalizedDraft()) {
+                    result.fold(
+                        onSuccess = { verifiedDraft = request; pendingVerify = it },
+                        onFailure = { verifyError = it.message },
+                    )
+                }
+            } finally {
+                if (ownsEditor()) verifying = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun HostKeyVerification.ConfirmHostKey(
+    ownsEditor: () -> Boolean,
+    normalizedDraft: () -> ShellDeviceConfig,
+    draftState: State<ShellDeviceConfig>,
+    update: (ShellDeviceConfig) -> Unit,
+) {
+    val draft by draftState
     pendingVerify?.let { (key, fingerprint) ->
         if (ownsEditor()) {
             AlertDialog(
@@ -495,4 +322,253 @@ internal fun SettingsShellDeviceEditor(
             )
         }
     }
+}
+
+@Composable
+private fun ShellSaveAction(
+    saving: Boolean,
+    enabled: Boolean,
+    save: () -> Unit,
+) {
+    Box(Modifier.size(48.dp).testTag("shell-save-slot"), contentAlignment = Alignment.Center) {
+        Crossfade(
+            targetState = saving,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = tween(250),
+            label = "shell-device-save",
+        ) { busy ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (busy) {
+                    MotionAwareCircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    IconButton(onClick = save, enabled = enabled) {
+                        Icon(Icons.Rounded.Save, stringResource(R.string.save))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShellConnectionGroup(
+    draftState: State<ShellDeviceConfig>,
+    portInput: String,
+    nameError: Boolean,
+    update: (ShellDeviceConfig) -> Unit,
+    canEdit: () -> Boolean,
+    onPort: (String) -> Unit,
+) {
+    val draft by draftState
+    SettingsGroup(
+        title = stringResource(R.string.mcp_connection),
+        items = buildList {
+            add {
+                SettingsIconContent(Icons.Rounded.SwapHoriz) {
+                    Text(
+                        stringResource(R.string.shell_device_type),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    PillTabSwitcher(
+                        tabs = listOf("Conch", "SSH"),
+                        selectedIndex = if (draft.type == "ssh") 1 else 0,
+                        onSelect = { index ->
+                            val type = if (index == 1) "ssh" else "conch"
+                            if (canEdit() && draft.type != type) {
+                                update(ShellDeviceConfig(
+                                    id = draft.id, name = draft.name,
+                                    description = draft.description, type = type, sshUser = "", enabled = draft.enabled,
+                                ))
+                                onPort("22")
+                            }
+                        },
+                    )
+                }
+            }
+            add {
+                SettingsIconContent(
+                    Icons.AutoMirrored.Rounded.Label,
+                    modifier = Modifier.testTag("shell-device-identity"),
+                ) {
+                    McpLabeledField(
+                        label = stringResource(R.string.shell_device_name),
+                        modifier = Modifier.testTag("shell-field-name"),
+                        value = draft.name,
+                        onValueChange = { update(draft.copy(name = it)) },
+                        isError = nameError,
+                        supportingText = if (nameError) stringResource(R.string.custom_provider_name_error) else null,
+                        placeholder = stringResource(R.string.shell_device_name_hint),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    McpLabeledField(
+                        label = stringResource(R.string.shell_device_desc),
+                        modifier = Modifier.testTag("shell-field-description"),
+                        value = draft.description,
+                        onValueChange = { update(draft.copy(description = it)) },
+                        placeholder = stringResource(R.string.shell_device_desc_hint),
+                    )
+                }
+            }
+            if (draft.type == "ssh") {
+                add {
+                    SettingsIconContent(Icons.Rounded.Dns) {
+                        SshEndpointFields(draft.sshHost, portInput, { update(draft.copy(sshHost = it)) }, onPort)
+                    }
+                }
+            } else {
+                add {
+                    SettingsIconContent(Icons.Rounded.Link) {
+                        McpLabeledField(
+                            label = stringResource(R.string.shell_device_url),
+                            modifier = Modifier.testTag("shell-field-url"),
+                            value = draft.serverUrl,
+                            onValueChange = { update(draft.copy(serverUrl = it)) },
+                            placeholder = stringResource(R.string.shell_device_url_hint),
+                            keyboardType = KeyboardType.Uri,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SshEndpointFields(
+    host: String,
+    portInput: String,
+    onHost: (String) -> Unit,
+    onPort: (String) -> Unit,
+) {
+    val hostField: @Composable (Modifier) -> Unit = { layout ->
+        McpLabeledField(
+            label = stringResource(R.string.shell_device_host),
+            modifier = layout.testTag("shell-field-host"),
+            value = host,
+            onValueChange = onHost,
+            placeholder = stringResource(R.string.shell_device_host_hint),
+        )
+    }
+    val portField: @Composable (Modifier) -> Unit = { layout ->
+        McpLabeledField(
+            label = stringResource(R.string.shell_device_port),
+            modifier = layout.testTag("shell-field-port"),
+            value = portInput,
+            onValueChange = onPort,
+            keyboardType = KeyboardType.Number,
+        )
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("shell-ssh-endpoint")) {
+        val fontScale = LocalDensity.current.fontScale
+        val inline = maxWidth >= 264.dp * fontScale
+        if (inline) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                hostField(Modifier.weight(1f))
+                portField(Modifier.width(96.dp))
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                hostField(Modifier.fillMaxWidth())
+                portField(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun HostKeyVerification.HostKeyGroup(
+    draftState: State<ShellDeviceConfig>,
+    canEdit: Boolean,
+    importingKey: Boolean,
+    update: (ShellDeviceConfig) -> Unit,
+    onVerify: () -> Unit,
+) {
+    val draft by draftState
+    SettingsGroup(
+        title = stringResource(R.string.shell_ssh_host_key),
+        items = listOf {
+            Column {
+                val pinned = draft.sshHostKey.isNotBlank()
+                val fingerprint = remember(draft.sshHostKey) {
+                    if (pinned) SshClient.fingerprintSha256(draft.sshHostKey) else ""
+                }
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.shell_ssh_host_key)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(if (pinned) R.string.shell_ssh_host_key_pinned else R.string.shell_ssh_host_key_not_pinned),
+                            color = if (pinned) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        )
+                        if (pinned) Text(fingerprint)
+                    },
+                    leadingContent = {
+                        Icon(
+                            if (pinned) Icons.Rounded.VerifiedUser else Icons.Rounded.GppMaybe,
+                            null,
+                            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    trailingContent = if (pinned) ({
+                        IconButton(
+                            onClick = { update(draft.copy(sshHostKey = "")) },
+                            enabled = canEdit,
+                        ) {
+                            Icon(Icons.Rounded.Delete, stringResource(R.string.shell_ssh_unpin), tint = MaterialTheme.colorScheme.error)
+                        }
+                    }) else null,
+                )
+                verifyError?.let {
+                    Text(it, modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedButton(
+                    onClick = onVerify,
+                    enabled = canEdit && !verifying && !importingKey && draft.sshHost.isNotBlank() &&
+                        (draft.sshAuthMode != SSH_AUTH_PRIVATE_KEY || draft.sshPrivateKey.isNotBlank()),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Crossfade(
+                        targetState = verifying,
+                        modifier = Modifier.size(24.dp),
+                        animationSpec = tween(250),
+                        label = "shell-host-key-verify",
+                    ) { busy ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (busy) MotionAwareCircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Rounded.Shield, null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.shell_ssh_verify_host_key))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ConchKeyGroup(
+    draftState: State<ShellDeviceConfig>,
+    update: (ShellDeviceConfig) -> Unit,
+) {
+    val draft by draftState
+    SettingsGroup(title = stringResource(R.string.shell_authentication), items = listOf {
+        SettingsIconContent(Icons.Rounded.Key) {
+            McpLabeledField(
+                label = stringResource(R.string.shell_device_key),
+                modifier = Modifier.testTag("shell-field-key"),
+                value = draft.apiKey,
+                onValueChange = { update(draft.copy(apiKey = it)) },
+                placeholder = stringResource(R.string.shell_device_key_hint),
+                password = true,
+            )
+        }
+    })
 }

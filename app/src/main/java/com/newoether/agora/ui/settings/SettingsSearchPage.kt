@@ -10,7 +10,6 @@ import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -23,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.EmbeddingModelConfig
@@ -41,6 +39,7 @@ import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.EmbeddingCacheRowPhase
 import com.newoether.agora.viewmodel.rowPhase
 import kotlinx.coroutines.launch
+import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
 
 private data class SearchMethodOption(val key: String, @param:androidx.annotation.StringRes val labelRes: Int)
 
@@ -239,8 +238,6 @@ private fun SearchSettingsList(
     val searchContextWindow by viewModel.settings.search.searchContextWindow.state.collectAsState()
     val searchMatchLimit by viewModel.settings.search.searchMatchLimit.state.collectAsState()
     val ragThreshold by viewModel.settings.search.ragThreshold.state.collectAsState()
-    var showMenuForModel by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(embeddingModels.size) { showMenuForModel = null }
     // Semantic retrieval cannot run without an embedding model; present keyword until one exists.
     val ragAvailable = embeddingModels.isNotEmpty()
 
@@ -359,119 +356,12 @@ private fun SearchSettingsList(
                 )
             )
 
-            SettingsGroup(
-                title = stringResource(R.string.embedding_title),
-                items = buildList {
-                    if (embeddingModels.isEmpty()) {
-                        add {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(
-                                        stringResource(R.string.no_embedding_models),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Rounded.Layers,
-                                        null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    )
-                                },
-                                modifier = Modifier.heightIn(min = 64.dp)
-                            )
-                        }
-                    }
-                    embeddingModels.forEach { model ->
-                        add {
-                            val cacheRow = cacheRows[model.id]
-                            val cachePhase = cacheRow.rowPhase()
-                            val stopping = cacheRow?.workActive == true
-                            val cacheActionEnabled = stopping || cachePhase == EmbeddingCacheRowPhase.CACHE ||
-                                cachePhase == EmbeddingCacheRowPhase.RECACHE
-                            SettingsItem(
-                                headlineContent = { Text(model.name) },
-                                supportingContent = { EmbeddingModelStatusText(model, cacheRow) },
-                                leadingContent = {
-                                    RadioButton(
-                                        selected = model.id == activeEmbeddingModelId,
-                                        onClick = { viewModel.ragManager.setActiveEmbeddingModel(model) }
-                                    )
-                                },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        EmbeddingCacheProgress(cacheRow = cacheRow)
-                                        Box {
-                                            IconButton(onClick = { showMenuForModel = model.id }) {
-                                                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.options))
-                                            }
-                                            AgoraDropdownMenu(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                                expanded = showMenuForModel == model.id,
-                                                onDismissRequest = { showMenuForModel = null }
-                                            ) {
-                                                AgoraDropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            stringResource(
-                                                                if (stopping) {
-                                                                    R.string.cache_stop_action
-                                                                } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
-                                                                    R.string.recache_action
-                                                                } else {
-                                                                    R.string.cache_action
-                                                                },
-                                                            ),
-                                                        )
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(if (stopping) Icons.Rounded.Stop else Icons.Rounded.Cached, null)
-                                                    },
-                                                    enabled = cacheActionEnabled,
-                                                    onClick = {
-                                                        showMenuForModel = null
-                                                        if (stopping) {
-                                                            viewModel.ragManager.stopCache(model)
-                                                        } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
-                                                            onRecacheModel(model)
-                                                        } else {
-                                                            viewModel.ragManager.cacheMessagesForModel(model)
-                                                        }
-                                                    },
-                                                )
-                                                AgoraDropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.edit)) },
-                                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                                    onClick = {
-                                                        showMenuForModel = null
-                                                        onEditModel(model)
-                                                    }
-                                                )
-                                                AgoraDropdownMenuItem(
-                                                    text = {
-                                                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error)
-                                                    },
-                                                    onClick = {
-                                                        showMenuForModel = null
-                                                        onDeleteModel(model)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.clickable { viewModel.ragManager.setActiveEmbeddingModel(model) }
-                            )
-                        }
-                    }
-                    add {
-                        SettingsAddItem(label = stringResource(R.string.embedding_add_model), onClick = onAddModel)
-                    }
-                }
+            EmbeddingModelsGroup(
+                embeddingModels, activeEmbeddingModelId, cacheRows,
+                onAddModel, onEditModel, onDeleteModel, onRecacheModel,
+                onSelect = { viewModel.ragManager.setActiveEmbeddingModel(it) },
+                onStop = { viewModel.ragManager.stopCache(it) },
+                onCache = { viewModel.ragManager.cacheMessagesForModel(it) },
             )
 
             SearchAdvancedSettings(
@@ -508,5 +398,136 @@ private fun SearchMethodItem(
         choices = searchMethods.map { it.key to it.labelRes },
         enabled = { it != Constants.SEARCH_METHOD_RAG || ragAvailable },
         onSelect = onSelect,
+    )
+}
+
+@Composable
+private fun EmbeddingModelsGroup(
+    embeddingModels: List<EmbeddingModelConfig>,
+    activeEmbeddingModelId: String?,
+    cacheRows: Map<String, EmbeddingCacheRowSnapshot>,
+    onAddModel: () -> Unit,
+    onEditModel: (EmbeddingModelConfig) -> Unit,
+    onDeleteModel: (EmbeddingModelConfig) -> Unit,
+    onRecacheModel: (EmbeddingModelConfig) -> Unit,
+    onSelect: (EmbeddingModelConfig) -> Unit,
+    onStop: (EmbeddingModelConfig) -> Unit,
+    onCache: (EmbeddingModelConfig) -> Unit,
+) {
+    var showMenuForModel by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(embeddingModels.size) { showMenuForModel = null }
+    SettingsGroup(
+        title = stringResource(R.string.embedding_title),
+        items = buildList {
+            if (embeddingModels.isEmpty()) {
+                add {
+                    SettingsItem(
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.no_embedding_models),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        leadingContent = {
+                            Icon(
+                                Icons.Rounded.Layers,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = 64.dp)
+                    )
+                }
+            }
+            embeddingModels.forEach { model ->
+                add {
+                    val cacheRow = cacheRows[model.id]
+                    val cachePhase = cacheRow.rowPhase()
+                    val stopping = cacheRow?.workActive == true
+                    val cacheActionEnabled = stopping || cachePhase == EmbeddingCacheRowPhase.CACHE ||
+                        cachePhase == EmbeddingCacheRowPhase.RECACHE
+                    SettingsItem(
+                        headlineContent = { Text(model.name) },
+                        supportingContent = { EmbeddingModelStatusText(model, cacheRow) },
+                        leadingContent = {
+                            RadioButton(
+                                selected = model.id == activeEmbeddingModelId,
+                                onClick = { onSelect(model) }
+                            )
+                        },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                EmbeddingCacheProgress(cacheRow = cacheRow)
+                                Box {
+                                    IconButton(onClick = { showMenuForModel = model.id }) {
+                                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.options))
+                                    }
+                                    AgoraDropdownMenu(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        tonalElevation = 16.dp,
+                                        expanded = showMenuForModel == model.id,
+                                        onDismissRequest = { showMenuForModel = null }
+                                    ) {
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        if (stopping) {
+                                                            R.string.cache_stop_action
+                                                        } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
+                                                            R.string.recache_action
+                                                        } else {
+                                                            R.string.cache_action
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(if (stopping) Icons.Rounded.Stop else Icons.Rounded.Cached, null)
+                                            },
+                                            enabled = cacheActionEnabled,
+                                            onClick = {
+                                                showMenuForModel = null
+                                                if (stopping) {
+                                                    onStop(model)
+                                                } else if (cachePhase == EmbeddingCacheRowPhase.RECACHE) {
+                                                    onRecacheModel(model)
+                                                } else {
+                                                    onCache(model)
+                                                }
+                                            },
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = { Text(stringResource(R.string.edit)) },
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                            onClick = {
+                                                showMenuForModel = null
+                                                onEditModel(model)
+                                            }
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error)
+                                            },
+                                            onClick = {
+                                                showMenuForModel = null
+                                                onDeleteModel(model)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.clickable { onSelect(model) }
+                    )
+                }
+            }
+            add {
+                SettingsAddItem(label = stringResource(R.string.embedding_add_model), onClick = onAddModel)
+            }
+        }
     )
 }

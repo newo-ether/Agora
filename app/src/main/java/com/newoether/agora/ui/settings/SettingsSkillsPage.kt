@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import androidx.compose.runtime.rememberUpdatedState
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,6 +61,8 @@ import kotlinx.coroutines.withContext
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.sheetOptionClickable
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.material3.SheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,12 +79,6 @@ fun SettingsSkillsPage(
     val addSkillSheetState = rememberModalBottomSheetState()
     val unknownError = stringResource(R.string.unknown_error)
 
-    var skillFiles by remember {
-        mutableStateOf<List<SkillManager.SkillFileInfo>>(emptyList())
-    }
-    var skillsLoaded by remember { mutableStateOf(false) }
-    var skillOperationInFlight by remember { mutableStateOf(false) }
-
     var showFileEditor by remember { mutableStateOf<String?>(null) }
     var fileEditorContent by remember { mutableStateOf("") }
     var fileEditorDescription by remember { mutableStateOf("") }
@@ -90,46 +87,26 @@ fun SettingsSkillsPage(
     var addSkillActionInFlight by remember { mutableStateOf(false) }
     var addSkillActionGeneration by remember { mutableStateOf(0L) }
     var showNewFileDialog by remember { mutableStateOf(false) }
-    var newFileName by remember { mutableStateOf("") }
-    var newFileDescription by remember { mutableStateOf("") }
-    var newFileContent by remember { mutableStateOf("") }
-
     var showDeleteFileConfirm by remember { mutableStateOf<String?>(null) }
 
-    fun reportSkillFailure(action: String, error: Throwable) {
+    val reportFailure by rememberUpdatedState<(String, Throwable) -> Unit> { action, error ->
         DebugLog.e("SettingsSkills", action, error)
         viewModel.emitSnackbar(error.localizedMessage ?: unknownError)
     }
-
-    suspend fun loadSkills(): Result<List<SkillManager.SkillFileInfo>> =
-        withContext(Dispatchers.IO) {
-            runCatching { viewModel.skillManager.listFiles() }
-        }
+    val files = remember(viewModel.skillManager, scope) {
+        SkillFiles(viewModel.skillManager, scope) { action, error -> reportFailure(action, error) }
+    }
+    val skillOperationInFlight = files.skillOperationInFlight
+    LaunchedEffect(catalogRevision) { files.refresh() }
 
     val markdownPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null && !skillOperationInFlight) {
-            skillOperationInFlight = true
-            scope.launch {
-                val imported = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val (fileName, content) = readSkillMarkdown(context, uri)
-                        viewModel.skillManager.createFile(
-                            name = fileName,
-                            content = content,
-                            description = "",
-                        )
-                        viewModel.skillManager.listFiles()
-                    }
-                }
-                imported.onSuccess { files ->
-                    skillFiles = files
-                }.onFailure { error ->
-                    reportSkillFailure("Unable to import skill file", error)
-                }
-                skillOperationInFlight = false
-            }
+        if (uri != null) {
+            files.mutate("Unable to import skill file", {
+                val (fileName, content) = readSkillMarkdown(context, uri)
+                createFile(name = fileName, content = content, description = "")
+            })
         }
     }
 
@@ -153,13 +130,6 @@ fun SettingsSkillsPage(
             showAddSkillSheet = false
             addSkillActionInFlight = false
         }
-    }
-
-    LaunchedEffect(catalogRevision) {
-        loadSkills()
-            .onSuccess { skillFiles = it }
-            .onFailure { error -> reportSkillFailure("Unable to load skills", error) }
-        skillsLoaded = true
     }
 
     CollapsingSettingsScaffold(
@@ -202,184 +172,20 @@ fun SettingsSkillsPage(
                 ),
             )
 
-            SettingsGroup(
-                title = stringResource(R.string.skills_saved_title),
-                items = buildList {
-                    if (!skillsLoaded) {
-                        add {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 64.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
-                        }
-                    } else if (skillFiles.isEmpty()) {
-                        add {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(
-                                        stringResource(R.string.skills_empty),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                                supportingContent = {
-                                    Text(
-                                        stringResource(R.string.skills_create_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                            alpha = 0.6f,
-                                        ),
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Rounded.Extension,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                            alpha = 0.4f,
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.heightIn(min = 64.dp),
-                            )
-                        }
-                    } else {
-                        skillFiles.forEach { file ->
-                            add {
-                                var showFileMenu by remember { mutableStateOf(false) }
-                                val displayName = file.name.removeSuffix(".md")
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(
-                                            displayName,
-                                            fontWeight = FontWeight.Medium,
-                                        )
-                                    },
-                                    supportingContent = if (file.description.isNotBlank()) {
-                                        { Text(file.description) }
-                                    } else {
-                                        null
-                                    },
-                                    leadingContent = {
-                                        Icon(
-                                            Icons.Rounded.Extension,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary.copy(
-                                                alpha = 0.6f,
-                                            ),
-                                        )
-                                    },
-                                    trailingContent = {
-                                        Box {
-                                            IconButton(
-                                                onClick = { showFileMenu = true },
-                                                enabled = !skillOperationInFlight,
-                                            ) {
-                                                Icon(
-                                                    Icons.Rounded.MoreVert,
-                                                    stringResource(R.string.menu),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                            AgoraDropdownMenu(
-                                                containerColor =
-                                                    MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                                expanded = showFileMenu,
-                                                onDismissRequest = { showFileMenu = false },
-                                            ) {
-                                                AgoraDropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            stringResource(
-                                                                R.string.provider_edit,
-                                                            ),
-                                                        )
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(Icons.Rounded.Edit, null)
-                                                    },
-                                                    enabled = !skillOperationInFlight,
-                                                    onClick = {
-                                                        showFileMenu = false
-                                                        if (!skillOperationInFlight) {
-                                                            skillOperationInFlight = true
-                                                            scope.launch {
-                                                                val opened =
-                                                                    withContext(Dispatchers.IO) {
-                                                                        runCatching {
-                                                                            viewModel.skillManager
-                                                                                .readFile(file.name) to
-                                                                                viewModel.skillManager
-                                                                                    .getDescription(
-                                                                                        file.name,
-                                                                                    )
-                                                                        }
-                                                                    }
-                                                                opened.onSuccess {
-                                                                        (content, description) ->
-                                                                    fileEditorContent = content
-                                                                    fileEditorDescription =
-                                                                        description
-                                                                    showFileEditor = file.name
-                                                                }.onFailure { error ->
-                                                                    reportSkillFailure(
-                                                                        "Unable to open skill file",
-                                                                        error,
-                                                                    )
-                                                                }
-                                                                skillOperationInFlight = false
-                                                            }
-                                                        }
-                                                    },
-                                                )
-                                                AgoraDropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            stringResource(
-                                                                R.string.provider_delete,
-                                                            ),
-                                                            color =
-                                                                MaterialTheme.colorScheme.error,
-                                                        )
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Rounded.Delete,
-                                                            contentDescription = null,
-                                                            tint =
-                                                                MaterialTheme.colorScheme.error,
-                                                        )
-                                                    },
-                                                    enabled = !skillOperationInFlight,
-                                                    onClick = {
-                                                        showFileMenu = false
-                                                        showDeleteFileConfirm = file.name
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        }
+            SkillCatalogGroup(
+                files.skillFiles, files.skillsLoaded, skillOperationInFlight,
+                onOpen = { name ->
+                    files.open(name) { content, description ->
+                        fileEditorContent = content
+                        fileEditorDescription = description
+                        showFileEditor = name
                     }
-                    add {
-                        SettingsAddItem(
-                            label = stringResource(R.string.skills_add),
-                            enabled = skillsLoaded && !skillOperationInFlight,
-                            onClick = {
-                                addSkillActionGeneration += 1
-                                addSkillActionInFlight = false
-                                showAddSkillSheet = true
-                            },
-                        )
-                    }
+                },
+                onDelete = { showDeleteFileConfirm = it },
+                onAdd = {
+                    addSkillActionGeneration += 1
+                    addSkillActionInFlight = false
+                    showAddSkillSheet = true
                 },
             )
         }
@@ -389,276 +195,488 @@ fun SettingsSkillsPage(
     }
 
     if (showAddSkillSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        AddSkillSheet(
+            addSkillSheetState, addSkillActionInFlight,
+            onDismiss = {
                 addSkillActionGeneration += 1
                 addSkillActionInFlight = false
                 showAddSkillSheet = false
             },
-            sheetState = addSkillSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            DialogWindowEdgeToEdge()
-            Text(
-                text = stringResource(R.string.skills_add),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            SettingsItem(
-                headlineContent = {
-                    Text(
-                        stringResource(R.string.skills_add_from_markdown),
-                        fontWeight = FontWeight.Medium,
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        stringResource(R.string.skills_add_from_markdown_desc),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        Icons.Rounded.Description,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                startPadding = SETTINGS_ITEM_SHEET_PADDING,
-                endPadding = SETTINGS_ITEM_SHEET_PADDING,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .sheetOptionClickable(enabled = !addSkillActionInFlight) {
-                        runAddSkillAction {
-                            markdownPicker.launch(
-                                arrayOf("text/markdown", "text/plain", "application/octet-stream"),
-                            )
-                        }
-                    },
-            )
-            SettingsItem(
-                headlineContent = {
-                    Text(
-                        stringResource(R.string.skills_add_manually),
-                        fontWeight = FontWeight.Medium,
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        stringResource(R.string.skills_add_manually_desc),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                startPadding = SETTINGS_ITEM_SHEET_PADDING,
-                endPadding = SETTINGS_ITEM_SHEET_PADDING,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .sheetOptionClickable(enabled = !addSkillActionInFlight) {
-                        runAddSkillAction {
-                            showNewFileDialog = true
-                        }
-                    },
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-
-    showDeleteFileConfirm?.let { fileName ->
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = {
-                if (!skillOperationInFlight) showDeleteFileConfirm = null
-            },
-            title = {
-                Text(
-                    stringResource(R.string.skills_delete_title),
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Text(stringResource(R.string.skills_delete_message, fileName))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (!skillOperationInFlight) {
-                            skillOperationInFlight = true
-                            scope.launch {
-                                val deleted = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        viewModel.skillManager.deleteFile(fileName)
-                                        viewModel.skillManager.listFiles()
-                                    }
-                                }
-                                deleted.onSuccess { files ->
-                                    skillFiles = files
-                                    showDeleteFileConfirm = null
-                                }.onFailure { error ->
-                                    reportSkillFailure(
-                                        "Unable to delete skill file",
-                                        error,
-                                    )
-                                }
-                                skillOperationInFlight = false
-                            }
-                        }
-                    },
-                    enabled = !skillOperationInFlight,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text(stringResource(R.string.provider_delete))
+            onImport = {
+                runAddSkillAction {
+                    markdownPicker.launch(arrayOf("text/markdown", "text/plain", "application/octet-stream"))
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteFileConfirm = null },
-                    enabled = !skillOperationInFlight,
-                ) {
-                    Text(stringResource(R.string.provider_cancel))
-                }
-            },
+            onCreate = { runAddSkillAction { showNewFileDialog = true } },
         )
     }
 
-    showFileEditor?.let { fileName ->
-        var editFileName by remember {
-            mutableStateOf(fileName.removeSuffix(".md"))
+    showDeleteFileConfirm?.let { name -> DeleteSkillDialog(files, name) { showDeleteFileConfirm = null } }
+    showFileEditor?.let { name ->
+        EditSkillDialog(files, name, fileEditorContent, fileEditorDescription) {
+            showFileEditor = null
+            fileEditorContent = ""
+            fileEditorDescription = ""
         }
-        var editDescription by remember {
-            mutableStateOf(fileEditorDescription)
-        }
-        var editContent by remember {
-            mutableStateOf(fileEditorContent)
-        }
+    }
+    CreateSkillDialog(files, showNewFileDialog) { showNewFileDialog = false }
+}
 
-        AlertDialog(
-            modifier = Modifier.clearFocusOnTap(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = {
-                if (!skillOperationInFlight) {
-                    showFileEditor = null
-                    fileEditorContent = ""
-                    fileEditorDescription = ""
-                }
-            },
-            title = {
-                Text(
-                    stringResource(R.string.skills_edit),
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = editFileName,
-                        onValueChange = { editFileName = it },
-                        label = { Text(stringResource(R.string.skills_name)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = editDescription,
-                        onValueChange = { editDescription = it },
-                        label = {
-                            Text(stringResource(R.string.skills_description))
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = editContent,
-                        onValueChange = { editContent = it },
-                        label = { Text(stringResource(R.string.skills_content)) },
-                        shape = RoundedCornerShape(16.dp),
+private class SkillFiles(
+    private val manager: SkillManager,
+    private val scope: CoroutineScope,
+    private val onFailure: (String, Throwable) -> Unit,
+) {
+    var skillFiles by mutableStateOf<List<SkillManager.SkillFileInfo>>(emptyList())
+        private set
+    var skillsLoaded by mutableStateOf(false)
+        private set
+    var skillOperationInFlight by mutableStateOf(false)
+        private set
+
+    suspend fun refresh() {
+        withContext(Dispatchers.IO) { runCatching { manager.listFiles() } }
+            .onSuccess { skillFiles = it }
+            .onFailure { onFailure("Unable to load skills", it) }
+        skillsLoaded = true
+    }
+
+    fun open(name: String, onOpened: (String, String) -> Unit) {
+        launch("Unable to open skill file", { readFile(name) to getDescription(name) }) {
+            (content, description) -> onOpened(content, description)
+        }
+    }
+
+    fun mutate(
+        failure: String,
+        operation: SkillManager.() -> Unit,
+        onSaved: () -> Unit = {},
+    ) {
+        launch(failure, { operation(); listFiles() }) {
+            skillFiles = it
+            onSaved()
+        }
+    }
+
+    private fun <T> launch(failure: String, run: SkillManager.() -> T, onSuccess: (T) -> Unit) {
+        if (skillOperationInFlight) return
+        skillOperationInFlight = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { runCatching { manager.run() } }
+                    .onSuccess(onSuccess)
+                    .onFailure { onFailure(failure, it) }
+            } finally {
+                skillOperationInFlight = false
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SkillCatalogGroup(
+    skillFiles: List<SkillManager.SkillFileInfo>,
+    skillsLoaded: Boolean,
+    skillOperationInFlight: Boolean,
+    onOpen: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onAdd: () -> Unit,
+) {
+    SettingsGroup(
+        title = stringResource(R.string.skills_saved_title),
+        items = buildList {
+            if (!skillsLoaded) {
+                add {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 200.dp, max = 400.dp),
-                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
+                            .heightIn(min = 64.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
+            } else if (skillFiles.isEmpty()) {
+                add {
+                    SettingsItem(
+                        headlineContent = {
+                            Text(
+                                stringResource(R.string.skills_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                stringResource(R.string.skills_create_hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = 0.6f,
+                                ),
+                            )
+                        },
+                        leadingContent = {
+                            Icon(
+                                Icons.Rounded.Extension,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = 0.4f,
+                                ),
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = 64.dp),
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (!skillOperationInFlight) {
-                            val contentSnapshot = editContent
-                            val descriptionSnapshot = editDescription
-                            val editedName = editFileName.trim()
-                            val newName = editedName.takeIf {
-                                it != fileName.removeSuffix(".md")
-                            }
-                            skillOperationInFlight = true
-                            scope.launch {
-                                val saved = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        viewModel.skillManager.editFile(
-                                            name = fileName,
-                                            content = contentSnapshot,
-                                            newName = newName,
-                                            description = descriptionSnapshot,
+            } else {
+                skillFiles.forEach { file ->
+                    add {
+                        var showFileMenu by remember { mutableStateOf(false) }
+                        val displayName = file.name.removeSuffix(".md")
+                        SettingsItem(
+                            headlineContent = {
+                                Text(
+                                    displayName,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            },
+                            supportingContent = if (file.description.isNotBlank()) {
+                                { Text(file.description) }
+                            } else {
+                                null
+                            },
+                            leadingContent = {
+                                Icon(
+                                    Icons.Rounded.Extension,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary.copy(
+                                        alpha = 0.6f,
+                                    ),
+                                )
+                            },
+                            trailingContent = {
+                                Box {
+                                    IconButton(
+                                        onClick = { showFileMenu = true },
+                                        enabled = !skillOperationInFlight,
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.MoreVert,
+                                            stringResource(R.string.menu),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        viewModel.skillManager.listFiles()
+                                    }
+                                    AgoraDropdownMenu(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainer,
+                                        tonalElevation = 16.dp,
+                                        expanded = showFileMenu,
+                                        onDismissRequest = { showFileMenu = false },
+                                    ) {
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.provider_edit,
+                                                    ),
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Rounded.Edit, null)
+                                            },
+                                            enabled = !skillOperationInFlight,
+                                            onClick = {
+                                                showFileMenu = false
+                                                    onOpen(file.name)
+                                            },
+                                        )
+                                        AgoraDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.provider_delete,
+                                                    ),
+                                                    color =
+                                                        MaterialTheme.colorScheme.error,
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Rounded.Delete,
+                                                    contentDescription = null,
+                                                    tint =
+                                                        MaterialTheme.colorScheme.error,
+                                                )
+                                            },
+                                            enabled = !skillOperationInFlight,
+                                            onClick = {
+                                                showFileMenu = false
+                                                onDelete(file.name)
+                                            },
+                                        )
                                     }
                                 }
-                                saved.onSuccess { files ->
-                                    skillFiles = files
-                                    showFileEditor = null
-                                    fileEditorContent = ""
-                                    fileEditorDescription = ""
-                                }.onFailure { error ->
-                                    reportSkillFailure(
-                                        "Unable to save skill file",
-                                        error,
-                                    )
-                                }
-                                skillOperationInFlight = false
-                            }
-                        }
-                    },
-                    enabled =
-                        !skillOperationInFlight && editFileName.isNotBlank(),
-                ) {
-                    Text(stringResource(R.string.provider_save))
+                            },
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showFileEditor = null
-                        fileEditorContent = ""
-                        fileEditorDescription = ""
-                    },
-                    enabled = !skillOperationInFlight,
-                ) {
-                    Text(stringResource(R.string.provider_cancel))
-                }
-            },
+            }
+            add {
+                SettingsAddItem(
+                    label = stringResource(R.string.skills_add),
+                    enabled = skillsLoaded && !skillOperationInFlight,
+                    onClick = onAdd,
+                )
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSkillSheet(
+    addSkillSheetState: SheetState,
+    addSkillActionInFlight: Boolean,
+    onDismiss: () -> Unit,
+    onImport: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = addSkillSheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        DialogWindowEdgeToEdge()
+        Text(
+            text = stringResource(R.string.skills_add),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingsItem(
+            headlineContent = {
+                Text(
+                    stringResource(R.string.skills_add_from_markdown),
+                    fontWeight = FontWeight.Medium,
+                )
+            },
+            supportingContent = {
+                Text(
+                    stringResource(R.string.skills_add_from_markdown_desc),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Rounded.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            startPadding = SETTINGS_ITEM_SHEET_PADDING,
+            endPadding = SETTINGS_ITEM_SHEET_PADDING,
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetOptionClickable(enabled = !addSkillActionInFlight) {
+                    onImport()
+                },
+        )
+        SettingsItem(
+            headlineContent = {
+                Text(
+                    stringResource(R.string.skills_add_manually),
+                    fontWeight = FontWeight.Medium,
+                )
+            },
+            supportingContent = {
+                Text(
+                    stringResource(R.string.skills_add_manually_desc),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
+            startPadding = SETTINGS_ITEM_SHEET_PADDING,
+            endPadding = SETTINGS_ITEM_SHEET_PADDING,
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetOptionClickable(enabled = !addSkillActionInFlight) {
+                    onCreate()
+                },
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun DeleteSkillDialog(
+    files: SkillFiles,
+    fileName: String,
+    dismiss: () -> Unit,
+) {
+    val skillOperationInFlight = files.skillOperationInFlight
+    AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = {
+            if (!skillOperationInFlight) dismiss()
+        },
+        title = {
+            Text(
+                stringResource(R.string.skills_delete_title),
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Text(stringResource(R.string.skills_delete_message, fileName))
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    files.mutate("Unable to delete skill file", { deleteFile(fileName) }, dismiss)
+                },
+                enabled = !skillOperationInFlight,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) {
+                Text(stringResource(R.string.provider_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { dismiss() },
+                enabled = !skillOperationInFlight,
+            ) {
+                Text(stringResource(R.string.provider_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditSkillDialog(
+    files: SkillFiles,
+    fileName: String,
+    fileEditorContent: String,
+    fileEditorDescription: String,
+    dismiss: () -> Unit,
+) {
+    val skillOperationInFlight = files.skillOperationInFlight
+    var editFileName by remember {
+        mutableStateOf(fileName.removeSuffix(".md"))
+    }
+    var editDescription by remember {
+        mutableStateOf(fileEditorDescription)
+    }
+    var editContent by remember {
+        mutableStateOf(fileEditorContent)
     }
 
+    AlertDialog(
+        modifier = Modifier.clearFocusOnTap(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = {
+            if (!skillOperationInFlight) {
+                dismiss()
+            }
+        },
+        title = {
+            Text(
+                stringResource(R.string.skills_edit),
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = editFileName,
+                    onValueChange = { editFileName = it },
+                    label = { Text(stringResource(R.string.skills_name)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = editDescription,
+                    onValueChange = { editDescription = it },
+                    label = {
+                        Text(stringResource(R.string.skills_description))
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = editContent,
+                    onValueChange = { editContent = it },
+                    label = { Text(stringResource(R.string.skills_content)) },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 200.dp, max = 400.dp),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (!skillOperationInFlight) {
+                        val contentSnapshot = editContent
+                        val descriptionSnapshot = editDescription
+                        val editedName = editFileName.trim()
+                        val newName = editedName.takeIf {
+                            it != fileName.removeSuffix(".md")
+                        }
+                        files.mutate("Unable to save skill file", {
+                            editFile(fileName, contentSnapshot, newName = newName, description = descriptionSnapshot)
+                        }, dismiss)
+                    }
+                },
+                enabled =
+                    !skillOperationInFlight && editFileName.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.provider_save))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = dismiss,
+                enabled = !skillOperationInFlight,
+            ) {
+                Text(stringResource(R.string.provider_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun CreateSkillDialog(
+    files: SkillFiles,
+    showNewFileDialog: Boolean,
+    dismiss: () -> Unit,
+) {
+    val skillOperationInFlight = files.skillOperationInFlight
+    var newFileName by remember { mutableStateOf("") }
+    var newFileDescription by remember { mutableStateOf("") }
+    var newFileContent by remember { mutableStateOf("") }
     if (showNewFileDialog) {
         AlertDialog(
             modifier = Modifier.clearFocusOnTap(),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = {
-                if (!skillOperationInFlight) showNewFileDialog = false
+                if (!skillOperationInFlight) dismiss()
             },
             title = {
                 Text(
@@ -709,31 +727,13 @@ fun SettingsSkillsPage(
                             val nameSnapshot = newFileName
                             val descriptionSnapshot = newFileDescription
                             val contentSnapshot = newFileContent
-                            skillOperationInFlight = true
-                            scope.launch {
-                                val created = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        viewModel.skillManager.createFile(
-                                            name = nameSnapshot,
-                                            content = contentSnapshot,
-                                            description = descriptionSnapshot,
-                                        )
-                                        viewModel.skillManager.listFiles()
-                                    }
-                                }
-                                created.onSuccess { files ->
-                                    skillFiles = files
-                                    showNewFileDialog = false
-                                    newFileName = ""
-                                    newFileDescription = ""
-                                    newFileContent = ""
-                                }.onFailure { error ->
-                                    reportSkillFailure(
-                                        "Unable to create skill file",
-                                        error,
-                                    )
-                                }
-                                skillOperationInFlight = false
+                            files.mutate("Unable to create skill file", {
+                                createFile(name = nameSnapshot, content = contentSnapshot, description = descriptionSnapshot)
+                            }) {
+                                dismiss()
+                                newFileName = ""
+                                newFileDescription = ""
+                                newFileContent = ""
                             }
                         }
                     },
@@ -746,7 +746,7 @@ fun SettingsSkillsPage(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        showNewFileDialog = false
+                        dismiss()
                         newFileName = ""
                         newFileDescription = ""
                         newFileContent = ""
