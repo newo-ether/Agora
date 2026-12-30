@@ -6,15 +6,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
@@ -24,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,10 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.CustomProviderConfig
@@ -127,7 +120,6 @@ internal fun SettingsSubagentContent(
     var showRecommendedDialog by remember(subagentToolsEnabled) { mutableStateOf(false) }
     var showAddDialog by remember(subagentToolsEnabled) { mutableStateOf(false) }
     var showMenuForModel by remember(subagentToolsEnabled) { mutableStateOf<String?>(null) }
-    var showDisplayMenu by remember { mutableStateOf(false) }
     val displayMode = SubagentCapsuleDisplayModes.normalize(capsuleDisplayMode)
     val displayOptions = listOf(
         SubagentCapsuleDisplayModes.INDIVIDUAL to R.string.subagents_capsule_display_individual,
@@ -144,45 +136,21 @@ internal fun SettingsSubagentContent(
                 title = stringResource(R.string.settings_subagents),
                 items = buildList {
                     add {
-                        SettingsItem(
-                            headlineContent = { Text(stringResource(R.string.subagents_enable)) },
-                            supportingContent = { Text(stringResource(R.string.subagents_enable_desc)) },
-                            leadingContent = {
-                                Icon(
-                                    Icons.Rounded.AccountTree,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            },
-                            trailingContent = {
-                                Switch(checked = subagentToolsEnabled, onCheckedChange = null)
-                            },
-                            modifier = Modifier.toggleable(
-                                value = subagentToolsEnabled,
-                                role = Role.Switch,
-                                onValueChange = onSubagentToolsEnabledChange,
-                            ),
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.subagents_enable),
+                            description = stringResource(R.string.subagents_enable_desc),
+                            icon = Icons.Rounded.AccountTree,
+                            checked = subagentToolsEnabled,
+                            onCheckedChange = onSubagentToolsEnabledChange,
                         )
                     }
                     if (subagentToolsEnabled) add {
-                        SettingsItem(
-                            headlineContent = { Text(stringResource(R.string.subagents_allow_delete)) },
-                            supportingContent = { Text(stringResource(R.string.subagents_allow_delete_desc)) },
-                            leadingContent = {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            },
-                            trailingContent = {
-                                Switch(checked = subagentDeleteEnabled, onCheckedChange = null)
-                            },
-                            modifier = Modifier.toggleable(
-                                value = subagentDeleteEnabled,
-                                role = Role.Switch,
-                                onValueChange = onSubagentDeleteEnabledChange,
-                            ),
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.subagents_allow_delete),
+                            description = stringResource(R.string.subagents_allow_delete_desc),
+                            icon = Icons.Rounded.Delete,
+                            checked = subagentDeleteEnabled,
+                            onCheckedChange = onSubagentDeleteEnabledChange,
                         )
                     }
                 },
@@ -325,49 +293,16 @@ internal fun SettingsSubagentContent(
             SettingsGroup(
                 title = stringResource(R.string.subagents_capsule_display_title),
                 items = listOf {
-                    SettingsItem(
-                        headlineContent = { Text(stringResource(R.string.subagents_capsule_display_title)) },
-                        supportingContent = { Text(stringResource(R.string.subagents_capsule_display_desc)) },
-                        leadingContent = {
-                            Icon(Icons.Rounded.AccountTree, null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = {
-                            Box {
-                                Text(
-                                    stringResource(displayOptions.first { it.first == displayMode }.second),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.width(96.dp).padding(end = 4.dp),
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                AgoraDropdownMenu(
-                                    expanded = showDisplayMenu,
-                                    onDismissRequest = { showDisplayMenu = false },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 16.dp,
-                                ) {
-                                    displayOptions.forEach { (mode, label) ->
-                                        AgoraDropdownMenuItem(
-                                            text = { Text(stringResource(label)) },
-                                            leadingIcon = {
-                                                if (mode == displayMode) {
-                                                    Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                                }
-                                            },
-                                            onClick = {
-                                                if (mode != displayMode) onCapsuleDisplayModeChange(mode)
-                                                showDisplayMenu = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.testTag("subagent-capsule-display")
-                            .clickable { showDisplayMenu = true },
-                    )
+                    SettingsChoiceItem(
+                        titleRes = R.string.subagents_capsule_display_title,
+                        descRes = R.string.subagents_capsule_display_desc,
+                        icon = Icons.Rounded.AccountTree,
+                        selected = displayMode,
+                        choices = displayOptions,
+                        modifier = Modifier.testTag("subagent-capsule-display"),
+                    ) { mode ->
+                        if (mode != displayMode) onCapsuleDisplayModeChange(mode)
+                    }
                 },
             )
             SettingsGroup(

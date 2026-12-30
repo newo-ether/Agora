@@ -24,7 +24,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -414,25 +413,12 @@ internal fun EmbeddingModelEditor(
                         if (!isNew || preset.needsKey) {
                             if (savedKey != null) {
                                 add {
-                                    SettingsItem(
-                                        headlineContent = {
-                                            Text(stringResource(R.string.embedding_use_saved_key, savedKey.name))
-                                        },
-                                        supportingContent = {
-                                            Text(stringResource(R.string.embedding_use_saved_key_desc))
-                                        },
-                                        leadingContent = {
-                                            Icon(Icons.Rounded.VpnKey, null, tint = MaterialTheme.colorScheme.primary)
-                                        },
-                                        trailingContent = {
-                                            Switch(
-                                                checked = draft.useSavedKey,
-                                                onCheckedChange = { draft = draft.copy(useSavedKey = it) },
-                                            )
-                                        },
-                                        modifier = Modifier.clickable {
-                                            draft = draft.copy(useSavedKey = !draft.useSavedKey)
-                                        },
+                                    SettingsSwitchItem(
+                                        title = stringResource(R.string.embedding_use_saved_key, savedKey.name),
+                                        description = stringResource(R.string.embedding_use_saved_key_desc),
+                                        icon = Icons.Rounded.VpnKey,
+                                        checked = draft.useSavedKey,
+                                        onCheckedChange = { draft = draft.copy(useSavedKey = it) },
                                     )
                                 }
                             }

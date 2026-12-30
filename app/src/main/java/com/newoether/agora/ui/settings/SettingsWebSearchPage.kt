@@ -12,8 +12,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import com.newoether.agora.data.WebSearchKeyEditor
 import com.newoether.agora.util.Constants
 import androidx.compose.material.icons.rounded.Language
@@ -339,15 +337,13 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
 @Composable
 internal fun DeepSeekSearchKeyRow(checked: Boolean, available: Boolean, onChange: (Boolean) -> Unit) {
-    val enabled = available || checked
-    SettingsItem(
-        headlineContent = { Text(stringResource(R.string.embedding_use_saved_key, Constants.PROVIDER_DEEPSEEK)) },
-        supportingContent = {
-            Text(stringResource(if (available) R.string.speech_use_saved_key_desc else R.string.no_api_key_configured))
-        },
-        leadingContent = { Icon(Icons.Rounded.VpnKey, null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = { Switch(checked = checked, enabled = enabled, onCheckedChange = null) },
-        modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    SettingsSwitchItem(
+        title = stringResource(R.string.embedding_use_saved_key, Constants.PROVIDER_DEEPSEEK),
+        description = stringResource(if (available) R.string.speech_use_saved_key_desc else R.string.no_api_key_configured),
+        icon = Icons.Rounded.VpnKey,
+        checked = checked,
+        enabled = available || checked,
+        onCheckedChange = onChange,
     )
 }
 

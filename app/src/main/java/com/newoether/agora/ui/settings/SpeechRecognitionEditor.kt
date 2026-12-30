@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -237,21 +236,12 @@ internal fun SpeechRecognitionEditor(
                         }
                         if (savedKey != null) {
                             add {
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(stringResource(R.string.embedding_use_saved_key, preset.savedKeyProvider.orEmpty()))
-                                    },
-                                    supportingContent = { Text(stringResource(R.string.speech_use_saved_key_desc)) },
-                                    leadingContent = {
-                                        Icon(Icons.Rounded.VpnKey, null, tint = MaterialTheme.colorScheme.primary)
-                                    },
-                                    trailingContent = {
-                                        Switch(
-                                            checked = draft.useSavedKey,
-                                            onCheckedChange = { draft = draft.copy(useSavedKey = it) },
-                                        )
-                                    },
-                                    modifier = Modifier.clickable { draft = draft.copy(useSavedKey = !draft.useSavedKey) },
+                                SettingsSwitchItem(
+                                    title = stringResource(R.string.embedding_use_saved_key, preset.savedKeyProvider.orEmpty()),
+                                    description = stringResource(R.string.speech_use_saved_key_desc),
+                                    icon = Icons.Rounded.VpnKey,
+                                    checked = draft.useSavedKey,
+                                    onCheckedChange = { draft = draft.copy(useSavedKey = it) },
                                 )
                             }
                         }
@@ -343,19 +333,12 @@ internal fun SpeechRecognitionEditor(
                     }
                     if (initial.type == SpeechEngineType.SYSTEM) {
                         add {
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.speech_prefer_offline)) },
-                                supportingContent = { Text(stringResource(R.string.speech_prefer_offline_desc)) },
-                                leadingContent = {
-                                    Icon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary)
-                                },
-                                trailingContent = {
-                                    Switch(
-                                        checked = draft.preferOffline,
-                                        onCheckedChange = { draft = draft.copy(preferOffline = it) },
-                                    )
-                                },
-                                modifier = Modifier.clickable { draft = draft.copy(preferOffline = !draft.preferOffline) },
+                            SettingsSwitchItem(
+                                title = stringResource(R.string.speech_prefer_offline),
+                                description = stringResource(R.string.speech_prefer_offline_desc),
+                                icon = Icons.Rounded.WifiOff,
+                                checked = draft.preferOffline,
+                                onCheckedChange = { draft = draft.copy(preferOffline = it) },
                             )
                         }
                     }

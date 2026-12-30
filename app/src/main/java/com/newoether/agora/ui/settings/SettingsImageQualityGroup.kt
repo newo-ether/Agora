@@ -1,10 +1,8 @@
 package com.newoether.agora.ui.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoSizeSelectLarge
 import androidx.compose.material.icons.rounded.Tune
@@ -19,14 +17,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ImageQualitySettings
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
-import com.newoether.agora.ui.components.AgoraDropdownMenu
-import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import kotlin.math.roundToInt
 
 /** The seven selected UI stops; the processing policy still accepts legacy integer values. */
@@ -50,50 +44,16 @@ internal fun SettingsImageQualityGroup(
         title = stringResource(R.string.image_quality_title),
         items = buildList {
             add {
-                var expanded by remember { mutableStateOf(false) }
-                val label = modes.first { it.first == quality.mode }.second
-                SettingsItem(
-                    headlineContent = { Text(stringResource(R.string.image_quality_mode)) },
-                    supportingContent = {
-                        Text(stringResource(
-                            R.string.image_quality_mode_desc, quality.maxLongEdge, quality.jpegQuality,
-                        ))
-                    },
-                    leadingContent = {
-                        Icon(Icons.Rounded.Image, null, tint = MaterialTheme.colorScheme.primary)
-                    },
-                    trailingContent = {
-                        Box {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.width(96.dp).padding(end = 4.dp),
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            AgoraDropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                tonalElevation = 16.dp,
-                            ) {
-                                modes.forEach { (mode, title) ->
-                                    AgoraDropdownMenuItem(
-                                        text = { Text(title) },
-                                        leadingIcon = {
-                                            if (quality.mode == mode) {
-                                                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
-                                            }
-                                        },
-                                        onClick = { expanded = false; onModeChange(mode) },
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag("image-quality-mode").clickable { expanded = true },
+                SettingsChoiceItem(
+                    title = stringResource(R.string.image_quality_mode),
+                    description = stringResource(
+                        R.string.image_quality_mode_desc, quality.maxLongEdge, quality.jpegQuality,
+                    ),
+                    icon = Icons.Rounded.Image,
+                    selected = quality.mode,
+                    choices = modes,
+                    modifier = Modifier.testTag("image-quality-mode"),
+                    onSelect = onModeChange,
                 )
             }
             if (quality.mode == ImageQualitySettings.CUSTOM) {
@@ -149,52 +109,46 @@ private fun ImageQualitySlider(
         ?.toFloat() ?: selected.toFloat()
     val titleText = stringResource(title)
     val valueText = format(selected)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        titleText,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        valueText,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text(
-                    stringResource(description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { position ->
-                        gate.updateFromGesture(presets?.let { it[position.roundToInt().coerceIn(it.indices)] }
-                            ?: position.roundToInt().coerceIn(range))
-                    },
-                    onValueChangeFinished = {
-                        val committed = gate.displayed.coerceIn(range)
-                        if (committed != persisted) {
-                            gate.expectPersisted(committed)
-                            onValueChange(committed)
-                        } else {
-                            gate.settleWithoutWrite(persisted)
-                        }
-                    },
-                    valueRange = if (presets != null) 0f..presets.lastIndex.toFloat()
-                        else range.first.toFloat()..range.last.toFloat(),
-                    steps = presets?.let { it.size - 2 } ?: 0,
-                    modifier = modifier.fillMaxWidth().padding(top = 8.dp)
-                        .semantics { contentDescription = titleText; stateDescription = valueText },
-                )
-            }
+    SettingsIconContent(icon = icon) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                titleText,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
         }
+        Text(
+            stringResource(description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Slider(
+            value = sliderValue,
+            onValueChange = { position ->
+                gate.updateFromGesture(presets?.let { it[position.roundToInt().coerceIn(it.indices)] }
+                    ?: position.roundToInt().coerceIn(range))
+            },
+            onValueChangeFinished = {
+                val committed = gate.displayed.coerceIn(range)
+                if (committed != persisted) {
+                    gate.expectPersisted(committed)
+                    onValueChange(committed)
+                } else {
+                    gate.settleWithoutWrite(persisted)
+                }
+            },
+            valueRange = if (presets != null) 0f..presets.lastIndex.toFloat()
+                else range.first.toFloat()..range.last.toFloat(),
+            steps = presets?.let { it.size - 2 } ?: 0,
+            modifier = modifier.fillMaxWidth().padding(top = 8.dp)
+                .semantics { contentDescription = titleText; stateDescription = valueText },
+        )
     }
 }
