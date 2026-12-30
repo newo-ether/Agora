@@ -69,3 +69,16 @@ in the change record.
 | Queue | Queue two identical inputs under different models. Remove the last in a second run. Mix in a sourced input, then fail one admission. | Each retained item has its own ID, parent, media and source. One fresh Run answers the chain using the final retained selection. On failure the same IDs precede newer arrivals. Existing merged history stays unchanged. |
 | Provider retry | Fail a selected transient read after text and an unaccepted tool call, then repeat following a committed tool round. Stop during the wait and separately exhaust the budget. | Replay stays in the same Run and pass. Reset speculative content, usage and calls to the pre-attempt snapshot. Preserve committed work. New output clears the retry diagnostic. A permanent rejection ends the pass. |
 | Open recovery | Seed two families. Start the process, list chats, then open a root and separately a child. Repeat an open, cancel a walk and fail a sibling transaction. | No startup repair. Check the selected owner first, then proven direct children one at a time. A child open leaves its parent alone. Skip active or delegated owners. Preserve receipts and unrelated families. A failed sibling cannot roll back another child. |
+
+## Executable Stop sequences
+
+Both Stop reducer suites replay the same seven sequences from stop-traces-v1.txt.
+Android reads the core model test resource. Desktop embeds its development copy.
+With an Android checkout the Desktop baseline fails on a hash mismatch. Each line
+starts after Stop has issued cancellation and requested durable finalization.
+Each token pairs an input with the required outcome. Execution settlement and
+durable commit may arrive in either order. A failed commit retains ownership,
+duplicates and stale results preserve object identity without effects, and
+only the second settled barrier releases the slot. Add a trace and both
+adapters together when extending the vocabulary. Replay does not cover storage
+fault injection or native lifecycle callbacks. Run the integration matrix too.

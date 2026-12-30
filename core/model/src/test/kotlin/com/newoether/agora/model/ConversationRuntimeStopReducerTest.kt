@@ -13,6 +13,44 @@ import org.junit.Test
 
 class ConversationRuntimeStopReducerTest {
     @Test
+    fun sharedStopTraces() {
+        val traces = requireNotNull(javaClass.getResource("/stop-traces-v1.txt")).readText().trim().lines()
+        assertTrue(traces.isNotEmpty())
+        for (trace in traces) {
+            val active = active(1, "run")
+            val effect = effectIdentity(active.identity, "stop")
+            var state = ConversationRuntimeReducer.reduce(active, stopCommand(active, "stop")).newState
+            for (step in trace.split(" ")) {
+                val (event, expected) = step.split(":")
+                val command = when (event) {
+                    "execution" -> ConversationCommand.CoroutineSettled(active.identity)
+                    "commit", "failed" -> ConversationCommand.PersistenceSettled(effect, event == "commit")
+                    "stale" -> ConversationCommand.PersistenceSettled(effectIdentity(active.identity, "old"), true)
+                    else -> error(step)
+                }
+                val result = ConversationRuntimeReducer.reduce(state, command)
+                val rejection = when (expected) {
+                    "stale" -> CommandRejection.STALE_IDENTITY
+                    "duplicate" -> CommandRejection.DUPLICATE_RESULT
+                    else -> null
+                }
+                assertEquals(step, rejection, result.rejection)
+                if (rejection != null) assertSame(step, state, result.newState)
+                val effects = when (expected) {
+                    "failure" -> listOf(RunEffect.StopPersistenceFailed(effect))
+                    "release" -> listOf(RunEffect.ReleaseSlot(active.identity, SlotReleaseReason.STOP_BARRIERS_SETTLED))
+                    "wait", "duplicate", "stale" -> emptyList()
+                    else -> error(step)
+                }
+                assertEquals(step, effects, result.effects)
+                state = result.newState
+                if (expected != "release") assertTrue(step, state is RunState.Stopping)
+            }
+            assertEquals(trace, RunState.Idle(CONVERSATION_ID), state)
+        }
+    }
+
+    @Test
     fun `Stop emits identified cancellation and persistence effects`() {
         val active = active(ownerToken = 4, runId = "run", pass = 3)
 

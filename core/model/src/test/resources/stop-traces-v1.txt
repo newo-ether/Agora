@@ -1,0 +1,7 @@
+execution:wait commit:release
+commit:wait execution:release
+execution:wait execution:duplicate stale:stale commit:release
+commit:wait failed:duplicate stale:stale execution:release
+failed:failure stale:stale failed:duplicate execution:wait commit:release
+execution:wait failed:failure failed:duplicate stale:stale commit:release
+stale:stale failed:failure commit:wait failed:duplicate execution:release
