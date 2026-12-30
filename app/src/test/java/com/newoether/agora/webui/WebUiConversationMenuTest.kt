@@ -4,6 +4,7 @@ import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.local.DrawerConversationRow
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.SyncRoot
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.data.repository.ConversationRepository
@@ -67,8 +68,7 @@ class WebUiConversationMenuTest {
             }
         }
         every { observeDrawerConversations(any()) } answers { list.map { rows -> rows.take(firstArg<Int>()) } }
-        every { subagentJobs } returns MutableStateFlow(emptyMap())
-        every { subagentGenerationIds } returns MutableStateFlow(emptySet())
+        every { subagents } returns ConversationSubagentLifecycle(MutableStateFlow(emptySet()))
         every { chatDao } returns mockk {
             every { observeSubagentParentIds(any()) } returns kotlinx.coroutines.flow.flowOf(emptyList())
             every { observeParentConversationId(any()) } returns kotlinx.coroutines.flow.flowOf(null)

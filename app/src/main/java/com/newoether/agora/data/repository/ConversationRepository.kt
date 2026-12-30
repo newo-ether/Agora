@@ -52,14 +52,13 @@ class ConversationRepository(
         semanticModelSnapshot("", emptyList())
     },
     internal val snapshotContext: Context? = null,
-    internal val subagentGenerationIds: kotlinx.coroutines.flow.StateFlow<Set<String>> = kotlinx.coroutines.flow.MutableStateFlow(emptySet()),
+    subagentGenerationIds: kotlinx.coroutines.flow.StateFlow<Set<String>> = kotlinx.coroutines.flow.MutableStateFlow(emptySet()),
 ) {
     internal val branchSelections = ConversationBranchSelections(chatDao)
     internal val drafts = ConversationDraftPersistence(
         chatDao, ::withDatabaseTransaction, ::enqueueAttachmentDebt, scheduleMaintenance,
     )
-    // SubagentManager alone admits/removes these jobs; observers share their exact lifetime.
-    internal val subagentJobs = kotlinx.coroutines.flow.MutableStateFlow<Map<String, kotlinx.coroutines.Job>>(emptyMap())
+    internal val subagents = ConversationSubagentLifecycle(subagentGenerationIds)
 
     // ── Conversations ─────────────────────────────────────────
 
@@ -124,8 +123,6 @@ class ConversationRepository(
     ): Boolean = chatDao.recordInputPlan(
         conversationId, runId, pass, messageId, snapshot, System.currentTimeMillis(),
     )
-
-    var prepareConversationDeletion: suspend (String) -> Unit = {}
 
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
 
@@ -264,7 +261,6 @@ class ConversationRepository(
         claimMessageDirectories(messages)
     }
 
-    internal var onSubagentWaitCommitted: (suspend (String, Map<String, String>) -> Unit)? = null
     suspend fun appendToolRoundToRun(
         messages: List<MessageEntity>,
         expectedPass: Int,
@@ -392,8 +388,6 @@ class ConversationRepository(
             ).also { if (it) claimMessageDirectories(listOfNotNull(chatDao.getMessage(message.id))) }
         }
 
-    var onSubagentTerminal: ((String) -> Unit)? = null
-
     /** Atomically persists a terminal model snapshot and terminalizes its Run. */
     suspend fun finishGeneration(
         message: ChatMessage,
@@ -420,7 +414,7 @@ class ConversationRepository(
             }
             committed
         }
-        if (applied) onSubagentTerminal?.invoke(conversationId)
+        if (applied) subagents.terminal(conversationId)
         return applied
     }
 
@@ -455,7 +449,7 @@ class ConversationRepository(
             committed
         }
         if (applied) {
-            onSubagentTerminal?.invoke(conversationId)
+            subagents.terminal(conversationId)
             return true
         }
         // Idempotent retry: a previous attempt may have committed but its caller was cancelled

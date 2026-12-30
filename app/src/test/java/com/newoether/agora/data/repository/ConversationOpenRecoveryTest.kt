@@ -13,12 +13,16 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,7 +127,7 @@ class ConversationOpenRecoveryTest {
     fun admittedDelegationJobIsProtectedEvenBetweenRunLocks() = runTest {
         family("parent", listOf("one", "two"))
         val admitted = Job()
-        repository.subagentJobs.value = mapOf("one" to admitted)
+        check(repository.subagents.tryRegister("one", admitted) {})
         try {
             repository.recoverOpenedConversationFamily("parent", coordinator)
 
@@ -138,12 +142,21 @@ class ConversationOpenRecoveryTest {
     @Test
     fun cancelledAndLazyAdmittedJobsRemainProtectedUntilManagerRemovesThem() = runTest {
         family("parent", listOf("lazy", "cleanup", "idle"))
-        val lazyJob = backgroundScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        val lazyJob = backgroundScope.launch(start = CoroutineStart.LAZY) {
             error("must never be started by validation")
         }
-        val cleanupJob = Job().also { it.cancel() }
-        repository.subagentJobs.value = mapOf("lazy" to lazyJob, "cleanup" to cleanupJob)
+        val releaseCleanup = CompletableDeferred<Unit>()
+        val cleanupJob = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() }
+            finally { withContext(NonCancellable) { releaseCleanup.await() } }
+        }
+        check(repository.subagents.tryRegister("lazy", lazyJob) {})
+        check(repository.subagents.tryRegister("cleanup", cleanupJob) {})
         try {
+            cleanupJob.cancel()
+            runCurrent()
+            assertTrue(cleanupJob.isCancelled)
+            assertFalse(cleanupJob.isCompleted)
             repository.recoverOpenedConversationFamily("parent", coordinator)
 
             coVerify(exactly = 0) { dao.recoverConversationRuntime("lazy", any()) }
@@ -152,6 +165,8 @@ class ConversationOpenRecoveryTest {
             assertFalse(lazyJob.isActive)
         } finally {
             lazyJob.cancel()
+            releaseCleanup.complete(Unit)
+            cleanupJob.join()
         }
     }
 

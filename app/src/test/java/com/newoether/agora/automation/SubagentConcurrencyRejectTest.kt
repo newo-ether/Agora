@@ -39,7 +39,7 @@ class SubagentConcurrencyRejectTest {
         assertEquals(before, f.children)
         coVerify(exactly = 4) { f.dao.upsertConversation(any()) }
         coVerify(exactly = 4) { f.dao.upsertConversationSettingsTransfer(any()) }
-        assertEquals(4, f.repository.subagentJobs.value.size)
+        assertEquals(4, f.repository.subagents.jobs.value.size)
     }
 
     @Test fun concurrentSpawnsContendForLastSlotBeforeFirstCreationCompletes() = runTest {
@@ -109,7 +109,7 @@ class SubagentConcurrencyRejectTest {
         owner.cancel()
         owner.join()
         assertEquals(0, f.coordinator.admittedChildCount("parent"))
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
     }
 
     @Test fun rejectionRetainsCapacityUntilCancellationCleanupFinishes() = runTest {
@@ -155,7 +155,7 @@ class SubagentConcurrencyRejectTest {
         runCurrent()
         f.concurrentLimit.value = 1
         assertTrue(runCatching { f.spawn("Rejected") }.isFailure)
-        assertTrue(f.repository.subagentJobs.value.values.all { it.isActive })
+        assertTrue(f.repository.subagents.jobs.value.values.all { it.isActive })
         f.manager.stop(first, f.context)
         assertTrue(runCatching { f.spawn("Still full") }.isFailure)
         f.manager.stop(second, f.context)

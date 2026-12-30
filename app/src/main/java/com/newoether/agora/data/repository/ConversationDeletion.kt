@@ -1,7 +1,7 @@
 package com.newoether.agora.data.repository
 
 internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String, localOnly: Boolean = false) {
-    prepareConversationDeletion(id)
+    subagents.beforeDeletion(id)
     val scheduled = withSemanticTransaction(updatedAt = System.currentTimeMillis()) {
         val sync = database?.syncHistoryDao()
         if (sync != null) {

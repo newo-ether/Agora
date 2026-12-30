@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 fun ConversationRepository.observeDrawerGeneratingConversationIds(
     foregroundIds: Flow<Set<String>>,
     automationIds: Flow<Set<String>>,
-): Flow<Set<String>> = combine(foregroundIds, automationIds, subagentJobs, subagentGenerationIds) { foreground, automation, jobs, admitted ->
+): Flow<Set<String>> = combine(foregroundIds, automationIds, subagents.jobs, subagents.generationIds) { foreground, automation, jobs, admitted ->
     foreground + automation + jobs.keys + admitted
 }.distinctUntilChanged().flatMapLatest { activeIds ->
     if (activeIds.isEmpty()) flowOf(emptySet())
@@ -30,7 +30,7 @@ suspend fun ConversationRepository.pendingSubagentResults(parentId: String) =
     chatDao.pendingSubagentResults(parentId)
 
 fun ConversationRepository.observeSubagents(parentId: String): Flow<List<SubagentSummary>> =
-    combine(chatDao.observeSubagents(parentId), subagentJobs, subagentGenerationIds) { children, jobs, admitted ->
+    combine(chatDao.observeSubagents(parentId), subagents.jobs, subagents.generationIds) { children, jobs, admitted ->
         children.map { child ->
             if (child.id in jobs || child.id in admitted) child.copy(status = "running") else child
         }
@@ -111,7 +111,7 @@ internal suspend fun ConversationRepository.persistSubagentTerminal(
     val messageId = terminalMessageId ?: return
     val parentId = chatDao.getConversation(childId)?.parentConversationId ?: return
     // The delegation worker owns completion across Compact and ordinary Run handoffs.
-    if (subagentJobs.value[childId] != null) return
+    if (subagents.jobs.value[childId] != null) return
     val completion = subagentTerminalCompletion(childId, messageId) ?: return
     chatDao.setSubagentResult(childId, parentId, SubagentCompletion.encode(completion), completion.id, completion.status, at)
 }
@@ -175,7 +175,7 @@ internal suspend fun ConversationRepository.commitSubagentWaitReceipts(
 /** The durable wait result is authoritative even when process notification fails or is cancelled. */
 internal suspend fun ConversationRepository.notifySubagentWaitCommitted(parentId: String, receipts: Map<String, String>) {
     try {
-        onSubagentWaitCommitted?.invoke(parentId, receipts)
+        subagents.waitCommitted(parentId, receipts)
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (error: Exception) {

@@ -15,7 +15,7 @@ internal suspend fun ConversationRepository.recoverOpenedConversationFamily(
         currentCoroutineContext().ensureActive()
         executionCoordinator.tryWithConversationLock(id) {
             // Delegation owns its Job across Compact/ordinary Run handoffs, including idle gaps.
-            if (subagentJobs.value[id] != null) return@tryWithConversationLock
+            if (subagents.jobs.value[id] != null) return@tryWithConversationLock
             // Membership checks, ordinary recovery and status-only repair are one transaction.
             withProviderContextSnapshot {
                 if (expectedFamilyId != null &&

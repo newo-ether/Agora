@@ -5,6 +5,7 @@ import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
@@ -395,7 +396,7 @@ class ConversationUiStateAssemblerTest {
     private fun stubOpenFamily(conversations: ConversationRepository): ChatDao {
         val dao = mockk<ChatDao>()
         every { conversations.chatDao } returns dao
-        every { conversations.subagentJobs } returns MutableStateFlow(emptyMap())
+        every { conversations.subagents } returns ConversationSubagentLifecycle(MutableStateFlow(emptySet()))
         coEvery { dao.getSubagentFamilyRootId(any()) } answers { firstArg<String>() }
         coEvery { dao.getSubagentIds(any()) } returns emptyList()
         coEvery { dao.getLiveRun(any()) } returns null

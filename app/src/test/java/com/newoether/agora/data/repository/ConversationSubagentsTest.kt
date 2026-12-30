@@ -335,7 +335,7 @@ class ConversationSubagentsTest {
         seed()
         repository.createSubagent(identity, ChatEntity("child", "Worker", parentConversationId = "parent"), null)
         val worker = Job()
-        repository.subagentJobs.value = mapOf("child" to worker)
+        check(repository.subagents.tryRegister("child", worker) {})
         suspend fun status() = repository.observeSubagents("parent").first().single().status
         listOf("compact-pre-send", "ordinary", "compact-tool-round", "continuation").forEachIndexed { index, id ->
             val messageId = if (id.startsWith("compact")) Constants.COMPACT_MSG_PREFIX + id else "m-$id"
@@ -359,7 +359,6 @@ class ConversationSubagentsTest {
         val completion = SubagentCompletion("m-continuation", "completed", "Finished continuation", "m-continuation")
         assertTrue(repository.recordSubagentCompletion("child", "parent", completion))
         worker.complete()
-        repository.subagentJobs.value = emptyMap()
         assertEquals("completed", status())
         assertEquals(completion, SubagentCompletion.decode(repository.pendingSubagentResults("parent").single().resultJson))
         assertEquals("keep", dao.getConversation("parent")?.draftText)
@@ -494,7 +493,7 @@ class ConversationSubagentsTest {
         val other = dao.getConversation("other")
         val otherMessage = dao.getMessage("u-other-run")
         val prepared = mutableListOf<String>()
-        repository.prepareConversationDeletion = { prepared += it }
+        repository.subagents.bindManager(terminal = {}) { prepared += it }
         repository.deleteConversation("parent")
         assertEquals(listOf("parent"), prepared)
         assertNull(dao.getConversation("parent"))

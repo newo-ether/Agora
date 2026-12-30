@@ -5,6 +5,7 @@ import com.newoether.agora.data.CustomEndpointProtocol
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.local.DrawerConversationRow
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
@@ -89,8 +90,7 @@ class WebUiSyncTest {
     }
     internal val conversations = mockk<ConversationRepository> {
         every { chatDao } returns todoDao
-        every { subagentJobs } returns MutableStateFlow(emptyMap())
-        every { subagentGenerationIds } returns MutableStateFlow(emptySet())
+        every { subagents } returns ConversationSubagentLifecycle(MutableStateFlow(emptySet()))
         every { observeDrawerConversations(any()) } answers {
             val limit = firstArg<Int>()
             list.map { rows -> rows.take(limit).map { DrawerConversationRow(it.id, it.title, it.hasUnreadGeneration, it.isPinned) } }

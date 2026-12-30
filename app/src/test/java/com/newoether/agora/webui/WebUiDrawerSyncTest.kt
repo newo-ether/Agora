@@ -1,6 +1,7 @@
 package com.newoether.agora.webui
 
 import com.newoether.agora.data.local.DrawerConversationRow
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.verify
@@ -30,7 +31,8 @@ class WebUiDrawerSyncTest {
 
     init {
         every { fixture.registry.activeConversationIds } returns foreground
-        every { fixture.conversations.subagentGenerationIds } returns fixture.executionCoordinator.admittedGenerationIds
+        every { fixture.conversations.subagents } returns
+            ConversationSubagentLifecycle(fixture.executionCoordinator.admittedGenerationIds)
         every { fixture.todoDao.observeSubagentParentIds(any()) } answers {
             val active = firstArg<Set<String>>()
             parents.map { membership -> active.mapNotNull(membership::get).distinct() }
@@ -64,19 +66,18 @@ class WebUiDrawerSyncTest {
         val first = Job()
         val second = Job()
         try {
-            fixture.conversations.subagentJobs.value = mapOf("a1" to first, "a2" to second)
+            check(fixture.conversations.subagents.tryRegister("a1", first) {})
+            check(fixture.conversations.subagents.tryRegister("a2", second) {})
             assertActivity(received(), setOf("a"))
             foreground.value = setOf("a1")
             assertTrue(received().none { it.type == "conversations" })
             foreground.value = emptySet()
             assertTrue(received().none { it.type == "conversations" })
             first.complete()
-            fixture.conversations.subagentJobs.value = mapOf("a2" to second)
             assertTrue(received().none { it.type == "conversations" })
             foreground.value = setOf("a")
             received()
             second.cancel()
-            fixture.conversations.subagentJobs.value = emptyMap()
             assertTrue(received().none { it.type == "conversations" })
             foreground.value = emptySet()
             assertActivity(received(), emptySet())

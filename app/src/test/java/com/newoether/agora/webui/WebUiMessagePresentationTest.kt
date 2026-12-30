@@ -3,6 +3,7 @@ package com.newoether.agora.webui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
@@ -31,8 +32,7 @@ class WebUiMessagePresentationTest {
 
     private fun repositoryForConversationOpen() =
         io.mockk.mockk<com.newoether.agora.data.repository.ConversationRepository>(relaxed = true) {
-            io.mockk.every { subagentJobs } returns kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
-            io.mockk.every { subagentGenerationIds } returns kotlinx.coroutines.flow.MutableStateFlow(emptySet())
+            io.mockk.every { subagents } returns ConversationSubagentLifecycle(kotlinx.coroutines.flow.MutableStateFlow(emptySet()))
             io.mockk.every { chatDao } returns io.mockk.mockk {
                 io.mockk.every { observeConversationPlan(any()) } returns kotlinx.coroutines.flow.flowOf(null)
                 io.mockk.every { observeParentConversationId(any()) } returns kotlinx.coroutines.flow.flowOf(null)

@@ -3,6 +3,7 @@ package com.newoether.agora.webui
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.ConversationSubagentLifecycle
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
@@ -18,7 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** A plain-JVM session still runs the production explicit-open recovery boundary. */
 internal fun ConversationRepository.stubOpenRecovery(dao: ChatDao = mockk()): ChatDao {
     every { chatDao } returns dao
-    every { subagentJobs } returns MutableStateFlow(emptyMap())
+    every { subagents } returns ConversationSubagentLifecycle(MutableStateFlow(emptySet()))
     coEvery { dao.getSubagentFamilyRootId(any()) } answers { firstArg<String>() }
     coEvery { dao.getSubagentIds(any()) } returns emptyList()
     coEvery { dao.getLiveRun(any()) } returns null

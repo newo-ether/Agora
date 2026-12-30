@@ -15,7 +15,7 @@ internal class SubagentCompletionQueueDelivery(
     private val fallbackModelId: () -> String?,
 ) {
     init {
-        conversations.onSubagentWaitCommitted = ::waitCommitted
+        conversations.subagents.bindWaitDelivery(::waitCommitted)
     }
 
     suspend fun deliver(parentId: String) {

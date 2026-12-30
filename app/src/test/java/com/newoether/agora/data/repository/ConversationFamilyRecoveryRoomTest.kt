@@ -159,7 +159,7 @@ class ConversationFamilyRecoveryRoomTest {
             dao.insertRun(activeRun("outside", "other-run", 10L))
         }
         val protectedJob = kotlinx.coroutines.Job()
-        repository.subagentJobs.value = mapOf(children.first() to protectedJob)
+        check(repository.subagents.tryRegister(children.first(), protectedJob) {})
         try {
             repository.recoverOpenedConversationFamily("history", ConversationExecutionCoordinator())
             assertEquals(history, dao.getRun(history.id))
@@ -174,7 +174,6 @@ class ConversationFamilyRecoveryRoomTest {
             assertEquals(untouched, dao.getConversation("outside"))
             assertEquals(RunStatus.ACTIVE, dao.getRun("other-run")?.status)
         } finally {
-            repository.subagentJobs.value = emptyMap()
             protectedJob.cancel()
         }
     }

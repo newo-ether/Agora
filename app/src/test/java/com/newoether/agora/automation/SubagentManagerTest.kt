@@ -234,7 +234,7 @@ class SubagentManagerTest {
         }
         val child = f.spawn()
         runCurrent()
-        val worker = checkNotNull(f.repository.subagentJobs.value[child])
+        val worker = checkNotNull(f.repository.subagents.jobs.value[child])
         coEvery { f.models.allowedSubagents() } returns emptySet()
         val context = f.context.copy(grant = f.context.grant.copy(subagentModelIds = emptyList()))
         assertEquals("queued-1", f.manager.send(child, "Follow up", context))
@@ -336,7 +336,7 @@ class SubagentManagerTest {
         result.complete(TaskExecutionEngine.Result.Success("answer", "Answer"))
         runCurrent()
         assertEquals(listOf("running", "completed"), statuses)
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
         assertEquals("completed", f.manager.list(f.context).single().status)
     }
 
@@ -358,7 +358,7 @@ class SubagentManagerTest {
             assertNull(f.children[child]?.subagentResultId)
             assertTrue(f.repository.pendingSubagentResults("parent").isEmpty())
             assertTrue(f.registry.get("parent")?.queuedSends?.value.orEmpty().isEmpty())
-            assertTrue(f.repository.subagentJobs.value.isEmpty())
+            assertTrue(f.repository.subagents.jobs.value.isEmpty())
             coVerify(exactly = 0) { f.dao.setSubagentResult(any(), any(), any(), any(), any(), any()) }
         }
     }
@@ -526,7 +526,7 @@ class SubagentManagerTest {
         }
         val child = f.spawn()
         runCurrent()
-        val worker = checkNotNull(f.repository.subagentJobs.value[child])
+        val worker = checkNotNull(f.repository.subagents.jobs.value[child])
         listOf(Constants.COMPACT_MSG_PREFIX + "pre-send", "intermediate-answer",
             Constants.COMPACT_MSG_PREFIX + "tool-round").forEach { messageId ->
             f.messages[child] = MessageEntity(id = messageId, conversationId = child, text = "Interim output",
@@ -565,7 +565,7 @@ class SubagentManagerTest {
             result.await()
         }
         val child = f.spawn()
-        val worker = checkNotNull(f.repository.subagentJobs.value[child])
+        val worker = checkNotNull(f.repository.subagents.jobs.value[child])
         val row = SubagentSummary(child, "Worker", "Provider:model", "parent", "completed")
         f.summaries.value = listOf(row)
         val statuses = mutableListOf<String>()
@@ -583,7 +583,7 @@ class SubagentManagerTest {
         assertTrue(worker.isCompleted)
         assertEquals(listOf("running", "failed"), statuses)
         assertEquals("failed", f.manager.list(f.context).single().status)
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
         assertTrue(f.queuedMessages.isEmpty())
         coVerify(exactly = 1) {
             f.engine.runOnceWithAutomationGuardsHeld(child, "Task", "Provider:model", any(), any(), any(), "subagent", null, f.context.childAdmission)
@@ -622,7 +622,7 @@ class SubagentManagerTest {
         stop.await()
         runCurrent()
         assertEquals(listOf("running", "stopped"), statuses)
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
     }
 
     @Test fun followupFailureBeforeAdmissionCannotRepublishPreviousAnswer() = runTest {
@@ -651,7 +651,7 @@ class SubagentManagerTest {
         assertEquals(oldMessage, f.messages[child.id])
         assertTrue(f.repository.pendingSubagentResults("parent").isEmpty())
         assertTrue(f.registry.get("parent")?.queuedSends?.value.orEmpty().isEmpty())
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
         coVerify(exactly = 0) { f.dao.setSubagentResult(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { f.engine.stopConversationAndAwait(any()) }
         coVerify(exactly = 0) {
@@ -669,12 +669,12 @@ class SubagentManagerTest {
         }
         val child = f.spawn()
         entered.await()
-        val worker = checkNotNull(f.repository.subagentJobs.value[child])
+        val worker = checkNotNull(f.repository.subagents.jobs.value[child])
         val receipt = f.manager.send(child, "Follow up", f.context)
         runCurrent()
         assertEquals("queued-1", receipt)
         assertEquals(listOf(Triple(child, "Follow up", f.context)), f.queuedMessages)
-        assertSame(worker, f.repository.subagentJobs.value[child])
+        assertSame(worker, f.repository.subagents.jobs.value[child])
         assertTrue(worker.isActive)
         assertFalse(worker.isCancelled)
         assertFalse(result.isCompleted)
@@ -701,7 +701,7 @@ class SubagentManagerTest {
         assertEquals("queued-1", receipt)
         assertEquals(listOf(Triple(child.id, "Follow up", f.context)), f.queuedMessages)
         assertEquals(child, f.children[child.id])
-        assertTrue(f.repository.subagentJobs.value.isEmpty())
+        assertTrue(f.repository.subagents.jobs.value.isEmpty())
         coVerify(exactly = 0) { f.dao.setSubagentResult(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { f.engine.stopConversationAndAwait(any()) }
         coVerify(exactly = 0) {

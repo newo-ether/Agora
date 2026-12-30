@@ -165,7 +165,7 @@ class ChatRuntime(
         },
         removeRuntime = registry::remove,
         hasProcessOwner = { id ->
-            registry.get(id) != null || conversations.subagentJobs.value[id] != null ||
+            registry.get(id) != null || conversations.subagents.jobs.value[id] != null ||
                 id in executionCoordinator.admittedGenerationIds.value
         },
         stopGeneration = { conversationId, origin -> generationStop.stopAndAwait(conversationId, origin) },

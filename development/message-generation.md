@@ -745,6 +745,11 @@ Child context contains only its explicit task and its own subsequent messages. C
 children so they cannot read the parent's history indirectly. Other tool access and conversation
 settings inherit the parent's admitted access, subject to current global permission switches.
 `SubagentManager` owns launch/cancellation and completion-outbox delivery, never Run state.
+`ConversationSubagentLifecycle` publishes read-only job membership for recovery, the drawer and the
+WebUI. A successful registration protects the child before lazy start and until completion, including
+cancellation cleanup. A competing registration cannot replace or release the first job. Completion
+removes only its own entry before releasing admission. The execution coordinator still owns generation
+capacity. Deletion and terminal callbacks bind as one manager, independently of committed wait delivery.
 Per-parent total capacity defaults to 16 (range 1–16); simultaneous child generation defaults to 4
 (range 1–16, no greater than total). Neither has an unlimited value. Total counts all currently linked
 children, including completed, failed and stopped children, and is checked in the same Room transaction

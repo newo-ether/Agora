@@ -11,8 +11,6 @@ import com.newoether.agora.viewmodel.ChildAdmission
 import com.newoether.agora.viewmodel.ConversationStateRegistry
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -33,9 +31,13 @@ class SubagentManager(
     /** Canonical lifecycle deletion of an idle child (child ID, parent ID); false when rejected. */
     private val deleteIdleChild: suspend (String, String) -> Boolean = { _, _ -> false },
 ) {
+    private val jobs = conversations.subagents.jobs
+    private val deliveryMonitor = Any()
+    private val deliveries = mutableMapOf<String, Job>()
+    private val dirtyParents = mutableSetOf<String>()
+
     init {
-        conversations.onSubagentTerminal = ::conversationIdle
-        conversations.prepareConversationDeletion = { id ->
+        conversations.subagents.bindManager(::conversationIdle) { id ->
             val children = conversations.getSubagentIds(id)
             val owned = children + id
             synchronized(deliveryMonitor) {
@@ -44,11 +46,6 @@ class SubagentManager(
             owned.forEach { child -> cancel(child); stopLoop(child); registry.remove(child) }
         }
     }
-
-    private val jobs = conversations.subagentJobs
-    private val deliveryMonitor = Any()
-    private val deliveries = mutableMapOf<String, Job>()
-    private val dirtyParents = mutableSetOf<String>()
 
     suspend fun spawn(name: String, modelId: String, task: String, ctx: SubagentAccess): String {
         val identity = authorized(ctx)
@@ -138,17 +135,9 @@ class SubagentManager(
                 if (completion != null) requestDelivery(checkNotNull(child.parentConversationId))
             }
         }
-        val previous = jobs.getAndUpdate { current ->
-            if (child.id in current) current else current + (child.id to job)
-        }
-        check(child.id !in previous) {
+        check(conversations.subagents.tryRegister(child.id, job, releaseAdmission)) {
             job.cancel()
             "Subagent is already running"
-        }
-        job.invokeOnCompletion {
-            jobs.update { current -> if (current[child.id] === job) current - child.id else current }
-            // Completion also covers cancellation before the lazy body ever starts.
-            releaseAdmission()
         }
         check(job.start()) { "Subagent could not start because execution was cancelled" }
     }

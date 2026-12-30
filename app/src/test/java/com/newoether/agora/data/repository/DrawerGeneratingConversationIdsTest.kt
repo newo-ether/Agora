@@ -104,7 +104,7 @@ class DrawerGeneratingConversationIdsTest {
         observe {
             val reads = applicationReads()
             assertTrue("Unexpected idle application reads: $reads", reads.isEmpty())
-            assertTrue(repository.subagentJobs.value.isEmpty())
+            assertTrue(repository.subagents.jobs.value.isEmpty())
         }
     }
 
@@ -138,14 +138,13 @@ class DrawerGeneratingConversationIdsTest {
         val delegation = Job()
         try {
             observe { states ->
-                repository.subagentJobs.value = mapOf("child-a" to delegation)
+                check(repository.subagents.tryRegister("child-a", delegation) {})
                 states.expect(setOf("child-a", "parent"))
                 foreground.value = setOf("child-a", "other")
                 states.expect(setOf("child-a", "parent", "other"))
                 foreground.value = emptySet()
                 states.expect(setOf("child-a", "parent"))
                 delegation.complete()
-                repository.subagentJobs.value = emptyMap()
                 states.expect(emptySet())
             }
         } finally {
@@ -158,13 +157,13 @@ class DrawerGeneratingConversationIdsTest {
         val second = Job()
         try {
             observe { states ->
-                repository.subagentJobs.value = mapOf("child-a" to first, "child-b" to second)
+                check(repository.subagents.tryRegister("child-a", first) {})
+                states.expect(setOf("child-a", "parent"))
+                check(repository.subagents.tryRegister("child-b", second) {})
                 states.expect(setOf("child-a", "child-b", "parent"))
                 first.complete()
-                repository.subagentJobs.value = mapOf("child-b" to second)
                 states.expect(setOf("child-b", "parent"))
                 second.cancel()
-                repository.subagentJobs.value = emptyMap()
                 states.expect(emptySet())
             }
         } finally {
