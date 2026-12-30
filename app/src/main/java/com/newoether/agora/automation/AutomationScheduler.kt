@@ -74,7 +74,7 @@ class AutomationScheduler(
                 settings.automation.exactExecutionEnabled.state,
                 AppForegroundTracker.foreground,
             ) { tasks, loops, exact, foreground -> Snapshot(tasks, loops, exact, foreground) }
-                .collect(::reschedule)
+                .collect { snapshot -> schedulingMutex.withLock { rescheduleLocked(snapshot) } }
         }
     }
 
@@ -87,7 +87,9 @@ class AutomationScheduler(
      * Re-reads persisted state and does not return until every AlarmManager operation is complete.
      * This lets a BroadcastReceiver keep its `goAsync()` result alive through the actual re-arm.
      */
-    suspend fun refreshAndAwait(recalculateForClockChange: Boolean = false) {
+    suspend fun refreshAndAwait(recalculateForClockChange: Boolean = false) = schedulingMutex.withLock {
+        // Acquire before reading. Otherwise a suspended receiver can apply an old snapshot
+        // after a newer refresh or Room emission has already installed its alarms.
         var tasks = taskRepository.getAllTasks().first()
         var loops = taskRepository.observeActiveLoops().first()
         if (recalculateForClockChange) {
@@ -114,7 +116,7 @@ class AutomationScheduler(
             tasks = taskRepository.getAllTasks().first()
             loops = taskRepository.observeActiveLoops().first()
         }
-        reschedule(
+        rescheduleLocked(
             Snapshot(
                 tasks = tasks,
                 loops = loops,
@@ -124,7 +126,7 @@ class AutomationScheduler(
         )
     }
 
-    private suspend fun reschedule(snapshot: Snapshot) = schedulingMutex.withLock {
+    private suspend fun rescheduleLocked(snapshot: Snapshot) {
         val now = nowMillis()
         val useExact = snapshot.exactRequested && canScheduleExactAlarms()
 
@@ -146,7 +148,7 @@ class AutomationScheduler(
             // a permanent H4-style skip loop.
             val logicalFireAt = task.nextRunAt.takeIf { it > 0L }
                 ?: (task.runAt?.takeIf { it > now }
-                    ?: CronExpression.parse(task.cronExpr)?.next(now))?.also { next ->
+                    ?: CronExpression.parse(task.cronExpr)?.next(now))?.takeIf { next ->
                     taskRepository.updateTaskNextRunAtIfUnchanged(task, next)
                 } ?: return@forEach
             val desired = ArmedAlarm(logicalFireAt, useExact)

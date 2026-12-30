@@ -10,10 +10,15 @@ import com.newoether.agora.data.local.LoopEntity
 import com.newoether.agora.data.local.TaskEntity
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.data.repository.TaskRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -73,5 +78,47 @@ class AutomationSchedulerTest {
         tasks.value = listOf(task)
         scheduler.refreshAndAwait()
         verify(exactly = 1) { alarms.setAndAllowWhileIdle(any(), any(), any()) }
+    }
+
+    @Test
+    fun delayedRefreshCannotCancelNewerTaskAndLoopAlarms() = runTest {
+        // A receiver pauses with an empty snapshot while a second refresh sees new rows.
+        val captured = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        tasks.value = emptyList()
+        var firstRead = true
+        every { repository.observeActiveLoops() } returns flow {
+            val snapshot = loops.value
+            if (firstRead) {
+                firstRead = false
+                captured.complete(Unit)
+                release.await()
+            }
+            emit(snapshot)
+        }
+        val scheduler = AutomationScheduler(context, repository, settings, this) { now }
+        val old = launch { scheduler.refreshAndAwait() }
+        captured.await()
+        tasks.value = listOf(task)
+        loops.value = listOf(LoopEntity("chat", intervalMs = 60_000L, nextFireAt = at))
+        val recent = launch(start = CoroutineStart.UNDISPATCHED) { scheduler.refreshAndAwait() }
+        release.complete(Unit)
+        old.join()
+        recent.join()
+        verify(exactly = 2) { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, any()) }
+        verify(exactly = 0) { alarms.cancel(any<PendingIntent>()) }
+    }
+
+    @Test
+    fun lostClockRepairDoesNotArmAnOccurrenceThatNeverCommitted() = runTest {
+        val missingClock = task.copy(nextRunAt = 0L)
+        tasks.value = listOf(missingClock)
+        coEvery { repository.updateTaskNextRunAtIfUnchanged(missingClock, at) } returns false
+        val scheduler = AutomationScheduler(context, repository, settings, this) { now }
+        scheduler.refreshAndAwait()
+        verify(exactly = 0) { alarms.setAndAllowWhileIdle(any(), any(), any()) }
+        tasks.value = listOf(task)
+        scheduler.refreshAndAwait()
+        verify(exactly = 1) { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, any()) }
     }
 }
