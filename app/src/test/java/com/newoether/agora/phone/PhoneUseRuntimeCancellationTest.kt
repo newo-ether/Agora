@@ -145,6 +145,7 @@ class PhoneUseRuntimeCancellationTest {
     }
 
     /** Hold an already captured notification while .value continues to expose the live source. */
+    @OptIn(kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi::class)
     private class DelayedSnapshots<T>(private val source: MutableStateFlow<T>) : StateFlow<T> by source {
         var beforeEmit: suspend (T) -> Unit = {}
 

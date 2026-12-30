@@ -17,8 +17,14 @@ class SandboxStorageUsageTest {
         val rootfs = temporary.newFolder("rootfs")
         val home = temporary.newFolder("home")
         File(rootfs, "system").writeBytes(ByteArray(31))
-        File(home, "attachments/input").apply { parentFile.mkdirs(); writeBytes(ByteArray(79)) }
-        File(rootfs, "mnt/shared/external").apply { parentFile.mkdirs(); writeBytes(ByteArray(1000)) }
+        File(home, "attachments/input").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeBytes(ByteArray(79))
+        }
+        File(rootfs, "mnt/shared/external").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeBytes(ByteArray(1000))
+        }
         assertEquals(110L, sandboxPrivateUsageBytes(rootfs, home))
     }
 

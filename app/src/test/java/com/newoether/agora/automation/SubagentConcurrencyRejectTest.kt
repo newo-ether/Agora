@@ -11,7 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -128,7 +127,7 @@ class SubagentConcurrencyRejectTest {
             }
         }
         val first = f.spawn()
-        runCurrent()
+        testScheduler.runCurrent()
         assertTrue(runCatching { f.spawn("Rejected") }.isFailure)
         val stop = async { f.manager.stop(first, f.context) }
         cleanupStarted.await()
@@ -145,14 +144,14 @@ class SubagentConcurrencyRejectTest {
         val f = SubagentManagerTest.Fixture(backgroundScope)
         f.concurrentLimit.value = 1
         val completed = f.spawn()
-        runCurrent()
+        testScheduler.runCurrent()
         assertEquals(0, f.coordinator.admittedChildCount("parent"))
         assertEquals("completed", f.children[completed]?.subagentResultStatus)
         holdWorkers(f)
         f.concurrentLimit.value = 2
         val first = f.spawn("First")
         val second = f.spawn("Second")
-        runCurrent()
+        testScheduler.runCurrent()
         f.concurrentLimit.value = 1
         assertTrue(runCatching { f.spawn("Rejected") }.isFailure)
         assertTrue(f.repository.subagents.jobs.value.values.all { it.isActive })

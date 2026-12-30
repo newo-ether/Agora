@@ -9,13 +9,12 @@ import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.ModelConstants
 import com.newoether.agora.model.Participant
 import com.newoether.agora.speech.StreamingTtsChunker
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 class VoiceChatSpeechQueueTest {
 
@@ -388,13 +387,13 @@ class VoiceChatSpeechQueueTest {
         var opens = 0
         val gate = AssistantSpeechGate(this, quiet = { true }, onQuiet = { opens++ })
         gate.settle()
-        advanceTimeBy(AssistantSpeechGate.SILENCE_MS - 1)
-        runCurrent()
+        testScheduler.advanceTimeBy((AssistantSpeechGate.SILENCE_MS - 1).milliseconds)
+        testScheduler.runCurrent()
         assertFalse(gate.isOpen)
         assertEquals(0, opens)
 
-        advanceTimeBy(2)
-        runCurrent()
+        testScheduler.advanceTimeBy(2.milliseconds)
+        testScheduler.runCurrent()
         assertTrue(gate.isOpen)
         assertEquals(1, opens)
     }
@@ -403,15 +402,15 @@ class VoiceChatSpeechQueueTest {
     fun aNewSoundCancelsTheOpenWindow() = runTest {
         val gate = AssistantSpeechGate(this, quiet = { true }, onQuiet = {})
         gate.settle()
-        advanceTimeBy(200)
+        testScheduler.advanceTimeBy(200.milliseconds)
         gate.markActive()
-        advanceTimeBy(AssistantSpeechGate.SILENCE_MS * 2)
-        runCurrent()
+        testScheduler.advanceTimeBy((AssistantSpeechGate.SILENCE_MS * 2).milliseconds)
+        testScheduler.runCurrent()
         assertFalse(gate.isOpen)
 
         gate.settle()
-        advanceTimeBy(AssistantSpeechGate.SILENCE_MS)
-        runCurrent()
+        testScheduler.advanceTimeBy(AssistantSpeechGate.SILENCE_MS.milliseconds)
+        testScheduler.runCurrent()
         assertTrue(gate.isOpen)
     }
 
@@ -421,8 +420,8 @@ class VoiceChatSpeechQueueTest {
         var opens = 0
         val gate = AssistantSpeechGate(this, quiet = { quiet }, onQuiet = { opens++ })
         gate.settle()
-        advanceTimeBy(AssistantSpeechGate.SILENCE_MS * 2)
-        runCurrent()
+        testScheduler.advanceTimeBy((AssistantSpeechGate.SILENCE_MS * 2).milliseconds)
+        testScheduler.runCurrent()
         assertFalse(gate.isOpen)
         assertEquals(0, opens)
 

@@ -4,7 +4,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +29,7 @@ class ConversationExecutionCoordinatorTest {
             coordinator.withConversationLock("conversation") { secondEntered = true }
         }
 
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(secondEntered)
         assertTrue(coordinator.isExecuting("conversation"))
 
@@ -84,7 +83,7 @@ class ConversationExecutionCoordinatorTest {
         val waiter = launch {
             coordinator.withConversationLock("conversation") { error("must not enter") }
         }
-        runCurrent()
+        testScheduler.runCurrent()
         waiter.cancelAndJoin()
         assertEquals(1, coordinator.trackedConversationCount())
 
@@ -110,7 +109,7 @@ class ConversationExecutionCoordinatorTest {
         val foreground = launch {
             coordinator.withConversationLock("conversation") { order += "foreground" }
         }
-        runCurrent()
+        testScheduler.runCurrent()
         val automationOne = launch {
             coordinator.withAutomationConversationLock("conversation") {
                 order += "automation-1"
@@ -121,7 +120,7 @@ class ConversationExecutionCoordinatorTest {
                 order += "automation-2"
             }
         }
-        runCurrent()
+        testScheduler.runCurrent()
 
         releaseFirst.complete(Unit)
         joinAll(first, foreground, automationOne, automationTwo)

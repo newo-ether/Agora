@@ -541,7 +541,7 @@ class ShellLocalServerTest {
         assertTrue(result.transcribeImages)
         val attachment = result.images.single()
         val artifact = File(attachment.path)
-        assertEquals(mediaDirectory.canonicalFile, artifact.parentFile.canonicalFile)
+        assertEquals(mediaDirectory.canonicalFile, artifact.parentFile?.canonicalFile)
         assertTrue(artifact.name.startsWith("sandbox_"))
         val bytes = artifact.readBytes()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

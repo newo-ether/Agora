@@ -9,7 +9,7 @@ import org.w3c.dom.Element
 class SettingsResourceContractTest {
     @Test
     fun localizedStringKeysMatchDefaultResources() {
-        val resources = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+        val resources = generateSequence(File(requireNotNull(System.getProperty("user.dir")))) { it.parentFile }
             .map { File(it, "app/src/main/res") }
             .first { it.isDirectory }
         val defaults = stringKeys(File(resources, "values"))

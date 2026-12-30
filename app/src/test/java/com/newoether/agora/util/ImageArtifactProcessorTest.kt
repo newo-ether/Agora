@@ -152,7 +152,7 @@ class ImageArtifactProcessorTest {
         assertEquals(original.size.toLong(), artifact.sizeBytes)
         assertEquals(0, artifact.policyVersion)
         assertArrayEquals(original, source.readBytes())
-        assertEquals(1, source.parentFile.listFiles()?.size)
+        assertEquals(1, checkNotNull(source.parentFile).listFiles()?.size)
     }
 
     @Test
@@ -175,7 +175,7 @@ class ImageArtifactProcessorTest {
         assertEquals(43, artifact.height)
         assertEquals(original.size.toLong(), artifact.sizeBytes)
         assertEquals(0, artifact.policyVersion)
-        assertEquals(1, source.parentFile.listFiles()?.size)
+        assertEquals(1, checkNotNull(source.parentFile).listFiles()?.size)
         assertArrayEquals(original, source.readBytes())
     }
 

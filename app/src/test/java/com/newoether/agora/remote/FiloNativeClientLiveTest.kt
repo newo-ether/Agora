@@ -18,9 +18,10 @@ import java.io.File
 class FiloNativeClientLiveTest {
     @Test fun discoverReadAndSubscribe() = runBlocking {
         val file = System.getenv("FILO_TEST_INTEROP_FILE")
-        val owner = System.getenv("FILO_TEST_NATIVE_SOURCE")
+        val source = System.getenv("FILO_TEST_NATIVE_SOURCE")
         val id = System.getenv("FILO_TEST_NATIVE_SESSION")
-        assumeTrue(!file.isNullOrBlank() && !id.isNullOrBlank() && !owner.isNullOrBlank())
+        assumeTrue(!file.isNullOrBlank() && !id.isNullOrBlank() && !source.isNullOrBlank())
+        val owner = requireNotNull(source)
         val (address, key) = File(file!!).readLines()
         require(address.startsWith("http://127.0.0.1:"))
         val root = FiloClient(address, key)

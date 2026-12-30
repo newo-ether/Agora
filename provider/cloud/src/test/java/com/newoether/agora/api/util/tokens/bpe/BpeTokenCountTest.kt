@@ -92,7 +92,7 @@ class BpeTokenCountTest {
     }
 
     private fun repoFile(relativePath: String): File {
-        var directory = File(System.getProperty("user.dir")).absoluteFile
+        var directory = File(requireNotNull(System.getProperty("user.dir"))).absoluteFile
         repeat(8) {
             if (File(directory, "settings.gradle.kts").isFile) {
                 return File(directory, relativePath).also { check(it.isFile) { "Missing fixture: $it" } }

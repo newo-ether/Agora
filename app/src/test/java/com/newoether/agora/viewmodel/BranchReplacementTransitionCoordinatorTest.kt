@@ -1,7 +1,6 @@
 package com.newoether.agora.viewmodel
 
 import kotlinx.coroutines.async
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +20,7 @@ class BranchReplacementTransitionCoordinatorTest {
         val result = async { coordinator.awaitFade(request.id) }
 
         coordinator.acknowledgeScroll(request.id, success = true)
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(result.isCompleted)
 
         coordinator.acknowledgeFade(request.id)
@@ -77,7 +76,7 @@ class BranchReplacementTransitionCoordinatorTest {
         )!!
         val fade = async { coordinator.awaitFade(request.id) }
 
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(fade.isCompleted)
         assertNull(coordinator.request.value?.targetUserMessageId)
 

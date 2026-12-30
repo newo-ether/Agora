@@ -76,9 +76,10 @@ class StreamingJsonRequestBodyTest {
         val corrupt = File.createTempFile("agora-corrupt-image-", ".png")
         try {
             corrupt.writeBytes(file.readBytes().copyOf(33))
+            val directory = checkNotNull(file.parentFile)
             val invalid = listOf(
-                artifact.copy(path = File(file.parentFile, "missing-${file.name}").absolutePath),
-                artifact.copy(path = file.parentFile.absolutePath),
+                artifact.copy(path = File(directory, "missing-${file.name}").absolutePath),
+                artifact.copy(path = directory.absolutePath),
                 artifact.copy(path = empty.absolutePath),
                 artifact.copy(path = corrupt.absolutePath),
                 artifact.copy(path = ""), artifact.copy(path = "relative.png"),

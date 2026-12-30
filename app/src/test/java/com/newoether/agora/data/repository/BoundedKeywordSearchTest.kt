@@ -6,7 +6,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -40,7 +39,7 @@ class BoundedKeywordSearchTest {
                 awaitCancellation()
             }
         }
-        runCurrent()
+        testScheduler.runCurrent()
         search.cancelAndJoin()
         assertTrue(search.isCancelled)
         assertEquals(1, calls)
@@ -55,7 +54,7 @@ class BoundedKeywordSearchTest {
                 listOf(row("row", -calls.toLong(), false))
             }
         }
-        runCurrent()
+        testScheduler.runCurrent()
         search.cancelAndJoin()
         assertTrue(search.isCancelled)
         assertEquals(1, calls)

@@ -7,7 +7,6 @@ import com.newoether.agora.model.Participant
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,7 +32,7 @@ class ConversationGenerationMirrorTest {
         val currentCollector = launch {
             mirror.collect("conversation-b", currentState)
         }
-        runCurrent()
+        testScheduler.runCurrent()
 
         val thoughtSegment = MessageSegment(type = "thought", content = "reasoning")
         currentState.streamUpdate(
@@ -46,7 +45,7 @@ class ConversationGenerationMirrorTest {
                 segments = listOf(thoughtSegment),
             ),
         )
-        runCurrent()
+        testScheduler.runCurrent()
 
         assertEquals("conversation-b", visibleConversationId)
         assertEquals(MessageStatus.THINKING, visibleSnapshot?.streamingMessage?.status)
@@ -61,7 +60,7 @@ class ConversationGenerationMirrorTest {
                 status = MessageStatus.SENDING,
             ),
         )
-        runCurrent()
+        testScheduler.runCurrent()
 
         assertEquals("conversation-b", visibleConversationId)
         assertEquals(MessageStatus.THINKING, visibleSnapshot?.streamingMessage?.status)

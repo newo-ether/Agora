@@ -4,7 +4,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +29,7 @@ class SubagentGenerationAdmissionTest {
         val releaseA = coordinator.acquireGenerationAdmission("a")
         val releaseB = CompletableDeferred<() -> Unit>()
         val waiting = launch { releaseB.complete(coordinator.acquireGenerationAdmission("b")) }
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(releaseB.isCompleted)
         coordinator.withGenerationAdmission("other-child") {
             assertEquals(1, coordinator.admittedChildCount("other-parent"))
@@ -39,19 +38,19 @@ class SubagentGenerationAdmissionTest {
             assertEquals(1, coordinator.admittedChildCount("parent"))
         }
         limit.value = 2
-        runCurrent()
+        testScheduler.runCurrent()
         assertTrue(releaseB.isCompleted)
         assertEquals(2, coordinator.admittedChildCount("parent"))
         limit.value = 1
         val releaseC = CompletableDeferred<() -> Unit>()
         val next = launch { releaseC.complete(coordinator.acquireGenerationAdmission("c")) }
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(releaseC.isCompleted)
         releaseA()
-        runCurrent()
+        testScheduler.runCurrent()
         assertFalse(releaseC.isCompleted)
         releaseB.await().invoke()
-        runCurrent()
+        testScheduler.runCurrent()
         assertTrue(releaseC.isCompleted)
         releaseC.await().invoke()
         waiting.join()
@@ -83,7 +82,7 @@ class SubagentGenerationAdmissionTest {
             val waiting = launch {
                 coordinator.withGenerationAdmission("waiting-$index") { error("cancelled waiter entered") }
             }
-            runCurrent()
+            testScheduler.runCurrent()
             if (index % 2 == 0) release()
             waiting.cancelAndJoin()
             release()

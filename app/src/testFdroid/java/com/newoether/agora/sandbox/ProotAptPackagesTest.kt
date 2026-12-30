@@ -337,7 +337,7 @@ class ProotAptPackagesTest {
         ))
         status(root, *initialStatus)
         File(root, "etc/passwd").apply {
-            parentFile.mkdirs()
+            checkNotNull(parentFile).mkdirs()
             writeText("root:x:0:0:root:/root:/bin/sh\n")
         }
 
@@ -354,7 +354,10 @@ class ProotAptPackagesTest {
     fun existingServicePolicyIsPreservedAndBaseCaptureIsIdempotent() {
         val root = rootfs()
         status(root, record("base-files", "1"))
-        val policy = File(root, "usr/sbin/policy-rc.d").apply { parentFile.mkdirs(); writeText("custom policy") }
+        val policy = File(root, "usr/sbin/policy-rc.d").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeText("custom policy")
+        }
         val helper = helper(root) { error("Prepare must not execute commands") }
         helper.prepare()
         status(root, record("base-files", "1"), record("curl", "8.1"))
@@ -396,7 +399,7 @@ class ProotAptPackagesTest {
 
     private fun status(root: File, vararg entries: String) {
         File(root, "var/lib/dpkg/status").apply {
-            parentFile.mkdirs()
+            checkNotNull(parentFile).mkdirs()
             writeText(entries.joinToString("\n\n"))
         }
     }

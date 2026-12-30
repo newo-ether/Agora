@@ -89,7 +89,10 @@ class ProotAlpinePackagesTest {
         val root = rootfs()
         installed(root, "P:busybox\nV:1\n\nP:curl\nV:1\n")
         world(root, "busybox\n")
-        val userFile = File(root, "tmp/user-data").apply { parentFile.mkdirs(); writeText("keep") }
+        val userFile = File(root, "tmp/user-data").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeText("keep")
+        }
         val commands = mutableListOf<String>()
         val helper = helper(root) { command ->
             commands.add(command)
@@ -149,10 +152,16 @@ class ProotAlpinePackagesTest {
         ProotAlpinePackages(root, temporaryFolder.newFolder()) { command, _, _ -> execute(command) }
 
     private fun installed(root: File, value: String) {
-        File(root, "lib/apk/db/installed").apply { parentFile.mkdirs(); writeText(value) }
+        File(root, "lib/apk/db/installed").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeText(value)
+        }
     }
 
     private fun world(root: File, value: String) {
-        File(root, "etc/apk/world").apply { parentFile.mkdirs(); writeText(value) }
+        File(root, "etc/apk/world").apply {
+            checkNotNull(parentFile).mkdirs()
+            writeText(value)
+        }
     }
 }
