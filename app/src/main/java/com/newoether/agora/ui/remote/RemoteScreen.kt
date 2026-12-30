@@ -612,7 +612,7 @@ private fun RemoteDevices(state: RemoteState, vm: RemoteViewModel, onBack: () ->
                 add {
                     SettingsAddItem(label = stringResource(R.string.remote_add_device),
                         enabled = enabled,
-                        onClick = { onForward(); vm.addDevice() })
+                        onClick = { onForward(); vm.editDevice(null) })
                 }
             },
         )

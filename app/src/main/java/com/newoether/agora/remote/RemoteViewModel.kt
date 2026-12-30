@@ -206,7 +206,6 @@ internal class RemoteViewModel(
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { if (current()) trace("usage_failed", error); null }
     }
-    fun addDevice() = editDevice(null)
     fun editorConnection(): RemoteConnection? = deviceDirectory.editorConnection()
     fun editDevice(id: String?) {
         if (state.value.saving || state.value.restoring || (id != null && id !in clients)) return
@@ -604,6 +603,9 @@ internal class RemoteViewModel(
     fun messageAction(owner: String, row: String, grant: RemoteMessageActions, action: String,
         text: String? = null, done: (Boolean) -> Unit = {}) =
         controls.messageAction(owner, row, grant, action, text, ::refresh, ::selectSession, done)
+    fun removeQueued(owner: String, queueId: String) = controls.removeQueued(owner, queueId) {
+        refresh(preserveRuntime = true, refreshInfo = false)
+    }
     fun stop() {
         val snapshot = state.value
         val session = snapshot.session ?: return

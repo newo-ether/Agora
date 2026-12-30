@@ -134,6 +134,27 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         assertEquals(pending.text, inputText())
     }
 
+    @Test fun onlyTheWithdrawableDesktopQueueRowHasTheOrdinaryRemoveButton() {
+        val caps = RemoteCapabilities(history = true, live = true, activeSend = "native-steer", stop = true)
+        val adapter = RemoteAdapter("agora-desktop", "agora", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val session = RemoteSession("root", "Task", "", 0,
+            access = RemoteSessionAccess("scope", "root", "binding", caps))
+        val pending = RemoteQueuedMessage("one", "c1", "Queued first", removable = true)
+        val legacy = RemoteQueuedMessage("two", "c2", "Queued second")
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = session, draftSessionId = null,
+            hydrationEnabled = true, queued = listOf(pending, legacy), runtime = RemoteRuntime("active", "turn"))
+        val owner = requireNotNull(state.accessOwner)
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithContentDescription(text(R.string.remove)).assertIsEnabled().performClick()
+        io.mockk.verify(exactly = 1) { vm.removeQueued(owner, "one") }
+        io.mockk.verify(exactly = 0) { vm.stop() }
+        change(state.copy(queued = listOf(legacy)), 400)
+        compose.onNodeWithContentDescription(text(R.string.remove)).assertDoesNotExist()
+    }
+
     @Test fun agoraQueueAnimatesFromTheComposerAndDoesNotCrossOwners() {
         val source = RemoteSource.AGORA
         val caps = RemoteCapabilities(history = true, live = true, idleSend = true)

@@ -73,6 +73,24 @@ internal class RemoteControl(
         }
     }
 
+    fun removeQueued(owner: String, queueId: String, refresh: () -> Unit) {
+        val snapshot = mutableState.value
+        val id = snapshot.session?.id ?: return
+        if (!snapshot.canRemoveQueued(owner, queueId)) return
+        val selected = selectionEpoch()
+        run(snapshot) { client ->
+            if (selected != selectionEpoch() || !mutableState.value.canRemoveQueued(owner, queueId)) return@run
+            client.removeQueued(id, queueId)
+            // Use only the acknowledged ID. A delayed receipt from a retired
+            // access binding must not edit or refresh a replacement session.
+            if (selected == selectionEpoch() && sameSource(snapshot, client) && mutableState.value.accessOwner == owner) {
+                val current = mutableState.value
+                mutableState.value = current.copy(queued = current.queued.filterNot { it.id == queueId })
+                refresh()
+            }
+        }
+    }
+
     fun compact(refresh: () -> Unit) {
         val snapshot = mutableState.value
         val session = snapshot.session ?: return
@@ -201,3 +219,14 @@ internal class RemoteControl(
         return true
     }
 }
+
+private val queueIdPattern = Regex("[A-Za-z0-9_-]{1,256}")
+internal fun validRemoteQueueId(id: String) = queueIdPattern.matches(id)
+
+internal fun RemoteState.canRemoveQueued(owner: String, queueId: String): Boolean =
+    selectedAdapter.verifiedSource == RemoteSource.AGORA && !isDraft && verifiedSessionAccess &&
+        selectedAdapter.status == RemoteDeviceStatus.CONNECTED &&
+        devices.any { it.id == deviceId && it.status == RemoteDeviceStatus.CONNECTED } &&
+        accessOwner == owner && hydrationEnabled && capabilities.live &&
+        capabilities.activeSend == "native-steer" && validRemoteQueueId(queueId) &&
+        queued.singleOrNull { it.id == queueId }?.removable == true

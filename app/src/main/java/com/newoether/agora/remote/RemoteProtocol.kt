@@ -73,7 +73,10 @@ internal data class RemoteActivity(
     val images: List<com.newoether.agora.model.ToolImageAttachment> = emptyList(),
 )
 @Serializable
-internal data class RemoteQueuedMessage(val id: String, val clientId: String, val text: String, val attachmentCount: Int = 0)
+internal data class RemoteQueuedMessage(
+    val id: String, val clientId: String, val text: String, val attachmentCount: Int = 0,
+    val removable: Boolean = false,
+)
 @Serializable
 internal data class RemoteSessionPage(
     val sessions: List<RemoteSession>, val nextCursor: String?,

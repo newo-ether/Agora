@@ -501,6 +501,14 @@ internal class FiloClient(
         request("v1/sessions/${sessionId(id)}/answer", body = json.encodeToString(reply))
     }
 
+    suspend fun removeQueued(id: String, queueId: String) {
+        require(accessPath?.adapterId == RemoteSource.AGORA.id && !accessPath.binding.isNullOrBlank())
+        require(validRemoteQueueId(queueId))
+        val response = request("v1/sessions/${sessionId(id)}/queue-remove",
+            body = json.encodeToString(mapOf("queueId" to queueId)))
+        require(json.decodeFromString<Map<String, Boolean>>(response)["accepted"] == true)
+    }
+
     suspend fun stop(id: String, turnId: String) {
         request("v1/sessions/${sessionId(id)}/stop", body = json.encodeToString(mapOf("turnId" to turnId)))
     }

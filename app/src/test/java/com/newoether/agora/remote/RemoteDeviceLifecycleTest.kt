@@ -132,7 +132,7 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
 
     @Test fun leavingAnUnsubmittedDeviceEditorDoesNotConnectOrSave() = runTest(dispatcher) {
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
-        vm.addDevice()
+        vm.editDevice(null)
         assertTrue(vm.state.value.addingDevice)
         assertNull(vm.state.value.deviceId)
         vm.selectDevice(null); runCurrent()
@@ -148,7 +148,7 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
         coEvery { client.connect() } throws FiloHttpException(401)
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         vm.setVisible(true)
-        vm.addDevice(); vm.saveDevice("http://computer/", "token"); runCurrent()
+        vm.editDevice(null); vm.saveDevice("http://computer/", "token"); runCurrent()
         assertTrue(vm.state.value.addingDevice)
         assertTrue(vm.state.value.devices.isEmpty())
         coVerify(exactly = 0) { client.connect() }
@@ -171,9 +171,9 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
         coEvery { connections.save(any(), any()) } coAnswers { gate.await() }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         vm.setVisible(true)
-        vm.addDevice(); vm.saveDevice("http://computer/", "token"); runCurrent()
+        vm.editDevice(null); vm.saveDevice("http://computer/", "token"); runCurrent()
         vm.selectDevice(null)
-        vm.addDevice(); vm.saveDevice("http://computer/", "token"); runCurrent()
+        vm.editDevice(null); vm.saveDevice("http://computer/", "token"); runCurrent()
         assertFalse(vm.state.value.addingDevice)
         gate.complete(Unit); runCurrent()
         assertFalse(vm.state.value.saving)
@@ -191,7 +191,7 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
         coEvery { client.connect() } coAnswers { gate.await() }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
         vm.setVisible(true)
-        vm.addDevice(); vm.saveDevice("http://computer/", "token"); runCurrent()
+        vm.editDevice(null); vm.saveDevice("http://computer/", "token"); runCurrent()
         assertEquals(RemoteDeviceStatus.CONNECTING, vm.state.value.devices.single().status)
         vm.refresh(); runCurrent()
         coVerify(exactly = 1) { client.connect() }
@@ -210,7 +210,7 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
         val gate = CompletableDeferred<RemoteDeviceStatus>()
         coEvery { client.connect() } coAnswers { gate.await() }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
-        vm.addDevice(); vm.saveDevice("http://computer/", "token"); runCurrent()
+        vm.editDevice(null); vm.saveDevice("http://computer/", "token"); runCurrent()
         vm.editDevice("http://computer/")
         gate.completeExceptionally(IOException("Offline")); runCurrent()
         assertTrue(vm.state.value.addingDevice)
@@ -318,7 +318,7 @@ internal class RemoteDeviceLifecycleTest : RemoteViewModelFixture() {
     @Test fun failingPersistenceDoesNotPublishAnUnsavedConnection() = runTest(dispatcher) {
         coEvery { connections.save(any(), any()) } throws RemoteStorageException()
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }; runCurrent()
-        vm.addDevice()
+        vm.editDevice(null)
         vm.saveDevice("http://computer/", "token"); runCurrent()
         assertTrue(vm.state.value.storageError)
         assertTrue(vm.state.value.addingDevice)

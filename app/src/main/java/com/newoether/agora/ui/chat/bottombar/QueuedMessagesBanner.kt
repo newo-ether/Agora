@@ -41,6 +41,7 @@ internal fun QueuedMessageRow(
     attachmentCount: Int = 0,
     onRemove: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    removeEnabled: Boolean = true,
 ) {
     Surface(
         modifier = modifier
@@ -76,7 +77,7 @@ internal fun QueuedMessageRow(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            if (onRemove != null) IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+            if (onRemove != null) IconButton(onClick = onRemove, enabled = removeEnabled, modifier = Modifier.size(36.dp)) {
                 Icon(
                     Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.remove),
