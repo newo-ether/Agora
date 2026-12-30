@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.newoether.agora.data.deletionTarget
 import com.newoether.agora.R
 import com.newoether.agora.automation.CronExpression
 import com.newoether.agora.automation.ScheduleType
@@ -181,17 +182,17 @@ internal fun TaskDetailPage(
     var showSystemPromptPicker by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }
     var executionToDelete by remember(task.id) { mutableStateOf<com.newoether.agora.automation.TaskManager.ExecutionSummary?>(null) }
-    val executionDeleteId = executionToDelete?.conversation?.id
-    var executionDeletePhase by remember(executionDeleteId) {
+    val confirmedExecution = executionToDelete?.conversation?.deletionTarget()
+    var executionDeletePhase by remember(confirmedExecution) {
         mutableStateOf(ChatDeleteDialogPhase.CONFIRM)
     }
-    LaunchedEffect(executionDeleteId, executionDeletePhase) {
-        if (executionDeleteId == null || executionDeletePhase != ChatDeleteDialogPhase.PENDING) {
+    LaunchedEffect(confirmedExecution, executionDeletePhase) {
+        if (confirmedExecution == null || executionDeletePhase != ChatDeleteDialogPhase.PENDING) {
             return@LaunchedEffect
         }
         withFrameNanos { }
-        val accepted = viewModel.deleteConversation(executionDeleteId) { deleted ->
-            if (executionToDelete?.conversation?.id == executionDeleteId) {
+        val accepted = viewModel.deleteConversation(confirmedExecution) { deleted ->
+            if (executionToDelete?.conversation?.deletionTarget() == confirmedExecution) {
                 if (deleted) executionToDelete = null
                 else executionDeletePhase = ChatDeleteDialogPhase.FAILED
             }

@@ -1,8 +1,24 @@
 package com.newoether.agora.data.repository
 
-internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String, localOnly: Boolean = false) {
+import com.newoether.agora.data.ConversationDeletionTarget
+
+internal data class ConfirmedDeletion(
+    val target: ConversationDeletionTarget,
+    val requireUnshared: Boolean = false,
+    val messageIds: Set<String>? = null,
+)
+
+internal suspend fun ConversationRepository.deleteConversationWithChildren(id: String, confirmed: ConfirmedDeletion?) {
     subagents.beforeDeletion(id)
     val scheduled = withSemanticTransaction(updatedAt = System.currentTimeMillis()) {
+        // The stop barrier and child cleanup can suspend. Verify against the same
+        // transaction that cascades, before claiming any attachment directories.
+        if (confirmed != null) {
+            check(confirmed.target.id == id && confirmed.target.matches(chatDao.getConversation(id)))
+            if (confirmed.messageIds != null) {
+                check(chatDao.getMessageContextTopology(id).mapTo(hashSetOf()) { it.id } == confirmed.messageIds)
+            }
+        }
         val sync = database?.syncHistoryDao()
         if (sync != null) {
             var parent = sync.retained(id)?.parentConversationId
@@ -13,9 +29,8 @@ internal suspend fun ConversationRepository.deleteConversationWithChildren(id: S
             }
         }
         // A share can start while the UI waits for a running generation to stop.
-        if (localOnly) {
+        if (confirmed?.requireUnshared == true) {
             check(database?.syncHistoryDao()?.local(id) == null && !isHiddenBySync(id))
-            checkNotNull(chatDao.getConversation(id))
         }
         var scheduled = false
         for (ownedId in chatDao.getSubagentIds(id) + id) {

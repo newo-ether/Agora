@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
+import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.sync.PeerRecord
@@ -74,7 +75,7 @@ internal fun ConversationDeleteDialog(
     viewModel: ChatViewModel,
     id: String,
     phase: ChatDeleteDialogPhase,
-    onConfirm: () -> Unit,
+    onConfirm: (ConversationDeletionTarget) -> Unit,
     onTrashed: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -84,7 +85,18 @@ internal fun ConversationDeleteDialog(
         onDismiss()
     } ?: return
     if (target.peer == null || target.record == null) {
-        ChatDeleteConfirmDialog(phase, onConfirm, onDismiss)
+        val local by key(id) {
+            produceState<ConversationDeletionTarget?>(null) {
+                try {
+                    value = checkNotNull(viewModel.deletionTarget(id))
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    viewModel.emitSnackbar(unavailable)
+                    onDismiss()
+                }
+            }
+        }
+        local?.let { confirmed -> ChatDeleteConfirmDialog(phase, { onConfirm(confirmed) }, onDismiss) }
     } else {
         PeerConfirmation(viewModel, target.peer, target.audience, target.record, "trash", onDismiss, onTrashed)
     }

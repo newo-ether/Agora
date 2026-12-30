@@ -56,6 +56,8 @@ class StorageUsageCalculatorTest {
 
         assertEquals(listOf("root", "other"), report.conversations.map { it.id })
         val root = report.conversations.first()
+        assertEquals(ConversationDeletionTarget("root", 3L, null, null, 0L), root.target)
+        assertEquals(ConversationDeletionTarget("other", 3L, "task-1", null, 0L), report.conversations.last().target)
         assertEquals(4, root.messageCount)
         assertEquals(60L, root.textBytes)
         assertEquals(7L, root.embeddingBytes)
@@ -132,7 +134,7 @@ class StorageUsageCalculatorTest {
     }
 
     private fun owner(id: String, parent: String? = null, task: String? = null, changedAt: Long = 0L) =
-        ConversationOwnership(id, id, parent, task, 0L, changedAt)
+        ConversationOwnership(id, id, parent, task, 0L, changedAt, createdAt = 3L)
 
     private class FakeDao(
         val owners: MutableList<ConversationOwnership>,

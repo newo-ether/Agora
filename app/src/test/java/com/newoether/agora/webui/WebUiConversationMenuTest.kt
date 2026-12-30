@@ -217,6 +217,17 @@ class WebUiConversationMenuTest {
     }
 
     @Test
+    fun localConfirmationDoesNotDeleteANewOwnerWithTheSameIdAndTitle() = sync { send, received ->
+        coEvery { conversations.getConversation("b") } returns ChatEntity("b", "Beta", createdAt = 10L)
+        val offer = preview(send, received)
+        coEvery { conversations.getConversation("b") } returns ChatEntity("b", "Beta", createdAt = 11L)
+        send(offer.confirm(5))
+        assertEquals("false", received().single { it.type == "conversation_delete" }.string("success"))
+        verify(exactly = 0) { lifecycle.deleteLocal(any(), any(), any()) }
+        coVerify(exactly = 0) { peer.manage(any(), any(), any()) }
+    }
+
+    @Test
     fun localConfirmationDoesNotCarryOverToNewShare() = sync { send, received ->
         val offer = preview(send, received)
         binding = SyncRoot("root", "pair", "b")

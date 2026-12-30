@@ -34,10 +34,9 @@ data class StorageBreakdown(
 /** One top-level conversation with its subagent children rolled in. */
 @Serializable
 data class ConversationStorage(
-    val id: String,
+    val target: ConversationDeletionTarget,
     val title: String,
     val lastUpdated: Long,
-    val isTaskExecution: Boolean,
     val messageCount: Int,
     val textBytes: Long,
     val toolBytes: Long,
@@ -45,6 +44,8 @@ data class ConversationStorage(
     val attachmentBytes: Long,
     val embeddingBytes: Long,
 ) {
+    val id: String get() = target.id
+    val isTaskExecution: Boolean get() = target.taskId != null
     val totalBytes: Long
         get() = textBytes + toolBytes + metadataBytes + attachmentBytes + embeddingBytes
 }
@@ -79,7 +80,7 @@ internal data class StorageUsageSnapshot(
     val conversations: Map<String, CachedConversationBytes> = emptyMap(),
 ) {
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 
@@ -285,10 +286,11 @@ internal class StorageUsageCalculator(
             .map { owner ->
                 val t = totals[owner.id] ?: MutableTotals()
                 ConversationStorage(
-                    id = owner.id,
+                    target = ConversationDeletionTarget(
+                        owner.id, owner.createdAt, owner.taskId, owner.parentConversationId, owner.dataChangedAt,
+                    ),
                     title = owner.title,
                     lastUpdated = owner.lastUpdated,
-                    isTaskExecution = owner.taskId != null,
                     messageCount = t.messageCount,
                     textBytes = t.textBytes,
                     toolBytes = t.toolBytes,

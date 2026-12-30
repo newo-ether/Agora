@@ -1,5 +1,7 @@
 package com.newoether.agora.webui
 
+import com.newoether.agora.data.deletionTarget
+import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
@@ -16,7 +18,7 @@ internal class WebConversationDeletes(
     private val peerSync: (() -> PeerSyncService)?,
 ) {
     private data class Target(
-        val id: String,
+        val owner: ConversationDeletionTarget,
         val open: WebUiChatSession.OpenTarget,
         val title: String,
         val messageId: String?,
@@ -33,7 +35,7 @@ internal class WebConversationDeletes(
         val chat = checkNotNull(conversations.getConversation(id))
         check(chat.taskId == null && !conversations.isHiddenBySync(id))
         if (command.messageId != null) check(open.conversationId == id && command.messageId.isNotBlank())
-        val target = Target(id, open, chat.title, command.messageId)
+        val target = Target(chat.deletionTarget(), open, chat.title, command.messageId)
         val binding = conversations.database?.syncHistoryDao()?.local(id) ?: return target
         val peer = checkNotNull(peerSync).invoke()
         check(peer.pairId == binding.pair)
@@ -49,9 +51,9 @@ internal class WebConversationDeletes(
         val offered = pending ?: return false
         pending = null
         if (command.messageId == null || offered.first != command.requestId ||
-            offered.second.id != command.conversationId || offered.second.messageId != command.messageId) return false
+            offered.second.owner.id != command.conversationId || offered.second.messageId != command.messageId) return false
         return try {
-            offered.second == resolve(command, offered.second.id) && session.openTarget.value == offered.second.open
+            offered.second == resolve(command, offered.second.owner.id) && session.openTarget.value == offered.second.open
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -67,7 +69,7 @@ internal class WebConversationDeletes(
         val preview = command.type == "conversation_delete_preview"
         fun result(success: Boolean) = emit(WebSyncEvent.ConversationDelete(id, command.actionId, success))
         try {
-            if (!preview) check(command.messageId == null && offered != null && command.requestId == offered.first && offered.second.id == id)
+            if (!preview) check(command.messageId == null && offered != null && command.requestId == offered.first && offered.second.owner.id == id)
             val target = resolve(command, id)
             check(session.openTarget.value == target.open)
             if (preview) {
@@ -78,7 +80,7 @@ internal class WebConversationDeletes(
             }
             check(offered?.second == target)
             if (target.item == null) {
-                if (!lifecycle.deleteLocal(session, id, ::result)) result(false)
+                if (!lifecycle.deleteLocal(session, target.owner, ::result)) result(false)
             } else {
                 check(!session.isSubmissionFrozen(id))
                 checkNotNull(peerSync).invoke().manage(target.item.root, "trash", target.pair)

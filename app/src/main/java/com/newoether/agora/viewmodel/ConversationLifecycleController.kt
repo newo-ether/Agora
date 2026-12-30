@@ -1,7 +1,9 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.deleteConversationWithChildren
+import com.newoether.agora.data.ConversationDeletionTarget
+import com.newoether.agora.data.deletionTarget
+import com.newoether.agora.data.repository.ConfirmedDeletion
 import com.newoether.agora.util.DebugLog
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,14 +55,19 @@ internal class ConversationLifecycleController(
         conversationId: String,
         expectedMessageIds: Set<String>? = null,
         onResult: (Boolean) -> Unit = {},
-    ): Boolean = deleteChecked(origin, conversationId, expectedMessageIds, false, onResult)
+    ): Boolean = deleteChecked(origin, conversationId, null, expectedMessageIds, true, onResult)
 
-    fun deleteLocal(origin: ChatClient, conversationId: String, onResult: (Boolean) -> Unit): Boolean =
-        deleteChecked(origin, conversationId, null, true, onResult)
+    fun deleteLocal(origin: ChatClient, target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
+        deleteChecked(origin, target.id, target, null, true, onResult)
+
+    /** Storage and execution history explicitly target the selected device copy. */
+    fun deleteDeviceCopy(origin: ChatClient, target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
+        deleteChecked(origin, target.id, target, null, false, onResult)
 
     private fun deleteChecked(
         origin: ChatClient,
         conversationId: String,
+        selection: ConversationDeletionTarget?,
         expectedMessageIds: Set<String>?,
         localOnly: Boolean,
         onResult: (Boolean) -> Unit,
@@ -84,6 +91,7 @@ internal class ConversationLifecycleController(
             val selectedAtDispatch = origin.openConversationId == conversationId
             var transitionRequestId: Long? = null
             try {
+                val owner = selection ?: conversations.getConversation(conversationId)?.deletionTarget() ?: return@launch
                 if (selectedAtDispatch) {
                     // This suspends for the overlay fade, so no destructive storage work can begin
                     // until the underlying selected-page loading surface is visible.
@@ -98,7 +106,7 @@ internal class ConversationLifecycleController(
                     }
                     return@launch
                 }
-                if (!matchesConfirmation(conversationId, confirmedMessageIds)) {
+                if (!matchesConfirmation(owner, confirmedMessageIds)) {
                     runCatching {
                         DebugLog.w("ConversationLifecycle", "Delete aborted for $conversationId: confirmation mismatch")
                     }
@@ -106,8 +114,13 @@ internal class ConversationLifecycleController(
                 }
                 // An unopened conversation can still have a durable Run from the previous process.
                 // Capture its identity before Stop so a new Run can never be mistaken for that one.
-                val interruptedRunId = if (hasProcessOwner(conversationId)) null
-                    else conversations.getLiveRun(conversationId)?.id
+                val processOwner = hasProcessOwner(conversationId)
+                val liveBeforeStop = if (!processOwner || owner.dataChangedAt != null)
+                    conversations.getLiveRun(conversationId)?.id else null
+                val interruptedRunId = liveBeforeStop.takeUnless { processOwner }
+                // Stop itself advances a live conversation's export watermark. Keep
+                // the creation and task/parent binding across that transition.
+                val afterStop = if (liveBeforeStop != null) owner.copy(dataChangedAt = null) else owner
                 // Running execution owns the coordinator until its coroutine finishes. Await the
                 // canonical Stop barriers outside that lock, including for nonviewed owners.
                 stopLoop(conversationId)
@@ -119,7 +132,7 @@ internal class ConversationLifecycleController(
                         }
                         return@tryWithConversationLock
                     }
-                    if (!matchesConfirmation(conversationId, confirmedMessageIds)) {
+                    if (!matchesConfirmation(afterStop, confirmedMessageIds)) {
                         runCatching {
                             DebugLog.w("ConversationLifecycle", "Delete aborted for $conversationId: confirmation mismatch in lock")
                         }
@@ -133,7 +146,7 @@ internal class ConversationLifecycleController(
                         conversations.recoverConversationRuntime(conversationId)
                         if (conversations.getLiveRun(conversationId) != null) return@tryWithConversationLock
                         if (clients.isSubmissionFrozen(conversationId) ||
-                            !matchesConfirmation(conversationId, confirmedMessageIds)
+                            !matchesConfirmation(afterStop, confirmedMessageIds)
                         ) return@tryWithConversationLock
                     } else if (live != null) {
                         runCatching {
@@ -141,7 +154,7 @@ internal class ConversationLifecycleController(
                         }
                         return@tryWithConversationLock
                     }
-                    parentConversationId = conversations.getConversation(conversationId)?.parentConversationId
+                    parentConversationId = afterStop.parentConversationId
                     // Durable deletion also removes this conversation's Subagent children. Their
                     // parent is gone with it, so a viewer of any child settles to New Chat instead
                     // of keeping a selection whose row no longer exists.
@@ -153,8 +166,9 @@ internal class ConversationLifecycleController(
                     } + clients.showing(conversationId).map { viewer ->
                         DeletedViewer(viewer, conversationId, parentConversationId)
                     }
-                    if (localOnly) conversations.deleteConversationWithChildren(conversationId, localOnly = true)
-                    else conversations.deleteConversation(conversationId)
+                    conversations.deleteConversation(
+                        conversationId, ConfirmedDeletion(afterStop, requireUnshared = localOnly, messageIds = confirmedMessageIds),
+                    )
                     deletedConversationIds = childConversationIds + conversationId
                     deleted = true
                 }
@@ -223,7 +237,7 @@ internal class ConversationLifecycleController(
                     val child = conversations.getConversation(conversationId)
                     if (child?.parentConversationId != parentConversationId) return@tryWithConversationLock
                     viewersAtCommit = clients.showing(conversationId)
-                    conversations.deleteConversation(conversationId)
+                    conversations.deleteConversation(conversationId, ConfirmedDeletion(child.deletionTarget()))
                     deleted = true
                 }
             }
@@ -244,9 +258,11 @@ internal class ConversationLifecycleController(
         }
     }
 
-    private suspend fun matchesConfirmation(conversationId: String, expectedMessageIds: Set<String>?): Boolean =
-        expectedMessageIds == null || conversations.getMessageTopologySnapshot(conversationId)
-            .mapTo(linkedSetOf()) { it.id } == expectedMessageIds
+    private suspend fun matchesConfirmation(owner: ConversationDeletionTarget, expectedMessageIds: Set<String>?): Boolean {
+        if (!owner.matches(conversations.getConversation(owner.id))) return false
+        return expectedMessageIds == null || conversations.getMessageTopologySnapshot(owner.id)
+            .mapTo(hashSetOf()) { it.id } == expectedMessageIds
+    }
 }
 
 /** One client that kept showing a conversation removed by this transaction. */

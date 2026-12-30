@@ -124,7 +124,8 @@ class ConversationRepository(
         conversationId, runId, pass, messageId, snapshot, System.currentTimeMillis(),
     )
 
-    suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
+    internal suspend fun deleteConversation(id: String, confirmed: ConfirmedDeletion? = null) =
+        deleteConversationWithChildren(id, confirmed)
 
     /** Direct Subagent children removed together with [parentId]. */
     suspend fun getSubagentIds(parentId: String): List<String> = chatDao.getSubagentIds(parentId)

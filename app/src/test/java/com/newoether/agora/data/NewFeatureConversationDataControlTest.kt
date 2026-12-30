@@ -3,6 +3,7 @@ package com.newoether.agora.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.newoether.agora.data.repository.ConfirmedDeletion
 import com.newoether.agora.data.DataImporter.ImportStrategy
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.ChatDatabase
@@ -190,6 +191,29 @@ class NewFeatureConversationDataControlTest {
         dao.deleteAllConversations()
         assertTrue(dao.getAllConversationIds().isEmpty())
         assertNull(dao.getConversation(unrelated.id))
+    }
+
+    @Test
+    fun confirmedDeletionChecksTheOwnerInsideTheWriteTransactionAfterChildCleanup() = runTest {
+        val selected = ChatEntity("parent", "Selected", createdAt = 10L, dataChangedAt = 4L)
+        val pending = ConfirmedDeletion(selected.deletionTarget().copy(dataChangedAt = selected.dataChangedAt))
+        for (replacement in listOf(
+            selected.copy(createdAt = 12L), selected.copy(taskId = "other"), selected.copy(dataChangedAt = 5L),
+        )) {
+            val repository = ConversationRepository(dao, database, scheduleMaintenance = {})
+            dao.upsertConversation(selected)
+            repository.subagents.bindManager(terminal = {}, beforeDeletion = { dao.upsertConversation(replacement) })
+            val failure = runCatching { repository.deleteConversation(selected.id, pending) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals(replacement, dao.getConversation(selected.id))
+        }
+        val repository = ConversationRepository(dao, database, scheduleMaintenance = {})
+        dao.upsertConversation(selected)
+        val wrongMessages = pending.copy(messageIds = setOf("no-longer-present"))
+        assertTrue(runCatching { repository.deleteConversation(selected.id, wrongMessages) }.isFailure)
+        assertEquals(selected, dao.getConversation(selected.id))
+        repository.deleteConversation(selected.id, pending.copy(messageIds = emptySet(), requireUnshared = true))
+        assertNull(dao.getConversation(selected.id))
     }
 
     private suspend fun restore(

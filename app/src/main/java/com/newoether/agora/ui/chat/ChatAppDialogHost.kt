@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
+import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.ui.common.AgoraHaptics
@@ -166,8 +167,8 @@ internal fun ChatAppDialogHost(
     }
 
     state.deleteConversationId?.let { id ->
-        val deleteConversation = {
-            val accepted = viewModel.deleteConversation(id) { deleted ->
+        val deleteConversation = { target: ConversationDeletionTarget ->
+            val accepted = viewModel.deleteLocalConversation(target) { deleted ->
                 if (deleted) {
                     state.completeDelete(id)
                     haptics.destructiveConfirmed()
@@ -185,13 +186,13 @@ internal fun ChatAppDialogHost(
                 haptics.destructiveConfirmed()
             },
             phase = state.deleteConversationPhase,
-            onConfirm = {
+            onConfirm = { target ->
                 if (state.beginDelete(id)) {
                     promptEditorScope.launch {
                         // Keep the confirmation window blocking until the result arrives.
                         withFrameNanos { }
                         if (!state.isDeletePending(id)) return@launch
-                        deleteConversation()
+                        deleteConversation(target)
                     }
                 }
             },

@@ -33,6 +33,7 @@ data class ConversationOwnership(
     val lastUpdated: Long,
     /** Export watermark; it advances whenever the conversation's stored data changes. */
     val dataChangedAt: Long,
+    val createdAt: Long,
 )
 
 /**
@@ -86,6 +87,6 @@ interface StorageUsageDao {
     @Query("SELECT conversationId, directory FROM conversation_attachment_directories")
     suspend fun attachmentDirectories(): List<ConversationAttachmentDirectory>
 
-    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt FROM conversations WHERE $VISIBLE_CONVERSATION")
+    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt, createdAt FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun conversations(): List<ConversationOwnership>
 }

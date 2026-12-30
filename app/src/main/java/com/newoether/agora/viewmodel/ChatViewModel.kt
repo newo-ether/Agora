@@ -1,6 +1,8 @@
 package com.newoether.agora.viewmodel
 
 import android.app.Application
+import com.newoether.agora.data.deletionTarget
+import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.data.dataStore
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
@@ -524,8 +526,6 @@ class ChatViewModel(
         failureMessage = { result -> compactFailureMessage(appContext, result) },
         onFailure = { message -> emitSnackbar(message) },
     )
-    internal fun updateConversationSettings(convId: String?, update: (ConversationSettings) -> ConversationSettings) =
-        conversationWorkspaces.updateConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, update)
     private val contextProjector by lazy {
         ConversationContextProjector(
             conversations = convRepo,
@@ -648,7 +648,7 @@ class ChatViewModel(
         conversationUi.start()
     }
 
-    fun getCurrentVersion(): String {
+    private fun getCurrentVersion(): String {
         return try { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
     }
     suspend fun checkForUpdates(): UpdateInfo? {
@@ -700,10 +700,17 @@ class ChatViewModel(
 
     fun setActiveModel(model: String) = selectionController.setActiveModel(model)
 
-    fun deleteConversation(
-        id: String,
-        expectedMessageIds: Set<String>? = null,
-        onResult: (Boolean) -> Unit = {},
+    internal suspend fun deletionTarget(id: String): ConversationDeletionTarget? =
+        convRepo.getConversation(id)?.deletionTarget()
+
+    internal fun deleteLocalConversation(target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
+        chatRuntime.conversationLifecycle.deleteLocal(phoneClient, target, onResult)
+
+    internal fun deleteConversation(target: ConversationDeletionTarget, onResult: (Boolean) -> Unit): Boolean =
+        chatRuntime.conversationLifecycle.deleteDeviceCopy(phoneClient, target, onResult)
+
+    internal fun deleteConversation(
+        id: String, expectedMessageIds: Set<String>, onResult: (Boolean) -> Unit,
     ): Boolean = chatRuntime.conversationLifecycle.delete(phoneClient, id, expectedMessageIds, onResult)
 
     fun isConversationDeleteLocked(id: String): Boolean = chatRuntime.clients.isSubmissionFrozen(id)

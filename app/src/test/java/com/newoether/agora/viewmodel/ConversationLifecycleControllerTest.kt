@@ -1,5 +1,6 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.data.deletionTarget
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.automation.ConversationExecutionCoordinator
@@ -27,7 +28,7 @@ class ConversationLifecycleControllerTest {
     fun admittedDeletionHoldsTheCoordinatorUntilStorageCompletes() = runTest {
         val fixture = Fixture(this, controllerScope = backgroundScope)
         val releaseDeletion = CompletableDeferred<Unit>()
-        coEvery { fixture.conversations.deleteConversation("conversation") } coAnswers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } coAnswers {
             fixture.events += "delete-start"
             releaseDeletion.await()
             fixture.events += "delete-end"
@@ -47,7 +48,7 @@ class ConversationLifecycleControllerTest {
         runCurrent()
 
         assertTrue(fixture.events.indexOf("generation") > fixture.events.indexOf("delete-end"))
-        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation") }
+        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) }
     }
 
     @Test
@@ -62,7 +63,7 @@ class ConversationLifecycleControllerTest {
         assertEquals(listOf(false), results)
         assertTrue("abort:7" in fixture.events)
         assertTrue("stop" !in fixture.events && "stop-loop" !in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -85,7 +86,7 @@ class ConversationLifecycleControllerTest {
         assertTrue("abort:7" in fixture.events)
         assertEquals(listOf("conversation"), fixture.stoppedTargets)
         assertTrue("stop-loop" in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
         releaseGeneration.complete(Unit)
     }
 
@@ -104,7 +105,7 @@ class ConversationLifecycleControllerTest {
 
         assertEquals(listOf(false), results)
         assertTrue("abort:null" in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -123,7 +124,7 @@ class ConversationLifecycleControllerTest {
     @Test
     fun visibleDeletionPreservesStopLockCleanupAndSelectionSettlementOrder() = runTest {
         val fixture = Fixture(this)
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
 
@@ -151,18 +152,20 @@ class ConversationLifecycleControllerTest {
         val fixture = Fixture(this)
         val viewer = FakeChatClient(open = "conversation")
         fixture.clients.attach(viewer)
+        val child = ChatEntity("conversation", "Child", parentConversationId = "parent")
         coEvery { fixture.conversations.getConversation("conversation") } coAnswers {
-            assertTrue("lock-start" in fixture.events)
+            if ("lock-start" in fixture.events) fixture.events += "checked-under-lock"
             assertTrue("delete" !in fixture.events)
-            ChatEntity("conversation", "Child", parentConversationId = "parent")
+            child
         }
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
 
         fixture.controller.delete(fixture.origin, "conversation")
         runCurrent()
 
+        assertTrue(fixture.events.indexOf("checked-under-lock") in 0 until fixture.events.indexOf("delete"))
         assertEquals(listOf("conversation" to "parent"), fixture.origin.deletedDestinations)
         assertEquals(fixture.origin.deletedDestinations, viewer.deletedDestinations)
         assertEquals(listOf("deleted elsewhere"), viewer.snackbars)
@@ -172,7 +175,7 @@ class ConversationLifecycleControllerTest {
     fun deletingAParentSettlesAViewerOfItsDeletedSubagentChild() = runTest {
         val fixture = Fixture(this, currentConversationId = "child")
         coEvery { fixture.conversations.getSubagentIds("conversation") } returns listOf("child")
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
 
@@ -187,7 +190,7 @@ class ConversationLifecycleControllerTest {
     @Test
     fun deletionDoesNotStopOrReplaceAnotherVisibleConversation() = runTest {
         val fixture = Fixture(this, currentConversationId = "other")
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
 
@@ -202,7 +205,7 @@ class ConversationLifecycleControllerTest {
     @Test
     fun selectionChangeBeforeFinalLockDoesNotStopTheNewVisibleConversation() = runTest {
         val fixture = Fixture(this)
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
         fixture.onLockStart = { fixture.origin.open = "other" }
@@ -218,7 +221,7 @@ class ConversationLifecycleControllerTest {
     @Test
     fun lifecycleSettlesTheOriginallySelectedDeletionAfterCleanup() = runTest {
         val fixture = Fixture(this)
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
         fixture.onRemove = { fixture.origin.open = "other" }
@@ -238,7 +241,7 @@ class ConversationLifecycleControllerTest {
         runCurrent()
 
         assertTrue(fixture.events.isEmpty())
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -250,7 +253,7 @@ class ConversationLifecycleControllerTest {
                 CoroutineExceptionHandler { _, error -> failures += error },
         )
         val fixture = Fixture(this, controllerScope = controllerScope)
-        coEvery { fixture.conversations.deleteConversation("conversation") } throws
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } throws
             IllegalStateException("delete failed")
 
         fixture.controller.delete(fixture.origin, "conversation")
@@ -271,7 +274,7 @@ class ConversationLifecycleControllerTest {
         val elsewhere = FakeChatClient(open = "other")
         fixture.clients.attach(viewer)
         fixture.clients.attach(elsewhere)
-        coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
             fixture.events += "delete"
         }
 
@@ -294,7 +297,7 @@ class ConversationLifecycleControllerTest {
         runCurrent()
 
         assertTrue(fixture.events.isEmpty())
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -312,7 +315,7 @@ class ConversationLifecycleControllerTest {
                 generation.cancelAndJoin()
                 stopSettled.await()
             }
-            coEvery { fixture.conversations.deleteConversation("conversation") } answers {
+            coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } answers {
                 fixture.events += "delete"
             }
             val results = mutableListOf<Boolean>()
@@ -324,14 +327,14 @@ class ConversationLifecycleControllerTest {
             assertTrue("stop-loop" in fixture.events)
             assertTrue("lock-start" !in fixture.events)
             assertTrue(results.isEmpty())
-            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
 
             stopSettled.complete(Unit)
             runCurrent()
 
             assertEquals(listOf(true), results)
             assertTrue(fixture.events.indexOf("delete") > fixture.events.indexOf("stop"))
-            coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation") }
+            coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) }
             if (selected == "other") {
                 assertTrue(fixture.events.none { it.startsWith("overlay:") || it.startsWith("settle:") })
             }
@@ -355,14 +358,14 @@ class ConversationLifecycleControllerTest {
         runCurrent()
         assertEquals(listOf(false), results)
         assertTrue("abort:7" in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
 
         fixture.onStop = {}
-        coEvery { fixture.conversations.deleteConversation("conversation") } returns Unit
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } returns Unit
         assertTrue(fixture.controller.delete(fixture.origin, "conversation", onResult = results::add))
         runCurrent()
         assertEquals(listOf(false, true), results)
-        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation") }
+        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) }
     }
 
     @Test
@@ -379,7 +382,7 @@ class ConversationLifecycleControllerTest {
             assertEquals(listOf(false), results)
             assertTrue("abort:7" in fixture.events)
             assertTrue("remove" !in fixture.events)
-            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
             if (duringCover) assertTrue(fixture.stoppedTargets.isEmpty())
         }
     }
@@ -399,7 +402,7 @@ class ConversationLifecycleControllerTest {
 
         assertEquals(listOf(false), results)
         assertTrue("abort:7" in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -414,7 +417,7 @@ class ConversationLifecycleControllerTest {
         assertEquals(listOf(false), results)
         assertTrue("abort:7" in fixture.events)
         assertTrue("remove" !in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
     }
 
     @Test
@@ -435,7 +438,7 @@ class ConversationLifecycleControllerTest {
             runCurrent()
             assertEquals(listOf(false), results)
             coVerify(exactly = 0) { fixture.conversations.recoverConversationRuntime(any(), any()) }
-            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
         }
     }
 
@@ -444,7 +447,7 @@ class ConversationLifecycleControllerTest {
         val fixture = Fixture(this)
         coEvery { fixture.conversations.getConversation("conversation") } returns
             com.newoether.agora.data.local.ChatEntity("conversation", "Child", parentConversationId = "parent")
-        coEvery { fixture.conversations.deleteConversation("conversation") } returns Unit
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } returns Unit
 
         assertTrue(fixture.controller.deleteIdleSubagent("conversation", "parent"))
 
@@ -452,7 +455,7 @@ class ConversationLifecycleControllerTest {
         assertTrue("remove" in fixture.events)
         assertTrue("settle:conversation" in fixture.events)
         assertEquals(listOf("deleted by parent"), fixture.origin.snackbars)
-        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation") }
+        coVerify(exactly = 1) { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) }
     }
 
     @Test
@@ -464,7 +467,64 @@ class ConversationLifecycleControllerTest {
         coEvery { fixture.conversations.getLiveRun("conversation") } returns mockk()
         assertFalse(fixture.controller.deleteIdleSubagent("conversation", "other"))
         assertTrue("remove" !in fixture.events && "stop" !in fixture.events)
-        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any()) }
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
+    }
+
+    @Test
+    fun replacementWhileWaitingForStopIsNeitherDeletedNorRemovedFromTheRegistry() = runTest {
+        val fixture = Fixture(this)
+        var row = com.newoether.agora.data.local.ChatEntity("conversation", "Title", createdAt = 10L)
+        coEvery { fixture.conversations.getConversation("conversation") } answers { row }
+        fixture.onStop = { row = row.copy(createdAt = 11L) }
+        coEvery { fixture.conversations.deleteConversation("conversation", match { it.target.id == "conversation" }) } returns Unit
+        val result = mutableListOf<Boolean>()
+        assertTrue(fixture.controller.delete(fixture.origin, "conversation", onResult = result::add))
+        runCurrent()
+        assertTrue("stop" in fixture.events)
+        assertEquals(listOf(false), result)
+        assertTrue("remove" !in fixture.events)
+        assertTrue(fixture.origin.deletedDestinations.isEmpty())
+        coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
+    }
+
+    @Test
+    fun staleSelectionDoesNotStopTheNewOwnerOrItsLoop() = runTest {
+        val old = ChatEntity("conversation", "Title", createdAt = 10L, taskId = "task", dataChangedAt = 4L)
+        val target = old.deletionTarget().copy(dataChangedAt = 4L)
+        for (replacement in listOf(
+            old.copy(createdAt = 11L), old.copy(taskId = null), old.copy(taskId = "different"),
+            old.copy(parentConversationId = "new-parent"), old.copy(dataChangedAt = 5L), null,
+        )) {
+            val fixture = Fixture(this, currentConversationId = null)
+            coEvery { fixture.conversations.getConversation(old.id) } returns replacement
+            val result = mutableListOf<Boolean>()
+            assertTrue(fixture.controller.deleteDeviceCopy(fixture.origin, target, result::add))
+            runCurrent()
+            assertEquals(listOf(false), result)
+            assertTrue(fixture.stoppedTargets.isEmpty())
+            assertTrue("stop-loop" !in fixture.events)
+            coVerify(exactly = 0) { fixture.conversations.deleteConversation(any(), matchNullable { true }) }
+        }
+    }
+
+    @Test
+    fun storageDeletionAcceptsItsOwnStopWriteButNeverAnotherCreation() = runTest {
+        for (replacement in listOf(true, false)) {
+            val fixture = Fixture(this)
+            var row = ChatEntity("conversation", "Title", createdAt = 1L, dataChangedAt = 4L)
+            val target = row.deletionTarget().copy(dataChangedAt = 4L)
+            coEvery { fixture.conversations.getConversation(row.id) } answers { row }
+            coEvery { fixture.conversations.getLiveRun(row.id) } returns mockk { every { id } returns "run" } andThen null
+            coEvery { fixture.conversations.deleteConversation(row.id, match {
+                it.target == target.copy(dataChangedAt = null) && !it.requireUnshared
+            }) } returns Unit
+            fixture.onStop = { row = row.copy(dataChangedAt = 5L, createdAt = if (replacement) 2L else 1L) }
+            val result = mutableListOf<Boolean>()
+            assertTrue(fixture.controller.deleteDeviceCopy(fixture.origin, target, result::add))
+            runCurrent()
+            assertEquals(listOf(!replacement), result)
+            assertEquals(!replacement, "remove" in fixture.events)
+        }
     }
 
     private class Fixture(
@@ -496,7 +556,7 @@ class ConversationLifecycleControllerTest {
         private val dispatcher = StandardTestDispatcher(testScope.testScheduler)
         init {
             coEvery { conversations.getLiveRun(any()) } returns null
-            coEvery { conversations.getConversation(any()) } returns null
+            coEvery { conversations.getConversation(any()) } returns ChatEntity("conversation", "Title", createdAt = 10L)
             coEvery { conversations.getSubagentIds(any()) } returns emptyList()
         }
         val controller = ConversationLifecycleController(

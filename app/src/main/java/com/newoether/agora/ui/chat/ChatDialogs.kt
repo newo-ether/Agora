@@ -335,7 +335,7 @@ internal fun ChatAdvancedSettingsDialog(
         globalDefaults = defaults,
         onSave = { settings ->
             if (validGenerationParameters(settings)) {
-                viewModel.updateConversationSettings(currentId) { it.withGenerationParameters(settings) }
+                viewModel.updateConversationSetting(currentId) { it.withGenerationParameters(settings) }
                 onDismiss()
             }
         },
