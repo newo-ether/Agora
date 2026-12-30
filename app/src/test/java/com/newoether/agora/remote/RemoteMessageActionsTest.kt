@@ -357,6 +357,33 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         assertTrue(liveHistoryWindow(prior, page(emptyList()), true) { error("unexpected request") }.applyTo(prior).isEmpty())
     }
 
+    @Test fun busyPositionsArePresentationOnlyAndOldControlsCannotDispatchDuringCompaction() = runTest(dispatcher) {
+        val position = RemoteMessageActions("model", "", branchCount = 2)
+        fun group(value: RemoteMessageActions) =
+            projectRemoteTopology(page(listOf(row.copy(actions = value))).nodes, null).single()
+        assertEquals(position, group(position).actionDescription())
+        assertNull(group(position).actionGrant())
+        assertFalse(position.allows("next"))
+        assertNull(group(position.copy(regenerate = true)).actionDescription())
+        assertNull(group(position.copy(branchIndex = 2)).actionDescription())
+        val vm = open()
+        try {
+            val current = vm.state.value
+            val owner = requireNotNull(current.accessOwner)
+            val id = current.messageGroups.single().stub.id
+            fun admits(state: RemoteState) = state.admitsMessageAction(owner, id, grant)
+            assertTrue(admits(current))
+            assertFalse(admits(current.copy(runtime = RemoteRuntime("idle", compacting = true))))
+            assertFalse(admits(current.copy(runtime = RemoteRuntime("idle", activeTurnId = "new"))))
+            assertFalse(admits(current.copy(runtime = RemoteRuntime("active", "new"))))
+            assertFalse(admits(current.copy(runtime = null)))
+            assertFalse(admits(current.copy(devices = current.devices.map { it.copy(status = RemoteDeviceStatus.ERROR) })))
+            assertFalse(admits(current.copy(messageGroups = listOf(group(position)))))
+            assertFalse(admits(current.copy(messageGroups = listOf(group(grant.copy(revision = "next"))))))
+            assertFalse(admits(current.copy(stoppingOwner = current.owner, stoppingAccessKey = current.attemptAccessKey)))
+        } finally { vm.setVisible(false) }
+    }
+
     @Test fun hiddenBranchesRequireNativeIndicesAndAValidTerminalAnchor() {
         val forged = row.copy(actions = grant.copy(messageId = "different"))
         assertNull(projectRemoteTopology(page(listOf(forged)).nodes, null).single().actionGrant())

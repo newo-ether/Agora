@@ -23,7 +23,14 @@ internal data class MessagePermissions(
     val branchIndex: Int = 0,
     val branchCount: Int = 1,
     val pending: Boolean = false,
+    // Keep the native layout while the desktop cannot issue a writable revision.
+    // This is a presentation hint, never an authorization.
+    val agoraDesktop: Boolean = false,
 ) {
+    val showRegenerate get() = agoraDesktop || regenerate
+    val showFork get() = agoraDesktop || fork
+    val showDelete get() = agoraDesktop || delete
+
     fun project(id: String, base: RunMessagePresentation?) = (base ?: RunMessagePresentation()).copy(
         showActions = revision != null || base?.showActions == true,
         showBranchSelector = branchCount > 1,

@@ -8,7 +8,10 @@ import com.newoether.agora.model.copyTextWithCitations
 import com.newoether.agora.remote.RemoteMessageActions
 import com.newoether.agora.remote.RemoteState
 import com.newoether.agora.remote.RemoteViewModel
-import com.newoether.agora.remote.actionGrant
+import com.newoether.agora.remote.RemoteSource
+import com.newoether.agora.remote.actionDescription
+import com.newoether.agora.remote.messageActionAccess
+import com.newoether.agora.remote.messageActionsIdle
 import com.newoether.agora.ui.chat.ChatForkConfirmDialog
 import com.newoether.agora.ui.chat.ExternalMessageActions
 import com.newoether.agora.ui.chat.MessagePermissions
@@ -24,14 +27,21 @@ private data class PendingFork(val row: String, val grant: RemoteMessageActions)
 @Composable
 internal fun rememberRemoteMessageActions(state: RemoteState, vm: RemoteViewModel): ExternalMessageActions? {
     val owner = state.accessOwner ?: return null
-    if (!state.verifiedSessionAccess || !state.controls.messageActions || state.isDraft) return null
+    val agoraDesktop = state.selectedAdapter.verifiedSource == RemoteSource.AGORA
+    if (!state.verifiedSessionAccess || state.isDraft || !agoraDesktop && !state.controls.messageActions) return null
     val context = LocalContext.current
     val haptics = LocalAgoraHaptics.current
     val scope = rememberCoroutineScope()
-    val grants = remember(state.messageGroups) {
-        state.messageGroups.mapNotNull { group -> group.actionGrant()?.let { group.stub.id to it } }.toMap()
+    val descriptions = remember(state.messageGroups, agoraDesktop) {
+        state.messageGroups.mapNotNull { group ->
+            group.actionDescription()?.takeIf { agoraDesktop || it.revision.isNotBlank() }?.let { group.stub.id to it }
+        }.toMap()
     }
-    val busy = state.controlling || state.controlPending || state.runtime?.isRunning == true
+    val access = state.messageActionAccess
+    val grants = remember(descriptions, access) {
+        if (access) descriptions.filterValues { it.revision.isNotBlank() } else emptyMap()
+    }
+    val busy = state.controlling || state.controlPending || !state.messageActionsIdle
     var fork by remember(owner) { mutableStateOf<PendingFork?>(null) }
     var submitting by remember(owner) { mutableStateOf(false) }
     fork?.let { target ->
@@ -49,13 +59,22 @@ internal fun rememberRemoteMessageActions(state: RemoteState, vm: RemoteViewMode
             }
         })
     }
-    return remember(vm, owner, grants, busy, context, haptics) {
+    return remember(vm, owner, descriptions, grants, busy, agoraDesktop, context, haptics) {
         ExternalMessageActions(
             permissions = { id ->
-                grants[id]?.let {
-                    MessagePermissions(it.revision, it.edit, it.regenerate, it.fork, it.delete,
-                        it.branchIndex, it.branchCount, busy)
-                } ?: MessagePermissions(pending = busy)
+                val grant = grants[id]
+                val position = descriptions[id]
+                MessagePermissions(
+                    revision = grant?.revision,
+                    edit = grant?.edit == true,
+                    regenerate = grant?.regenerate == true,
+                    fork = grant?.fork == true,
+                    delete = grant?.delete == true,
+                    branchIndex = position?.branchIndex ?: 0,
+                    branchCount = position?.branchCount ?: 1,
+                    pending = busy || grant == null && (position?.branchCount ?: 1) > 1,
+                    agoraDesktop = agoraDesktop,
+                )
             },
             edit = { id, text ->
                 suspendCancellableCoroutine { continuation ->

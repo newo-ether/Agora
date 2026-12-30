@@ -556,13 +556,13 @@ internal fun AssistantMessageContent(
                     )
                     val enabledActionTint =
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    val terminalActionTint =
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (actionAvailability.terminalEnabled) 0.6f else 0.3f
-                        )
+                    val regenerateEnabled = actionAvailability.terminalEnabled && permissions?.regenerate != false
+                    val forkEnabled = actionAvailability.terminalEnabled && permissions?.fork != false
+                    val deleteEnabled = actionAvailability.terminalEnabled && permissions?.delete != false
+                    val disabledActionTint = enabledActionTint.copy(alpha = 0.3f)
                     val destructiveActionTint =
                         MaterialTheme.colorScheme.error.copy(
-                            alpha = if (actionAvailability.terminalEnabled) 1f else 0.38f
+                            alpha = if (deleteEnabled) 1f else 0.38f
                         )
                     if (sourcesSummaryVisible || informationActionsAlpha > 0f) {
                         CitationSourcesSummaryCapsule(
@@ -605,14 +605,14 @@ internal fun AssistantMessageContent(
                                 )
                             }
                         }
-                        if (permissions?.regenerate != false) IconButton(
+                        if (permissions?.showRegenerate != false) IconButton(
                             onClick = {
                                 if (onRegenerate(message.id)) {
                                     regenerateRequested = permissions == null
                                     showMenu = false
                                 }
                             },
-                            enabled = actionAvailability.terminalEnabled,
+                            enabled = regenerateEnabled,
                             modifier = Modifier
                                 .size(32.dp)
                                 .graphicsLayer { alpha = terminalActionsAlpha },
@@ -621,12 +621,12 @@ internal fun AssistantMessageContent(
                                 Icons.Rounded.Refresh,
                                 contentDescription = null,
                                 modifier = Modifier.size(19.dp),
-                                tint = terminalActionTint,
+                                tint = if (regenerateEnabled) enabledActionTint else disabledActionTint,
                             )
                         }
-                        if (permissions?.fork != false) IconButton(
+                        if (permissions?.showFork != false) IconButton(
                             onClick = onFork,
-                            enabled = actionAvailability.terminalEnabled,
+                            enabled = forkEnabled,
                             modifier = Modifier
                                 .size(32.dp)
                                 .graphicsLayer { alpha = terminalActionsAlpha },
@@ -635,7 +635,7 @@ internal fun AssistantMessageContent(
                                 Icons.Rounded.CallSplit,
                                 contentDescription = stringResource(R.string.conversation_fork_from_here),
                                 modifier = Modifier.size(18.dp),
-                                tint = terminalActionTint,
+                                tint = if (forkEnabled) enabledActionTint else disabledActionTint,
                             )
                         }
                         IconButton(
@@ -649,7 +649,7 @@ internal fun AssistantMessageContent(
                                 Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.conversation_share),
                                 modifier = Modifier.size(16.dp),
-                                tint = terminalActionTint,
+                                tint = if (actionAvailability.terminalEnabled) enabledActionTint else disabledActionTint,
                             )
                         }
                         if (speechOutput != null && ttsSettings?.usable == true && !actionCopyText.isNullOrBlank()) {
@@ -718,7 +718,7 @@ internal fun AssistantMessageContent(
                                     enabled = actionAvailability.informationEnabled,
                                     leadingIcon = { Icon(Icons.Rounded.Info, null) },
                                 )
-                                if (permissions?.delete != false) AgoraDropdownMenuItem(
+                                if (permissions?.showDelete != false) AgoraDropdownMenuItem(
                                     text = {
                                         Text(
                                             stringResource(R.string.delete),
@@ -726,12 +726,12 @@ internal fun AssistantMessageContent(
                                         )
                                     },
                                     onClick = {
-                                        if (actionAvailability.terminalEnabled) {
+                                        if (deleteEnabled) {
                                             showMenu = false
                                             onShowDelete()
                                         }
                                     },
-                                    enabled = actionAvailability.terminalEnabled,
+                                    enabled = deleteEnabled,
                                     leadingIcon = {
                                         Icon(
                                             Icons.Rounded.Delete,
