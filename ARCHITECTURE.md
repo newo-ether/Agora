@@ -4,10 +4,15 @@ This document describes the current repository architecture. It intentionally av
 line counts and exhaustive file inventories because those became stale faster than the
 contracts they were meant to explain.
 
-The [development index](development/README.md) links the maintained module contracts.
-For message generation, Run
-boundaries, Provider context, Compact, and Regenerate, `development/message-generation.md` is the
-authoritative contract when older descriptive prose conflicts.
+Start at the [development workflow](development/README.md) for any change.
+[Operations](development/operations.md) defines when to update this map and how
+to close a task. Keep diagrams, dependency directions, mutation owners, lifetime
+and verification routes synchronized in the same change. Follow the
+[interface guide](development/interfaces.md) to the declarations and the
+[component catalog](development/ui-components.md) for rendering. Check
+[shared behavior](development/cross-client-parity.md) and the
+[agent loop](development/agent-loop-parity.md) against Desktop. The
+[generation contract](development/message-generation.md) owns Android details.
 
 ## 1. System shape
 
@@ -15,21 +20,17 @@ Agora is a multi-module Android application built with Kotlin, Jetpack Compose,
 coroutines, Room, DataStore, WorkManager, OkHttp, and a small native layer.
 
 ```text
-Compose UI
-   │
-   ▼
-ChatViewModel ── MessageGenerationController ── ConversationStateRegistry
-   │                         │
-   │                         ▼
-   │                 GenerationManager
-   │                    │         │
-   │                    │         └── ToolProvider implementations
-   │                    ▼
-   │               LlmProvider implementations
-   │
-   ├── ConversationRepository ── Room
-   ├── SettingsRepository ───── DataStore
-   └── MemoryManager / attachment files / export and backup files
+Compose views -> ChatViewModel -> feature controllers
+                                    |
+Foreground / scheduled work -> conversation mailbox -> pure runtime reducer
+                                    |                   |
+                                    |<-- identified effects and results
+                                    v
+                        GenerationManager -> providers and admitted tools
+                                    |
+                       ConversationRepository -> Room graph
+SettingsRepository -> feature stores via SettingsManager -> DataStore
+Remote views -> RemoteViewModel -> verified Filo session -> native owner
 ```
 
 AppContainer owns process-scoped dependencies. Foreground-open automation bridges into the
@@ -350,6 +351,12 @@ Haptics follow interaction meaning:
 
 ### Main chat and Remote
 
+[Message action presentation](development/chat-presentation-boundary.md) binds
+RunUiProjection and external grants to one visible row. Compose receives the
+presentation and emits events. RemoteMessageActionBinding checks the original
+grant again on dispatch. A selected sibling or cached menu confers no authority.
+
+
 The two screens share a presentation layer. Their sources of truth differ.
 
 | UI | Main chat | Remote |
@@ -397,6 +404,12 @@ a cloud engine explicitly reports that a fragment cannot be synthesized.
 
 ## 6. Providers and tools
 
+GenerationRequestBuilder assembles input from the captured admission snapshot.
+ToolAdmission scopes capabilities for a conversation, child or tool-free pass.
+Keep configuration, tool access and live execution resources separate. A new
+tool receives only its named inputs. See [tool inputs](development/generation-tool-inputs.md).
+
+
 `LlmProvider` implementations cover OpenAI-compatible endpoints, Anthropic, Gemini,
 Ollama, and on-device llama.cpp. Provider-specific parsing stays inside each adapter;
 generation code consumes only normalized events. `ProviderPassRunner` is the common one-request
@@ -431,6 +444,11 @@ Provider signatures are opaque protocol state. A segment records the originating
 provider, and signatures must never be replayed into another provider protocol.
 
 ## 7. Persistence
+
+SettingsRepository exposes feature owners and initial readiness. SettingsManager
+assembles their stores. Add keys and atomic updates to the appropriate feature
+store, keeping scheduling with AutoBackupSettings. See [settings ownership](development/README.md#settings-ownership).
+
 
 The [Room schema](app/schemas/com.newoether.agora.data.local.ChatDatabase/50.json)
 at version 50 covers chat and automation, settings transfer, semantic indexing,
@@ -531,6 +549,12 @@ Use the repository scripts from the project root:
 ```
 
 `build.ps1` configures the Android SDK and runs the local test and build workflow.
+After Gradle resolves the project compiler, run the PSI checks in
+[verify-architecture.ps1](development/verify-architecture.ps1) and the handbook
+check in [verify-docs.ps1](development/verify-docs.ps1). Review [routine budgets](development/extension-guide.md)
+and use the [closeout table](development/operations.md#required-closeout-for-every-task)
+to record behavior consistency and regression evidence separately.
+
 For reproducible GitHub releases, use the signed `agora-fdroid-release` artifact
 from [Build APK](.github/workflows/build.yml) at the release tag's exact commit.
 Check package, version, signing certificate and file digest before distribution.

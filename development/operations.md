@@ -1,0 +1,119 @@
+# Repository operations and documentation
+
+Start at [architecture](../ARCHITECTURE.md) and the [development index](README.md).
+Use the same rules for agents and people. Select the rows that match the actual
+work. For an unfamiliar change, locate the public entry, caller and state owner
+before proposing a boundary. If no contract fits, register the new area before
+implementing it. A read-only question does not authorize a patch.
+
+## Choose the operation
+
+| Operation | Before acting | Completion evidence |
+| --- | --- | --- |
+| Inspection or diagnosis | Confirm checkout, scope, revision and local changes. Prefer source, synthetic data and existing logs. Preserve evidence before a restart. | Findings with source locations. Separate observations, hypotheses and untested cases. |
+| Planning or design | Map owners, dependencies, users, affected clients and risks. Resolve material ambiguity with the requester. | Proposed behavior, interface, migration, tests, rollback and explicit exclusions. |
+| Feature or behavior change | Follow [the feature workflow](extension-guide.md) and [template](feature-template.md) in order. Define the user-visible outcome before the API. | Registered contract, current integration example and tests for success and failure. |
+| Defect | Identify the violated rule and reproduce at the responsible boundary. | A failing case that now passes and a check for neighboring behavior. |
+| Refactor or rename | Record preserved outputs, identities, concurrency barriers, references and compatibility. Identify any intentional change. | Compare before and after, including negative cases. Update paths, consumers, reflection and architecture inventory. |
+| UI, motion or accessibility | Consult the [component catalog](ui-components.md). Reuse the existing primitive or document a missing capability. | Check narrow and wide layouts, input modes, focus, localized text, motion, state restoration and interaction on the actual view. |
+| Storage, schema, sync or import | Check old readers, versions, permission, transaction scope and data retention. Work on isolated copies or synthetic stores. | Migration, round trip, interrupted write, retry, rollback and no unintended writes or sharing. |
+| Dependencies, build, CI or generation | Inspect the responsible configuration, versions, platform matrix, generated inputs and external effects. Obtain authority for new dependencies or environment changes. | Reproducible check from the documented entry point. Never commit credentials, local machine paths or generated build output. |
+| Documentation or localization | Find the normative source, references and maintained translations. Keep history clearly labeled. | Resolve links, verify examples and check rendering for the affected audience. |
+| Review, integration or recovery | Re-read working tree and index. Keep concurrent work separate. Give each parallel worker disjoint files and a shared contract. | Inspect the final diff, run combined gates after all edits, report skipped checks and leave an actionable handoff. |
+| Deployment, publication, cleanup or service changes | Check authorization for each target and effect separately. Recheck active work, identity, backups and rollback before disruption. | Verify actual version, artifact identity and result. Stop and inspect an ambiguous external failure before repeating it. |
+
+Do not replace an existing data store to make a test pass. Do not weaken a guard,
+reformat unrelated code or discard another contributor's work. Keep production
+credentials, user conversations and private execution logs outside the repository.
+For a sensitive or irreversible operation with unclear scope, resolve authority
+before executing it. For an unlisted operation classify the effect first and
+apply the closest rules above.
+
+## Which documents change together?
+
+| Trigger | Required synchronization |
+| --- | --- |
+| New subsystem, dependency direction, state owner, control flow, lifecycle, storage authority or verification entry | Update [ARCHITECTURE.md](../ARCHITECTURE.md) in the same change, including the diagram or ownership text that changed. Update the index and interface route. |
+| New or changed command, event, projection, protocol or setting | Update the owning product contract, [interface guide](interfaces.md), call sites, examples, defaults, error and compatibility rules, and contract tests. |
+| New component, variant, token, gesture or accessibility behavior | Update the [UI catalog](ui-components.md), owning page contract and representative view tests. Record the reuse and platform decision. |
+| Shared feature or lifecycle | Consult [client parity](cross-client-parity.md) and [agent loop parity](agent-loop-parity.md). Update both copies together when the common rule changes. Record intentionally different behavior. |
+| Installation, build, packaging, privacy or visible usage changes | Update applicable root guidance, help, translated resources, privacy statements and release instructions. Keep private deployment instructions local. |
+| Changed rule, tool, path or renamed file | Find references across architecture, contracts, examples, scripts and contributor entry points. Update affected links and verification commands. |
+
+The maintainer of a change owns these updates. In review list each affected
+document and its section, or explain why its contract stays valid. For shared
+work include both revisions, each client test and any unverified surface.
+Keep a single current definition of each rule and link to it. Use relative
+source links, named tests and stable anchors instead of copied source listings
+or line numbers. Remove superseded instructions or label them historical.
+Logs describe a run. Architecture and module contracts describe the system.
+
+## Required closeout for every task
+
+1. **Behavior consistency.** Write the starting behavior, intended delta and actual
+   result. Check equivalent inputs on every affected entry point, including the
+   sibling client for shared behavior. Compare events, visible state, writes and
+   side effects. Record approved platform differences and unresolved mismatches.
+2. **Regression.** Reproduce the original scenario and an adjacent unaffected
+   case. Cover failures and, where applicable, both orders of cancellation,
+   late results, retry, duplicate delivery and restart. Assert unchanged data and
+   effect counts. Run focused tests and the relevant integrated gates on the final
+   tree. Rerun affected checks after any fix or merge.
+3. **Evidence.** For each check give the command or fixture, expected and observed
+   outcomes and revision. Classify each discrepancy as intentional, pre-existing,
+   new or unresolved. Fix new regressions and retest before closing. Record blocked
+   checks with the impact and next action. Never count skipped tests as passes.
+
+For diagnosis, plans or documentation alone, verify claims against current
+owners, check the affected examples or links and confirm the scope did not
+change product behavior. Record *why* runtime checks do not apply. Every task
+has both a consistency finding and a regression finding, even when the only
+changed behavior is a build or contributor workflow.
+
+| Scenario and revision | Before → expected → observed | Peer or other entry point | Regression evidence | Exceptions or next action |
+| --- | --- | --- | --- | --- |
+| Name the fixture and actor | Include writes and effect count | Give evidence or explain scope | Record result and command | Name unresolved risk and owner |
+
+## How to assess the engineering baseline
+
+Use a starting revision and the combined final diff. Evaluate each row separately.
+A task progress percentage counts work items. It never grades architecture.
+
+| Review | Pass criterion | Blocking example |
+| --- | --- | --- |
+| Ownership | Each change names one writer, the allowed callers and its lifetime. The view consumes presentation state. | Direct storage mutation from a view or a second loop in a transport. |
+| Structure | No new prohibited dependency, unjustified partial declaration or routine overage. Compare actual sizes and inventory with the starting point. | Moving a state writer behind a broad extension or increasing a ceiling to pass. |
+| Behavior | Compare success and failure paths including peer behavior, state identities and durable effects. Explicitly approve intentional changes. | A new mismatch, lost input, duplicate side effect, stale permission or unresolved change in recovery. |
+| Regression | All affected required gates pass. Document environment skips, alternate coverage and unverified platforms. | A failed affected test, absent required evidence or tests that only check spelling. |
+| Discoverability | The workflow leads to current architecture, domain contract, declaration, integration path, UI guidance and verification. | Missing behavior or API specification, dead path, or contradicting shared contract. |
+
+Report the scoped baseline as ready only after the relevant rows pass. Track
+pre-existing outliers separately with the responsible module, evidence and
+next extraction or paired scenario. They remain constraints on the next change
+to that area. A local contract check cannot approve product behavior or establish
+that two different runtime implementations are equivalent.
+
+## Working with other contributors
+
+Before editing, check the branch, worktree, index and the diff for each intended
+file. Preserve unrelated work. Agree on one contract and disjoint write areas,
+including build outputs. Parallel workers report their changed paths, tests,
+exceptions and next action. The integrating contributor rechecks the combined
+tree, reviews each staged path, and runs shared checks sequentially when they
+reuse test outputs. Resolve conflicting edits at the owner. If a check fails,
+preserve its output, isolate a cause and rerun the affected checks after repair.
+Before resuming, verify the handoff against live files, branch and running jobs.
+
+## Completion record
+
+- Scope and product contract, affected surfaces and intentional differences.
+- Interface owner, inputs, outputs, concurrency and rollback invariants.
+- Architecture, API, component, parity and manual updates checked.
+- Commands and results for focused, full, UI, compatibility and link checks.
+- Files and commits, skipped environments, known risks, pending work and the
+  next safe action. Distinguish a local commit from a push, install or release.
+
+Run `./development/verify-docs.ps1` to check maintained entry points and their
+local links. Pass `-PeerRoot` with the sibling checkout to compare shared rules.
+A standalone check covers the local files only. Review semantic accuracy and
+the actual order of design and implementation separately.

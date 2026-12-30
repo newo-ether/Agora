@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$ProposeRoutines)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
@@ -16,6 +16,7 @@ try {
         $files[0].FullName
     }
     $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java' } else { 'java' }
-    & $java -cp ($jars -join [IO.Path]::PathSeparator) development/Architecture/CheckSurface.java
+    $options = if ($ProposeRoutines) { @('--propose-routines', $ProposeRoutines) } else { @() }
+    & $java -cp ($jars -join [IO.Path]::PathSeparator) development/Architecture/CheckSurface.java @options
     if ($LASTEXITCODE) { throw 'Kotlin surface verification failed.' }
 } finally { Pop-Location }

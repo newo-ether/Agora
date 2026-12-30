@@ -1,10 +1,27 @@
-# Agora Development Contracts
+# Agora Android development workflow
 
-Status: authoritative mandatory development entry, 2026-08-13.
+## Follow the change from request to verification
 
-Every Agora development task must read this document before planning or editing. It then must read
-each module contract whose code, data, UI, persistence, automation, or behavior is in scope. These
-documents are executable product/architecture contracts, not optional background material.
+Use this route for [people and automated contributors](../CONTRIBUTING.md). Start at step 1 for
+every operation. A read-only investigation may go directly from scope and
+evidence to step 5. Record the reason when a check is inapplicable.
+
+| Step | Read | Produce |
+| --- | --- | --- |
+| 1. Establish scope | [Operations and authority](operations.md), [architecture](../ARCHITECTURE.md) | Checkout, current changes, affected paths and state owner. Separate local changes from external effects. |
+| 2. Specify behavior | [Feature template](feature-template.md), relevant domain contract, [client parity](cross-client-parity.md), [agent loop](agent-loop-parity.md) | Product goal, examples, failure cases, old data, platform exceptions and observable differences before implementation. |
+| 3. Define the interface | [Interface routes](interfaces.md), [extension rules](extension-guide.md), [UI components](ui-components.md) | API and compatibility, event sequence, integration points, resource lifetime and test plan before code. |
+| 4. Implement and review | Relevant contracts below and the owning tests | Small independently verifiable changes. Update diagrams, consumers, tests, examples and module guidance together. |
+| 5. Verify and hand off | [Required closeout](operations.md#required-closeout-for-every-task) and local checks below | Behavior comparison and regression results, exceptions, remaining risks and exact delivery status. |
+
+If no route fits, create and register the missing contract before adding code.
+Update the root architecture in the same change as any new boundary, state
+owner, dependency, lifetime or verification route. A task log cannot replace
+the maintained contract. Run `./development/verify-docs.ps1` from the root.
+
+## Choose a feature contract
+
+Consult the [module registry](#7-module-contract-registry) and the [chat presentation example](chat-presentation-boundary.md).
 
 ## 1. Authority and update rule
 
@@ -14,7 +31,7 @@ architecture prose, and historical behavior must align with them.
 
 When a user changes a contract:
 
-1. update the applicable module contract before or together with implementation;
+1. define product behavior first, then the interface and integration before implementation;
 2. map the requirement to one owning module and focused verification;
 3. update conflicting code, tests, and older documentation;
 4. do not preserve the conflict through a feature-local exception or a parallel contract.

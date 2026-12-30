@@ -70,6 +70,12 @@ jobs:
           ./gradlew -p build-logic test --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
           ./gradlew :app:testFdroidDebugUnitTest :core:model:test :core:contracts:test :core:presentation:test :data:database:test :provider:cloud:test verifyKotlinFileSize --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
+      - name: Verify Kotlin architecture and routine budgets
+        shell: pwsh
+        run: |
+          ./development/verify-architecture.ps1
+          ./development/verify-docs.ps1
+
       - name: Check Play flavor behavior
         timeout-minutes: 12
         run: |
