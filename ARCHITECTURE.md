@@ -650,3 +650,14 @@ The following are review blockers:
 13. Never attach queued guidance to a terminal Run or persist it before a legal boundary.
 14. Never accept an asynchronous result for an unexpected Run/pass/effect identity.
 15. Never delete original messages during Context Compact or split a complete tool round.
+
+## Generation, navigation and remote media
+
+[GenerationExecution and GenerationAgentLoop](development/generation-ownership.md)
+separate per-run settlement from provider and tool passes. Keep one owner
+across direct submission, queue drain, checkpoint and cancellation.
+[Remote scopes](development/remote-ownership.md) control connection access and read
+invalidation. A [remote media read](development/remote-sessions.md) rechecks its
+device and message slot on cache hits as well as downloads.
+[Navigation](development/navigation-ownership.md), [settings](development/settings-presentation.md)
+and [chat presentation](development/chat-presentation-boundary.md) define the UI lifetimes.

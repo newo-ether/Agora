@@ -334,3 +334,14 @@ to protect private data. Preserve this boundary when improving diagnostics.
 4. run the project-defined full build gate after the final code change;
 5. separate build/deploy evidence from unverified device UI behavior;
 6. update module documentation whenever the accepted behavior or ownership changed.
+
+## Generation, navigation and remote media
+
+[GenerationExecution and GenerationAgentLoop](generation-ownership.md)
+separate per-run settlement from provider and tool passes. Keep one owner
+across direct submission, queue drain, checkpoint and cancellation.
+[Remote scopes](remote-ownership.md) control connection access and read
+invalidation. A [remote media read](remote-sessions.md) rechecks its
+device and message slot on cache hits as well as downloads.
+[Navigation](navigation-ownership.md), [settings](settings-presentation.md)
+and [chat presentation](chat-presentation-boundary.md) define the UI lifetimes.
