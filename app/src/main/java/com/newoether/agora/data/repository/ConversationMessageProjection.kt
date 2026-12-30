@@ -21,6 +21,7 @@ internal fun ChatEntity.toConversation() = ChatConversation(
     isPinned = isPinned,
     selectedBranchesJson = selectedBranchesJson,
     parentConversationId = parentConversationId,
+    createdAt = createdAt,
 )
 
 internal fun ChatMessage.toStreamCheckpoint(): MessageStreamCheckpoint {

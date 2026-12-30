@@ -251,6 +251,8 @@ data class ChatConversation(
     val isPinned: Boolean = false,
     val selectedBranchesJson: String? = null,
     val parentConversationId: String? = null,
+    /** Distinguishes a restored conversation reusing the same ID from the selected owner. */
+    val createdAt: Long = 0L,
 )
 
 fun ChatMessage.isContextCompact(): Boolean =
