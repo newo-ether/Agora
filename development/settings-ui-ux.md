@@ -205,7 +205,19 @@ and the separate home directory, including attachments. It does not follow symbo
 or quota progress bar. Refresh on page entry and after package/backend operations settle. This is
 a best-effort file-size snapshot, not allocated filesystem blocks or a live storage meter.
 
+## Automatic backup retention
+
+Use the short list 1, 2, 3, 7, 14 and 30 plus Custom. Show an existing saved
+count even when it is absent from the presets. Open Custom with the current
+value selected. Only a confirmed, positive, in-range integer can replace it.
+Dismissal and invalid input keep the saved value and schedule unchanged.
+
 ## Data Control Storage page
+
+Retain the observed conversation identity for every selected row through
+confirmation. Invalidate cached entries when the creation or data watermark
+changes. A replacement that reuses the ID must survive the old confirmation.
+Keep selection and deletion feedback scoped to that visit.
 
 Owner-approved (2026-11-21). Data Control's first group gains a third row, Storage, which opens a
 full-screen secondary page (`SettingsStoragePage`) through the same guarded transition and Back

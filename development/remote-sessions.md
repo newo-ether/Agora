@@ -572,6 +572,28 @@ on the same owner and confirmation path releases the composer immediately. Show
 Stop for a running turn or queued work when the composer is empty. Only an active
 turn with its native control grant can dispatch Stop. New input can be sent again.
 
+### Agora Desktop queue, detail and usage
+
+Only a unique, valid queued ID explicitly marked `removable` by the native owner
+shows a remove control. Bind it to the current selection and session. Await the
+owner's result and retain a claimed preview until the matching durable input is
+present. A failed or late removal must leave the run and unrelated drafts alone.
+Older sources without a grant still show their queued previews.
+
+Use the shared `ContextCompactPill` with the explicit `showDetails` flag for
+verified Agora Desktop sessions. The pill and detail button open the same
+read-only content. Preserve local menu actions in ordinary chats. A compact
+marker can identify a separate revision-bound detail even with empty visible
+text. Fetch it on demand and degrade to the available state on older owners.
+
+The native source supplies the context total, capacity, categories and reserve
+from its selected path. Never sum full visible history after compaction. Use
+message-level actions at ordinary response positions, including stopped replies.
+Keep busy controls visible when granted, and validate the current native action
+and revision at dispatch. A changed tool detail revision updates the open sheet
+in place. Keep the scroll state for the same record, follow only from the end,
+and discard late results from another visit or message.
+
 Top More shares ChatApp's menu and order. Every source retains Search with the original
 highlights and navigation. A verified native owner may additionally expose its saved
 System Prompts, a selected-path fork, Share and Rename. Do not offer permanent deletion

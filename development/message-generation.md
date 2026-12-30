@@ -1209,3 +1209,37 @@ deletion if finalization is cancelled. Keep the ordinary and Stop settlement bar
 | Provider-hosted output | OpenAI-compatible Chat requests serialize applicable numeric and model-specific thinking controls; Responses requests serialize the five normalized `service_tier` values after mapping the stored tier to the actual model's supported choices and serialize enabled `web_search` plus reasoning summaries; mandatory-thinking models resolve off to their lowest legal setting before HTTP; summary indices preserve part boundaries and headings supply titles; OpenAI Search and Gemini Google Search/Code Execution settle display-only tool blocks without local execution; Gemini Code Execution replays typed parts and fails closed when a result is missing. |
 | Races and failures | Stop before/after bind, consecutive origin/Compact release suppressions in both settlement orders, selection drift, missing target/status, transaction rollback, stale callbacks, checkpoint-versus-terminal ordering, and queue claim failure. |
 | UI stability | Compact row/pill vertical bounds do not change across progress and terminal content; entrance is draw-only and does not alter apparent vertical spacing; message and Thinking Tool terminal text reuse the shared neutral body-text tokens and alpha without Segment error cards. |
+
+## Scheduled work and restore
+
+A task edit, deletion or manual run belongs to the selected ID and creation
+time. Explicit new drafts can create. A list switch changes only enablement and
+the next occurrence. Clock repair and worker finalization use conditional writes
+and preserve model references and user edits. Do not arm a calculated time if
+its conditional write lost the race. A scheduled task and a queued manual job
+share a reservation. Only the owner may release it. The task lock and current
+database row authorize displacement of an obsolete creation.
+
+The scheduler serializes refresh from the first read through alarm publication.
+New alarms and WorkManager requests carry the task creation time or the loop
+revision and cycle, as well as the logical deadline. Foreground timers use the
+same identity. Reject partial ownership fields. A legacy payload with no owner
+uses its original checks. It cannot distinguish two creations with the same ID
+and deadline before the first read. Keep the deterministic execution UUID
+stable through upgrade so redelivery can recover the original graph.
+
+Rearm an early loop only after checking the current occurrence. Apply a retry
+repair only to the observed active cycle. Stopping a loop invalidates its
+future timer and preserves the running turn. Update the conversation backup
+watermark in the same transaction as a successful loop state change.
+
+Use the task lock before acquiring execution admission. If maintenance is
+pending, release the lock before waiting. A tool invoked inside an already
+admitted operation must never wait for an importer draining that operation.
+Keep only the admission release non-cancellable. The conversation coordinator
+still owns generation exclusion.
+
+At title publication check the conversation creation, original title, task,
+parent and source messages inside the write. Preserve manual renames and
+replacement graphs. A delete confirmation also retains the original creation.
+Recheck it before stopping work and again at the final write.

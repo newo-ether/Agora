@@ -26,7 +26,7 @@ from the run snapshot. The rows describe the values to check when changing a fea
   only. Progress and second completions after settlement are ignored.
 * Memory, skills, Ask User, Phone, automation, MCP and Subagent receive their own grants.
   History receives search parameters and semantic input. Drawer and WebUI search construct
-  only the three semantic inputs. Shell exposes live-filtered devices at dispatch and after
+  the active embedding configuration and threshold. Shell filters devices at dispatch and after
   approval. Image reference reads use this capability privately. Image HTTP requests see
   only image endpoint, encoding and credential settings.
 * `GenerationAdmissionSnapshot.managedExternally` controls foreground ownership. A worker
@@ -78,7 +78,7 @@ Compact removes tool grants. Preserve Context retains declarations and refuses e
 | `accessPastConversations` | History switch and parent status | HistorySearchAccess and session group | History queries enforce branch and caller visibility |
 | `modelSearchMethod` | Model search setting | RagToolProvider | Use semantic ranking only with a configured embedding model |
 | `activeEmbeddingConfig` | RAG manager active model | SemanticSearchInput | Local model readiness and exact index model ID |
-| `embeddingApiKey` | Resolved embedding credential | SemanticSearchInput | Remote model credential takes precedence |
+| `embeddingApiKey` | Bound to the active embedding configuration | Removed as a separate semantic input | Resolve the current model and its credential together |
 | `ragThreshold` | Search settings | Bounded semantic selector and RagToolProvider | Applied to query scores |
 | `searchMatchLimit` | Search settings | RagToolProvider | Clamp per-call limit |
 | `searchContextWindow` | Search settings | RagToolProvider | Clamp context expansion |
@@ -103,7 +103,7 @@ Compact removes tool grants. Preserve Context retains declarations and refuses e
 | `mcpToolsEnabled` | MCP preference | McpToolProvider and session group | Registry checks the current server and tool after permission |
 | `shellDevices` | Enabled entries captured at admission | ShellGrant | Require an exact unique current match before use |
 | `sandboxEnabled` | Sandbox setting | Shell backends and image reference handling | Require installed local backend |
-| `sandboxSharedStorageEnabled` | Storage setting | ShellGrant and queue intersection | A narrowed snapshot never enables this flag. The sandbox manager checks its own live storage setting |
+| `sandboxSharedStorageEnabled` | Storage setting | ShellGrant and queue intersection | A narrowed snapshot never enables this flag. The sandbox manager checks its live storage setting and Android permission when mounting. The Play implementation has no such mount |
 | `imageTranscriptionEnabled` | Feature switch and selected generation model | GenerationTranscriptionStage, GenerationManager and GenerationApiPathBuilder | Current UI model never changes an admitted run |
 | `imageTranscriptionModel` | Configured transcription model | GenerationRequestBuilder | Resolve to provider and API model. No duplicate raw model is retained |
 | `imageTranscriptionBatchSize` | Preference only | No generation reader | Removed the unused capture without changing batching |
