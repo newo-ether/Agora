@@ -1,0 +1,94 @@
+# Visible constructor properties, independent of the existing input and body counts.
+3	constructor-property AskUserAccess
+2	constructor-property AskUserGrant
+9	constructor-property AutomaticCompactConfig
+2	constructor-property AutomationAccess
+6	constructor-property ConversationRepository
+1	constructor-property ConversationSubagentLifecycle
+1	constructor-property EditableSetting
+10	constructor-property GenerationAdmissionSnapshot
+6	constructor-property HistorySearchAccess
+7	constructor-property ImageGenerationSettings
+4	constructor-property ImageToolAccess
+9	constructor-property ImageTranscription
+2	constructor-property LoopOccurrence
+1	constructor-property McpAccess
+2	constructor-property MemoryAccess
+2	constructor-property PhoneAccess
+5	constructor-property PhoneGrant
+4	constructor-property PlanAccess
+3	constructor-property PlanToolAccess
+1	constructor-property SettingsManager
+3	constructor-property ShellGrant
+2	constructor-property ShellToolAccess
+2	constructor-property SkillAccess
+4	constructor-property SubagentAccess
+4	constructor-property SubagentGrant
+12	constructor-property ToolAdmission
+1	constructor-property ToolProjection
+5	constructor-property WebSearchAccess
+4	companion LoopWorker
+2	companion TaskWorker
+14	companion ToolProjection
+1	secondary-constructor LoopManager
+1	secondary-constructor LoopOccurrence
+# Only the named receiver in the reviewed file. Moving an extension needs a fresh review.
+2	extension ChatViewModel app/src/main/java/com/newoether/agora/viewmodel/AttachmentPolicy.kt
+8	extension ChatViewModel app/src/main/java/com/newoether/agora/viewmodel/ChatViewModelTaskAccess.kt
+4	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationAttachmentDirectories.kt
+4	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationAttachmentMaintenance.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationDeletion.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationMessageProjection.kt
+3	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationModels.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationOpenRecovery.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationReadSnapshot.kt
+16	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationSubagents.kt
+2	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationTaskTitle.kt
+5	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ConversationTodo.kt
+2	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/SemanticMetadataAccess.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/data/repository/ToolRoundReferences.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/viewmodel/DrawerInteractions.kt
+1	extension ConversationRepository app/src/main/java/com/newoether/agora/webui/WebUiSubagents.kt
+2	extension ConversationRepository app/src/main/java/com/newoether/agora/webui/WebUiTodo.kt
+1	extension GenerationAdmissionSnapshot app/src/main/java/com/newoether/agora/viewmodel/ToolAdmission.kt
+1	extension ImageTranscription app/src/main/java/com/newoether/agora/viewmodel/QueuedGuidancePermissions.kt
+1	extension LoopManager app/src/main/java/com/newoether/agora/viewmodel/LoopPresentation.kt
+4	extension PlanAccess app/src/main/java/com/newoether/agora/viewmodel/CompactPlan.kt
+2	extension SettingsManager app/src/main/java/com/newoether/agora/data/CodeBlockFontSizeSettings.kt
+4	extension SettingsManager app/src/main/java/com/newoether/agora/data/FontScaleSettings.kt
+2	extension SettingsManager app/src/main/java/com/newoether/agora/data/NotificationOptions.kt
+1	extension SettingsRepository app/src/main/java/com/newoether/agora/data/repository/ModelContextResolution.kt
+1	extension SettingsRepository app/src/main/java/com/newoether/agora/ui/chat/ConversationSettingsWorkspace.kt
+1	extension SettingsRepository app/src/main/java/com/newoether/agora/viewmodel/ConversationSelectionController.kt
+2	extension SettingsRepository app/src/main/java/com/newoether/agora/webui/WebUiComposerState.kt
+1	private-extension GenerationAdmissionSnapshot app/src/main/java/com/newoether/agora/viewmodel/ConversationCompactController.kt
+2	private-extension PlanAccess app/src/main/java/com/newoether/agora/viewmodel/CompactPlan.kt
+1	private-extension ScopedToolProvider app/src/main/java/com/newoether/agora/viewmodel/GenerationToolExecutor.kt
+1	private-extension SettingsRepository app/src/main/java/com/newoether/agora/remote/RemoteNotificationService.kt
+1	private-extension ToolAdmission app/src/main/java/com/newoether/agora/viewmodel/QueuedGuidancePermissions.kt
+# Explicit references outside the UI package, including assembly, factory and extension sites.
+6	chat-source app/src/main/java/com/newoether/agora/MainActivity.kt
+1	chat-source app/src/main/java/com/newoether/agora/MainApplicationDialogs.kt
+1	chat-source app/src/main/java/com/newoether/agora/MainPreviewWindows.kt
+1	chat-source app/src/main/java/com/newoether/agora/MainSnackbarHost.kt
+1	chat-source app/src/main/java/com/newoether/agora/di/AppContainer.kt
+2	chat-source app/src/main/java/com/newoether/agora/viewmodel/AttachmentPolicy.kt
+2	chat-source app/src/main/java/com/newoether/agora/viewmodel/ChatViewModelFactory.kt
+8	chat-source app/src/main/java/com/newoether/agora/viewmodel/ChatViewModelTaskAccess.kt
+# Explicit ChatViewModel references per UI file. No allowance for settings leaves.
+2	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatApp.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatAppDialogHost.kt
+2	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatAppInteractionEffects.kt
+4	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatDialogs.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatDrawerContent.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ChatTopBar.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/ConversationSettingsWorkspace.kt
+3	chat-ui app/src/main/java/com/newoether/agora/ui/chat/LocalChatComposer.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/LocalChatMessages.kt
+3	chat-ui app/src/main/java/com/newoether/agora/ui/chat/LocalChatViewport.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/chat/interaction/ConversationToolsRow.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/onboarding/WelcomeRecommendations.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/onboarding/WelcomeScreen.kt
+2	chat-ui app/src/main/java/com/newoether/agora/ui/settings/SettingsScreen.kt
+1	chat-ui app/src/main/java/com/newoether/agora/ui/tasks/TaskEditorPage.kt
+2	chat-ui app/src/main/java/com/newoether/agora/ui/tasks/TasksScreen.kt
