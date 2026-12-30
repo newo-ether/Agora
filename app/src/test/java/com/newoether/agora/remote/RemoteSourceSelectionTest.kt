@@ -52,6 +52,11 @@ internal class RemoteSourceSelectionTest : RemoteViewModelFixture() {
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
         runCurrent()
         saveAndSelect(vm)
+        // A failed assertion must also stop the model's independently owned polling jobs
+        // before the virtual scheduler drains the test.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            try { awaitCancellation() } finally { vm.setVisible(false) }
+        }
         vm.setVisible(true)
         runCurrent()
         return vm
@@ -149,9 +154,11 @@ internal class RemoteSourceSelectionTest : RemoteViewModelFixture() {
         runCurrent()
         assertEquals(claude.id, vm.state.value.selectedAdapter.id)
         assertFalse(vm.state.value.canCreate)
-        assertEquals(listOf("session"), vm.state.value.sessions.map { it.id })
+        assertTrue(vm.state.value.sessions.isEmpty())
         assertTrue(vm.state.value.models.isEmpty())
-        coVerify(exactly = 0) { scoped(claude).models() }
+        val disconnected = scoped(claude)
+        coVerify(exactly = 0) { disconnected.sessions(any()) }
+        coVerify(exactly = 0) { disconnected.models() }
         advertised = listOf(desktop, cli)
         advanceTimeBy(3000)
         runCurrent()
@@ -231,7 +238,9 @@ internal class RemoteSourceSelectionTest : RemoteViewModelFixture() {
         assertEquals(unavailable.id, vm.state.value.selectedAdapter.id)
         assertEquals("unavailable", vm.state.value.selectedAdapter.state)
         assertEquals(RemoteDeviceStatus.CONNECTED, vm.state.value.devices.single().status)
-        assertEquals(listOf("session"), vm.state.value.sessions.map { it.id })
+        assertTrue(vm.state.value.sessions.isEmpty())
+        coVerify(exactly = 0) { unavailableClient.sessions(any()) }
+        coVerify(atLeast = 1) { unavailableClient.models() }
         assertTrue(vm.state.value.models.isEmpty())
         assertFalse(vm.state.value.modelsLoading)
         assertTrue(notices.none { it.stage == "models_failed" })
@@ -254,6 +263,7 @@ internal class RemoteSourceSelectionTest : RemoteViewModelFixture() {
     }
 
     @Test fun readonlyHistoryNeverStartsAnEventSubscriptionOrBorrowsModelCapabilities() = runTest(dispatcher) {
+        advertised = listOf(desktop, cli, claude.copy(state = "connected"), claudeDesktop)
         val vm = open()
         vm.selectAdapter(claude.id)
         runCurrent()

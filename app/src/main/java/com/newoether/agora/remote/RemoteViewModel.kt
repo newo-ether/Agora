@@ -401,12 +401,12 @@ internal class RemoteViewModel(
             return
         }
         val capabilities = state.value.capabilities
-        if (!capabilities.history || session == null && state.value.selectedAdapter.isCliCatalog &&
-            !state.value.selectedAdapter.canListTerminals) {
+        if (capabilities.history && (!preserveRuntime || state.value.models.isEmpty())) catalogs.load(id, client)
+        val selectedSource = state.value.selectedAdapter
+        if (!capabilities.history || session == null && selectedSource.isCliCatalog && !selectedSource.canListTerminals) {
             mutableState.value = state.value.copy(loading = false, sessions = emptyList(), sessionCursor = null, failure = null)
             return
         }
-        if (!preserveRuntime || state.value.models.isEmpty()) catalogs.load(id, client)
         mutableState.value = state.value.copy(loading = !preserveRuntime)
         polling = viewModelScope.launch {
             var consecutiveFailures = 0
