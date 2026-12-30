@@ -204,8 +204,10 @@ class TaskManager(
 
     fun refreshSchedulingAfterImport() = refreshScheduling()
 
-    suspend fun deleteTask(id: String) {
-        val task = taskRepository.getTask(id) ?: return
+    suspend fun deleteTask(task: TaskEntity) {
+        // The confirmation can outlive a restore. Reject an obsolete row before even
+        // cancelling its ID's queued work, then recheck after waiting for the task lock.
+        if (taskRepository.getTask(task.id)?.createdAt != task.createdAt) return
         deleteResolvedTask(task, requestedName = null, fromTool = false)
     }
 
@@ -308,11 +310,13 @@ class TaskManager(
         id: String,
         executionId: String,
         expectedRunAt: Long = 0L,
+        onTaskResolved: (createdAt: Long) -> Unit = {},
     ): ExecutionResult = withTaskExecution(id) {
         if (!reserve(id)) return@withTaskExecution ExecutionResult.Skipped("Task is already running")
         try {
             val task = taskRepository.getTask(id)
                 ?: return@withTaskExecution ExecutionResult.Skipped("Task no longer exists")
+            onTaskResolved(task.createdAt)
             if (task.name.isBlank() || task.prompt.isBlank()) {
                 taskRepository.upsertTask(task.copy(enabled = false, nextRunAt = 0L))
                 return@withTaskExecution ExecutionResult.Skipped(
@@ -350,10 +354,11 @@ class TaskManager(
         }
     }
 
-    /** Finalizes only the occurrence that actually ran; a later user edit always wins. */
-    suspend fun finishScheduledRun(taskId: String, expectedRunAt: Long = 0L) {
-        withTaskLock(taskId) {
-            val fresh = taskRepository.getTask(taskId) ?: return@withTaskLock
+    /** Finalization can run after a graph restore. Keep the read and write in one admission. */
+    internal suspend fun finishScheduledRun(taskId: String, expectedRunAt: Long, expectedCreatedAt: Long) {
+        withTaskExecution<Unit>(taskId) {
+            val fresh = taskRepository.getTask(taskId) ?: return@withTaskExecution
+            if (fresh.createdAt != expectedCreatedAt) return@withTaskExecution
             val now = System.currentTimeMillis()
             val next = when {
                 // The expected occurrence ran (or was skipped-as-stale after the alarm fired).

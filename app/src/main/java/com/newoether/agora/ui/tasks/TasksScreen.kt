@@ -313,7 +313,7 @@ private fun TasksListPage(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.deleteTask(task.id)
+                        viewModel.deleteTask(task)
                         pendingDelete = null
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),

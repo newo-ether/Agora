@@ -86,7 +86,7 @@ class TaskDeletionOwnershipTest {
         val f = Fixture(backgroundScope)
         val replacement = checkNotNull(f.execution).copy(taskId = newOwner, title = "Replacement")
         f.coordinator.withConversationLock("run") {
-            launch { f.manager.deleteTask(f.original.id) }
+            launch { f.manager.deleteTask(f.original) }
             runCurrent()
             assertEquals(listOf("snapshot"), f.events)
             f.execution = replacement
@@ -100,7 +100,7 @@ class TaskDeletionOwnershipTest {
     fun vanishedExecutionDoesNotBlockDeletionOfTask() = runTest {
         val f = Fixture(backgroundScope)
         f.execution = null
-        f.manager.deleteTask(f.original.id)
+        f.manager.deleteTask(f.original)
         assertEquals(listOf("snapshot", "task"), f.events)
     }
 
@@ -117,7 +117,7 @@ class TaskDeletionOwnershipTest {
         val f = Fixture(backgroundScope)
         val replacement = f.original.copy(createdAt = 200)
         f.onCancelWork = { f.saved = replacement }
-        f.manager.deleteTask(f.original.id)
+        f.manager.deleteTask(f.original)
         assertEquals(replacement, f.saved)
         assertTrue(f.events.isEmpty())
     }
@@ -135,7 +135,7 @@ class TaskDeletionOwnershipTest {
         val f = Fixture(backgroundScope)
         val release = CompletableDeferred<Unit>()
         f.onStopLoop = { release.await() }
-        val deletion = launch { f.manager.deleteTask(f.original.id) }
+        val deletion = launch { f.manager.deleteTask(f.original) }
         runCurrent()
         assertEquals(listOf("snapshot", "loop"), f.events)
         val importing = async { f.gate.withExclusiveImport { f.events.add("import") } }
@@ -155,7 +155,7 @@ class TaskDeletionOwnershipTest {
         val f = Fixture(backgroundScope)
         f.manager.runNow(f.original)
         assertTrue(f.original.id in f.manager.runningTaskIds.value)
-        f.manager.deleteTask(f.original.id)
+        f.manager.deleteTask(f.original)
         runCurrent()
         assertTrue(f.manager.runningTaskIds.value.isEmpty())
         coVerify(exactly = 0) { f.tasks.upsertTask(any()) }
@@ -204,7 +204,7 @@ class TaskDeletionOwnershipTest {
             }
         }
         runCurrent()
-        val ui = launch { f.manager.deleteTask(f.original.id) }
+        val ui = launch { f.manager.deleteTask(f.original) }
         try {
             runCurrent()
             assertTrue(f.events.isEmpty())
@@ -230,7 +230,7 @@ class TaskDeletionOwnershipTest {
     fun cancelledTaskDeletionCannotResumeAfterImport() = runTest {
         val f = Fixture(backgroundScope)
         f.gate.withExclusiveImport {
-            val deletion = launch { f.manager.deleteTask(f.original.id) }
+            val deletion = launch { f.manager.deleteTask(f.original) }
             runCurrent()
             assertFalse(deletion.isCompleted)
             deletion.cancel()
@@ -244,9 +244,31 @@ class TaskDeletionOwnershipTest {
     fun cancelledWorkerCancellationDoesNotContinueIntoDeletion() = runTest {
         val f = Fixture(backgroundScope)
         f.onCancelWork = { throw CancellationException("cancelled") }
-        val deletion = launch { f.manager.deleteTask(f.original.id) }
+        val deletion = launch { f.manager.deleteTask(f.original) }
         runCurrent()
         assertTrue(deletion.isCancelled)
         assertTrue(f.events.isEmpty())
+    }
+
+    @Test
+    fun staleDialogCannotCancelOrDeleteAReplacementTask() = runTest {
+        val f = Fixture(backgroundScope)
+        val shown = f.original
+        val imported = shown.copy(createdAt = 200)
+        f.saved = imported
+        var cancellations = 0
+        f.onCancelWork = { cancellations++ }
+        f.manager.deleteTask(shown)
+        assertEquals(0, cancellations)
+        assertEquals(imported, f.saved)
+        assertTrue(f.events.isEmpty())
+    }
+
+    @Test
+    fun scheduleProgressDoesNotInvalidateTheConfirmedTask() = runTest {
+        val f = Fixture(backgroundScope)
+        f.saved = f.original.copy(lastRunAt = 200)
+        f.manager.deleteTask(f.original)
+        assertEquals(listOf("snapshot", "loop", "conversation", "task"), f.events)
     }
 }

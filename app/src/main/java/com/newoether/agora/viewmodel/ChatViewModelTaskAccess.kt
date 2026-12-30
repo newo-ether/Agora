@@ -25,8 +25,8 @@ internal fun ChatViewModel.saveTask(task: TaskEntity) {
     viewModelScope.launch { taskManager.saveTask(task) }
 }
 
-internal fun ChatViewModel.deleteTask(taskId: String) {
-    viewModelScope.launch { taskManager.deleteTask(taskId) }
+internal fun ChatViewModel.deleteTask(task: TaskEntity) {
+    viewModelScope.launch { taskManager.deleteTask(task) }
 }
 
 internal fun ChatViewModel.runTaskNow(task: TaskEntity, preservePersistedEnabled: Boolean = true) =

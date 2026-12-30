@@ -50,11 +50,20 @@ class TaskWorker(
             text,
             container.settingsRepository.providers.customProviders.value,
         )
+        var resolvedCreation: Long? = null
+        suspend fun finishOccurrence() {
+            // A failure before admission has no task identity and cannot finalize a replacement.
+            val creation = resolvedCreation ?: return
+            container.taskManager.finishScheduledRun(taskId, scheduledAt, creation)
+        }
         return try {
             setForeground(getForegroundInfo())
-            when (val outcome = container.taskManager.executeById(taskId, executionId, scheduledAt)) {
+            val outcome = container.taskManager.executeById(taskId, executionId, scheduledAt) {
+                resolvedCreation = it
+            }
+            when (outcome) {
                 is TaskManager.ExecutionResult.Success -> {
-                    container.taskManager.finishScheduledRun(taskId, scheduledAt)
+                    finishOccurrence()
                     Result.success()
                 }
                 is TaskManager.ExecutionResult.Skipped -> {
@@ -63,7 +72,7 @@ class TaskWorker(
                     // and the scheduler re-arms the next occurrence; otherwise (already running /
                     // task gone) there is nothing to advance and advancing would corrupt a live run.
                     if (outcome.advancesSchedule) {
-                        container.taskManager.finishScheduledRun(taskId, scheduledAt)
+                        finishOccurrence()
                     }
                     Result.success()
                 }
@@ -73,7 +82,7 @@ class TaskWorker(
                     if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
                         Result.retry()
                     } else {
-                        container.taskManager.finishScheduledRun(taskId, scheduledAt)
+                        finishOccurrence()
                         Result.failure(workDataOf(KEY_ERROR to displayError(outcome.reason)))
                     }
                 }
@@ -81,7 +90,7 @@ class TaskWorker(
                     if (outcome.retryable && runAttemptCount < MAX_RETRY_ATTEMPTS) {
                         Result.retry()
                     } else {
-                        container.taskManager.finishScheduledRun(taskId, scheduledAt)
+                        finishOccurrence()
                         Result.failure(workDataOf(KEY_ERROR to displayError(outcome.reason)))
                     }
                 }
@@ -93,10 +102,13 @@ class TaskWorker(
             if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
                 Result.retry()
             } else {
-                runCatching { container.taskManager.finishScheduledRun(taskId, scheduledAt) }
-                    .onFailure { finishError ->
-                        DebugLog.e("TaskWorker", "Failed to finalize schedule for $taskId", finishError)
-                    }
+                try {
+                    finishOccurrence()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (finishError: Exception) {
+                    DebugLog.e("TaskWorker", "Failed to finalize schedule for $taskId", finishError)
+                }
                 Result.failure(
                     workDataOf(KEY_ERROR to displayError(e.localizedMessage ?: "Unexpected error"))
                 )
