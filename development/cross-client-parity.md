@@ -21,14 +21,17 @@ by relationships. Preserve independent occurrences even when content matches.
    an accepted platform choice, an existing gap and a new regression. An
    unmatched observation stays open. A common green suite alone cannot establish
    equivalent behavior. Record the two revisions and test evidence in review.
-5. Keep this file and [agent loop parity](agent-loop-parity.md) identical in
-   both repositories. Update the root architecture map and local interface and
-   UI guides when a boundary changes. Run `./development/verify-docs.ps1 -PeerRoot <sibling>`.
+5. Keep this file, [agent loop parity](agent-loop-parity.md), [WebUI chat sync](webui-chat-sync.md)
+   and [long browser traces](webui-long-traces.md) identical in both repositories.
+   Update the root architecture map and local interface and UI guides when a
+   boundary moves. Run `./development/verify-docs.ps1 -PeerRoot <sibling>` and
+   compare the bytes of the shared WebUI contracts separately.
 
 ## Shared acceptance scenarios
 
-These rows specify acceptance criteria. Check the [open loop differences](agent-loop-parity.md#open-differences)
-before reporting coverage. The matrix itself makes no claim about a particular build.
+Use the [Android alignment scenarios](agent-loop-parity.md#alignment-with-android)
+for queue, retry and explicit-open recovery. The table specifies acceptance
+criteria. Record actual outcomes separately for each build.
 
 | Feature | Compare on both clients | Include a failure or race |
 | --- | --- | --- |
@@ -39,6 +42,8 @@ before reporting coverage. The matrix itself makes no claim about a particular b
 | Models, settings and providers | Compare defaults, explicit selections, aliases, option visibility, reasoning, tool support, streaming events and error classification. | Missing model, stale form, account switch or cancelled edit must not silently change endpoint or credentials. |
 | Tools, agents and execution | Match available definitions, confirmation scope, arguments, result identity, Todo, Goal, Ask User and subagent lifecycle. | Deny access or Stop during confirmation. No duplicate call, child grant expansion or leaked local secret. |
 | Remote and WebUI | Compare native actions, permission visibility, revision checks, attachment limits, queue and acknowledgement. For session lists use the source's harness semantics. | Disconnect, reconnect and replay an older frame. Hide empty desktop placeholders. Preserve an active CLI including an empty or resumed session. |
+| Existing-chat [WebUI sync](webui-chat-sync.md) | Inspect from the top menu and from a drawer row while another chat is open. Compare Start, Stop, Retry and details against native ownership. Keep the New Chat switch independent. | Use synthetic pairs. Change the grant or connection while waiting for admission. Reject stale and reused offers. Stop revokes access and preserves history. |
+| [Long browser traces](webui-long-traces.md) | Use the same Android-owned assets on both hosts. Compare item order, live tail, expanded details, scroll, keyboard focus and Todo interaction. | Replace a detail body while its summary is unchanged. Verify the latest content and test hit targets after closing the sheet. Measure browser rendering separately from transfer. |
 | Schedules and notifications | Compare trigger identity, execution target, status and completion reason. Ordinary answers and silent maintenance have different notification rules. | Cancel and recreate a timer. A stale alarm cannot run its replacement. Compact alone must not announce a new answer. |
 | Import, export and backup | Verify categories, retention presets, custom count validation, deletion only after successful backup, archive preview and selected import. | Cancel an import, use unsupported data or fail a write. Keep previous backups and unrelated categories intact. |
 | Sync and privacy | Compare graph identity, incremental updates, independent duplicates, tombstones, access and explicit sharing. Include settings changes initiated at either end. | Revoke, reconnect, regrant. Preserve correspondence and require fresh bilateral permission. |

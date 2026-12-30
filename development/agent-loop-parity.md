@@ -32,9 +32,9 @@ tool waits outside transaction and process locks.
 | Responsibility | Android | Desktop |
 | --- | --- | --- |
 | Serialize and decide | `core/model` reducer, `ConversationCommandMailbox`, `ConversationGenerationState` | `Agora.Runtime` reducer, `RuntimeHost`, `ConversationRuntime` |
-| Admit and persist | `DirectAcceptedInputEffectExecutor`, `QueuedGuidanceDrainExecutor`, Room `ChatDao` | `ConversationRuntime.SendOrQueueBatchAsync`, `Guidance.ClaimBatch`, `SqliteConversationStore.AdmitGraph` |
-| Execute and continue | `GenerationManager`, `ProviderPassRunner`, `ToolRoundEffectCoordinator`, `ConversationCompactController` | `OpenAiChatGeneration`, `ConversationRuntime.ContinueToolsAsync`, `CompactCommands` |
-| Settle and recover | `StreamingCheckpointWriter`, `GenerationTerminalSettlementController`, `ConversationRepository.recoverOpenedConversationFamily` | `ConversationRuntime` checkpoint and release logic, `SqliteConversationStore.FinishRun` and `RecoverOrphan` |
+| Admit and persist | `DirectAcceptedInputEffectExecutor`, `QueuedGuidanceDrainExecutor`, Room `ChatDao` | `ConversationRuntime.SendOrQueueBatchAsync`, `Guidance.PrepareBatch`, `Guidance.AdmissionRows`, `SqliteConversationStore.AdmitGraph` |
+| Execute and continue | `GenerationManager`, `ProviderPassRunner`, `ToolRoundEffectCoordinator`, `ConversationCompactController` | `OpenAiChatGeneration`, `OpenAiChatWorker`, `ConversationRuntime.ContinueToolsAsync`, `CompactCommands` |
+| Settle and recover | `StreamingCheckpointWriter`, `GenerationTerminalSettlementController`, `ConversationRepository.recoverOpenedConversationFamily` | `ConversationRuntime` checkpoint and release logic, `SqliteConversationStore.FinishRun`, `RuntimeHost.RecoverOpenedFamilyAsync`, `ConversationRecovery.Validate` |
 
 ## Transition and acceptance matrix
 
@@ -46,30 +46,26 @@ on one client cannot establish parity.
 | Event or race | Required result | Android tests | Desktop tests |
 | --- | --- | --- | --- |
 | Concurrent Send, stale callback, admission rollback | Serialize per conversation. Commit input, placeholder, Run and selections together. Start external work only after exact binding. Reject stale results without affecting another owner. | `ConversationGenerationStateTest`, `ChatDaoRunAdmissionTest` | `ConversationMailboxTests`, `ConversationExecutionAdmissionTests` |
-| Busy Send then completion or Stop | Keep pending input in memory. Claim FIFO once into one fresh Run with separate user rows, attachments and origins. Use the last retained input's snapshot. Restore a failed claim ahead of newer arrivals. | `QueuedGuidanceDrainExecutorTest` | `GuidanceQueueTests` |
-| Stream interrupted during output or retry delay | Respect retry eligibility and budget. On replay restore the attempt baseline, preserve committed rounds and discard unaccepted calls. Stop cancels backoff. Exhaustion preserves final partial output with one error. | `ProviderPassRetryAccumulatorTest`, `GenerationRetryErrorPersistenceTest` | `ProviderRetryTests`, `ProviderBodyRetryTests` |
+| Busy Send then completion or Stop | Keep pending input in memory. Claim FIFO once into one fresh Run with separate user rows, attachments and origins. Use the last retained input's selection. Recheck permissions. Restore a failed claim ahead of newer arrivals. | `QueuedGuidanceDrainExecutorTest` | `GuidanceQueueTests`, `FiloQueueTests` |
+| Stream interrupted during output or retry delay | Respect retry eligibility and budget. On replay restore the attempt baseline, preserve committed rounds and discard unaccepted calls. Publish the restored snapshot before backoff. Stop cancels the wait and retains its diagnostic. Exhaustion preserves final partial output with one error. | `ProviderPassRetryAccumulatorTest`, `GenerationRetryErrorPersistenceTest` | `ProviderRetryTests`, `ProviderBodyRetryTests`, `ProviderReplayTests` |
 | Tool result duplicated, denied or late | Execute only an authorized batch. Persist ordered calls and results before continuing. Reject stale callbacks. A failed commit cannot advance the pass or replay a side effect. | `ToolRoundEffectCoordinatorTest` | `ConversationRuntimeToolReducerTests`, `AgentToolGenerationTests` |
 | Guidance arrives at the tool boundary | Evaluate automatic Compact first. If required, only its exact durable success permits handoff. Pending or claimed guidance wins over a no-input continuation in one serialized decision. Failure, Stop or a missing marker leaves the queue intact and starts neither. | `GenerationManagerToolRoundTest`, `StandardGenerationContinuationLauncherTest` | `ToolBoundaryTests`, `CompactRuntimeTests` |
 | Compact, Recompact or delete | Disable tool execution. Preserve ordinary model settings. Only a successful marker on the selected ancestry bounds context. Replace the exact marker in place with a fresh Run. Delete only that marker and reconnect descendants. | `ConversationCompactControllerTest`, `ContextCompactGraphAnchorTest` | `CompactGraphTests`, `FiloModelActionsTests` |
 | Checkpoint races terminal output | Close intake and drain accepted writes before terminal commit. Reject late patches. A failed terminal transaction cannot publish success or release the slot. | `StreamingCheckpointWriterTest`, `GenerationTerminalSettlementControllerTest` | `ConversationExecutionPersistenceTests`, `SqliteStorageSettlementTests` |
 | Stop before bind, during commit or after bind | Cancel the exact owner. If admission commits concurrently, settle that Run without launching new work. Release once after execution and required persistence settle, in either order. Retry failed persistence without repeating execution. | `ConversationRuntimeStopReducerTest`, `ConversationGenerationStateTest` | `ConversationRuntimeStopReducerTests`, `ConversationExecutionStopTests` |
-| Reopen after process death | Prove the owner is absent and recheck the live Run and pass. Record interruption as stopped with process recovery as the reason. Never replay the request or tools. | `ConversationOpenRecoveryTest`, `RunRecoveryPolicyTest` | `ConversationRuntimeRecoveryReducerTests`, `SqliteStorageSettlementTests` |
+| Reopen after process death | Defer interactive recovery to explicit open. Prove membership and absence of a live owner. Recheck Run, pass and prior status. Stop an interruption with process recovery as the reason. Never replay generation, tools or delivery. | `ConversationOpenRecoveryTest`, `ConversationFamilyRecoveryRoomTest`, `WebUiSyncRecoveryTest` | `OpenRecoveryTests`, `ConversationRuntimeRecoveryReducerTests`, `SqliteStorageSettlementTests` |
 
-## Open differences
+<a id="open-differences"></a>
+## Alignment with Android
 
-These observations require paired verification. They grant no exception.
-Keep each gap visible until both traces agree or an explicit product decision
-changes the contract.
+The following three Desktop paths now use the Android behavior as their
+reference. Preserve these scenarios during future changes. Use the local
+[implementation routes](interfaces.md#shared-runtime-contracts) and the test
+matrix above. Keep observed results, revisions and outstanding differences
+in the change record.
 
-- **Queue.** Android uses the last retained item and separate rows. Desktop
-  `Guidance.ClaimBatch` can merge plain local entries and `DrainGuidance` uses
-  the first builder. Compare two local sends with a model change, then repeat
-  with a sourced item and a failed claim.
-- **Retry.** Android can reset a failed attempt after partial output. Desktop
-  `ProviderRetryPolicy.CanRetry` blocks replay after output, as asserted by
-  `ProviderRetryTests.CurrentPassOutputPreventsReplay`. Compare a selected
-  transient read failure after a text delta and after a committed tool round.
-- **Recovery.** Android defers interactive recovery to opening the selected
-  family. Desktop `DesktopRuntime.RecoverOrphanedRuns` runs at startup.
-  Compare touched conversations before and after open, child status and
-  delivery receipts. Matching end states alone leave timing and scope untested.
+| Path | Comparison to run | What to inspect |
+| --- | --- | --- |
+| Queue | Queue two identical inputs under different models. Remove the last in a second run. Mix in a sourced input, then fail one admission. | Each retained item has its own ID, parent, media and source. One fresh Run answers the chain using the final retained selection. On failure the same IDs precede newer arrivals. Existing merged history stays unchanged. |
+| Provider retry | Fail a selected transient read after text and an unaccepted tool call, then repeat following a committed tool round. Stop during the wait and separately exhaust the budget. | Replay stays in the same Run and pass. Reset speculative content, usage and calls to the pre-attempt snapshot. Preserve committed work. New output clears the retry diagnostic. A permanent rejection ends the pass. |
+| Open recovery | Seed two families. Start the process, list chats, then open a root and separately a child. Repeat an open, cancel a walk and fail a sibling transaction. | No startup repair. Check the selected owner first, then proven direct children one at a time. A child open leaves its parent alone. Skip active or delegated owners. Preserve receipts and unrelated families. A failed sibling cannot roll back another child. |

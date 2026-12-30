@@ -43,6 +43,15 @@ import com.newoether.agora.ui.chat.message.MarkdownAudioOverlayHost
 import com.newoether.agora.ui.chat.message.chatMediaGallery
 import com.newoether.agora.ui.chat.bottombar.CHAT_BOTTOM_BAR_OUTER_SHAPE
 import com.newoether.agora.ui.chat.bottombar.ChatBottomBar
+import com.newoether.agora.ui.chat.bottombar.ChatComposerWithVoiceChatHost
+import com.newoether.agora.ui.chat.bottombar.ComposerContextIndicator
+import com.newoether.agora.ui.chat.bottombar.ComposerDialog
+import com.newoether.agora.ui.chat.bottombar.ComposerDraft
+import com.newoether.agora.ui.chat.bottombar.ComposerEditor
+import com.newoether.agora.ui.chat.bottombar.ComposerModelCatalog
+import com.newoether.agora.ui.chat.bottombar.ComposerPreviews
+import com.newoether.agora.ui.chat.bottombar.ComposerRun
+import com.newoether.agora.ui.chat.bottombar.ComposerSettingsEditor
 import com.newoether.agora.ui.chat.bottombar.LoopStatusBackdrop
 import com.newoether.agora.ui.chat.interaction.ChatConversationToolsOverlay
 import com.newoether.agora.ui.components.AnimatedBlobBackground
@@ -240,15 +249,10 @@ fun ChatApp(
     ScreenshotInitialScrollEffect(initialScrollToTop, currentConversationId, loadedMessagesConversationId, listState)
     val absoluteBottomScrollPhase = scrollCoordinator.absoluteBottomScrollPhase
     val isNearAbsoluteBottom = scrollCoordinator.isNearAbsoluteBottom
-    val isWithinAbsoluteBottomAttachThreshold =
-        scrollCoordinator.isWithinAbsoluteBottomAttachThreshold
     val imeAnchorActive by remember(scrollCoordinator) {
         derivedStateOf { scrollCoordinator.imeBottomAnchorState.active }
     }
     val streamingTailController = scrollCoordinator.streamingTailController
-    val messageLifecycleAppearanceRegistry = scrollCoordinator.messageLifecycleAppearanceRegistry
-    val messageHeights = scrollCoordinator.messageHeights
-    val viewportHeightPx = scrollCoordinator.viewportHeightPx
     val renderMessagesState = rememberScrollIsolatedMessages(
         conversationId = currentConversationId,
         upstream = messagesState,
@@ -264,13 +268,10 @@ fun ChatApp(
         searchMessages = messageHydration.searchMessages,
     )
     val conversationSearchActive = conversationInteraction.searchActive
-    val conversationSearchQuery = conversationInteraction.searchQuery
-    val conversationSearchMatchIndex = conversationInteraction.searchMatchIndex
     val shareSelectionActive = conversationInteraction.shareSelectionActive
     val selectedShareMessageIds = conversationInteraction.selectedShareMessageIds
     val selectableShareMessageIds = conversationInteraction.selectableShareMessageIds
     val shareSelectionBarSpace = if (shareSelectionActive) 68.dp else 0.dp
-    val conversationSearchMatches = conversationInteraction.searchMatches
     val textFieldState = rememberSaveable(saver = androidx.compose.foundation.text.input.TextFieldState.Saver) { androidx.compose.foundation.text.input.TextFieldState() }
     val composer = com.newoether.agora.ui.chat.bottombar.rememberChatComposerState(
         sandboxEnabled = { viewModel.sandboxAttachmentReady },
@@ -493,131 +494,97 @@ fun ChatApp(
                                             currentConversationId,
                             )
                             Box(modifier = Modifier.fillMaxSize()) {
-                            MessageList(
-                                messages = StableMessageList(renderMessagesState.value),
-                                authoritativeMessages = StableMessageList(displayMessagesState.value),
-                                allMessages = StableMessageList(allMessagesState.value),
-                                conversationId = currentConversationId,
-                                modifier = Modifier.align(Alignment.Center)
-                                    .fillMaxHeight().widthIn(max = 840.dp).fillMaxWidth()
-                                    .gradientBlur(
-                                    blurAtTopDp = if (blurEffectsEnabled) 8f else 0f,
-                                    blurAtBottomDp = 0f,
-                                    fadeHeightDp = 40f,
-                                    bottomOverlayHeight = bottomBarHeight + with(density) { outerSpacerHeightPx.toDp() } + 12.dp,
-                                ),
-                                state = listState,
-                                // Per-conversation generation gate: isLoading mirrors the OPEN
-                                // conversation's slot only (ConversationGenerationState.onActive
-                                // gates on current == id), so message actions freeze while THIS
-                                // conversation generates — background conversations don't affect it.
-                                isLoading = isLoading,
-                                isCompacting = isCompacting,
-                                compactPreview = viewModel.compactUi.compactPreview,
-                                isStopping = isStopping,
-                                isSwitching = isSwitching,
-                                streamingMessage = generationSnapshot.streamingMessage?.forDisplay(customProviders),
-                                streamingAutoFollowEnabled =
-                                    streamingFollowAvailability.enabled && stickToBottom && !navigation.seeking,
-                                streamingAutoFollowPaused =
-                                    streamingFollowAvailability.paused,
-                                streamingTailWithinAttachThreshold =
-                                    isWithinAbsoluteBottomAttachThreshold,
-                                programmaticScrollActive = navigation.seeking ||
-                                    animatedScrollRequest?.conversationId ==
-                                        currentConversationId,
-                                streamingTailController = streamingTailController,
-                                regenerationTransition = regenerationTransition,
-                                onRegenerationFadeOutFinished =
-                                    viewModel.regenerationTransitions::acknowledgeFade,
-                                visualizeContextRollout = visualizeContextRollout && contextProjectionReady,
-                                toolCallDisplayMode = toolCallDisplayMode,
-                                thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
-                                autoExpandActiveGroup = autoExpandActiveGroup,
-                                parseInlineDollarMath = parseInlineDollarMath,
-                                autoWrapCodeBlocks = autoWrapCodeBlocks,
-                                contextRetainedMessageIds = contextProjection.retainedMessageIds.orEmpty(),
-                                modelAliases = StableModelAliases(modelAliases, modelProviderNames),
-                                customProviders = customProviders,
-                                bottomBarHeight = bottomBarHeight + shareSelectionBarSpace + messageToolsInset,
-                                viewportHeight = viewportHeightPx,
-                                messageHeights = messageHeights,
-                                observeMessage = messageHydration.observeMessage,
-                                onMessageHydrated = scrollCoordinator::recordMessageHydrated,
-                                lifecycleAppearanceRegistry = messageLifecycleAppearanceRegistry,
-                                lifecycleEntranceTargetMessageId = animatedScrollRequest
-                                    ?.takeIf { it.conversationId == currentConversationId }
-                                    ?.targetMessageId,
-                                onEditMessage = { id, text ->
-                                    val accepted = viewModel.editMessage(id, text)
-                                    if (accepted) haptics.confirm()
-                                    accepted
-                                },
-                                onSwitchBranch = { parentId, currentMessageId, direction ->
-                                    haptics.selection()
-                                    viewModel.switchBranch(parentId, currentMessageId, direction)
-                                },
-                                onRegenerate = { id ->
-                                    val accepted = viewModel.regenerate(id)
-                                    if (accepted) haptics.confirm()
-                                    accepted
-                                },
-                                onFork = { id -> pendingForkRequest = ForkConversationRequest(messageId = id) },
-                                onShare = { id ->
-                                    viewModel.shareGeneration(id)
-                                },
-                                onRecompact = { id ->
-                                    viewModel.compactUi.startRecompact(id)
-                                },
-                                onDelete = { id, result ->
-                                    viewModel.deleteMessage(id, result) > 0
-                                },
-                                onDeleteConversation = { expectedIds, result ->
-                                    currentConversationId?.let { id ->
-                                        viewModel.deleteConversation(id, expectedIds, result)
-                                    } ?: false
-                                },
-                                searchQuery = if (conversationSearchActive) {
-                                    conversationSearchQuery
-                                } else {
-                                    ""
-                                },
-                                activeSearchMatch = conversationSearchMatches
-                                    .getOrNull(conversationSearchMatchIndex),
-                                onSearchMatchDistance =
-                                    conversationInteraction::recordSearchMatchDistance,
-                                onSearchTurnsChanged = conversationInteraction::recordSearchTurns,
-                                navigation = navigation,
-                                selectionMode = shareSelectionActive,
-                                selectedMessageIds = selectedShareMessageIds,
-                                onToggleMessageSelection = { messageId ->
-                                    haptics.selection()
-                                    conversationInteraction.toggleShareMessage(messageId)
-                                },
-                                onMediaClick = { urls, index ->
-                                    // Open the viewer on the whole chat, not just the tapped message,
-                                    // so a swipe reaches every other image in the conversation.
-                                    val gallery = chatMediaGallery(displayMessagesState.value, context.filesDir)
-                                    val at = urls.getOrNull(index)?.let { gallery.indexOf(it) } ?: -1
-                                    if (at >= 0 && gallery.size > 1) onMediaClick(gallery, at)
-                                    else onMediaClick(urls, index)
-                                },
-                                onFileContentClick = onFileContentClick?.let { open ->
-                                    { name, content ->
-                                        open(name, content)
-                                    }
-                                },
-                                onPdfPagesClick = { pages, idx ->
-                                    onPdfPagesClick?.invoke(pages, idx)
-                                },
-                                thoughtExpandedStates = thoughtExpandedStates,
-                                contentPadding = PaddingValues(
-                                    start = 8.dp,
-                                    end = 8.dp,
-                                    top = 140.dp,
-                                    bottom = bottomBarHeight + shareSelectionBarSpace + messageToolsInset + 8.dp
+                                MessageList(
+                                    timeline = MessageTimeline(
+                                        conversationId = currentConversationId,
+                                        messages = StableMessageList(renderMessagesState.value),
+                                        authoritativeMessages = StableMessageList(displayMessagesState.value),
+                                        allMessages = StableMessageList(allMessagesState.value),
+                                        observeMessage = messageHydration.observeMessage,
+                                    ),
+                                    viewport = MessageViewport(
+                                        scrollCoordinator, navigation,
+                                        bottomBarHeight = bottomBarHeight + shareSelectionBarSpace + messageToolsInset,
+                                        contentPadding = PaddingValues(
+                                            start = 8.dp, end = 8.dp, top = 140.dp,
+                                            bottom = bottomBarHeight + shareSelectionBarSpace + messageToolsInset + 8.dp,
+                                        ),
+                                        follow = streamingFollowAvailability,
+                                        stickToBottom = stickToBottom && !navigation.seeking,
+                                        request = animatedScrollRequest?.takeIf { it.conversationId == currentConversationId },
+                                    ),
+                                    // Freeze only the open conversation, never a background generation.
+                                    run = MessageRun(
+                                        isLoading = isLoading,
+                                        isCompacting = isCompacting,
+                                        compactPreview = viewModel.compactUi.compactPreview,
+                                        isStopping = isStopping,
+                                        isSwitching = isSwitching,
+                                        streamingMessage = generationSnapshot.streamingMessage?.forDisplay(customProviders),
+                                        regenerationTransition = regenerationTransition,
+                                        onRegenerationFadeOutFinished = viewModel.regenerationTransitions::acknowledgeFade,
+                                    ),
+                                    style = MessageStyle(
+                                        visualizeContextRollout = visualizeContextRollout && contextProjectionReady,
+                                        toolCallDisplayMode = toolCallDisplayMode,
+                                        thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
+                                        autoExpandActiveGroup = autoExpandActiveGroup,
+                                        parseInlineDollarMath = parseInlineDollarMath,
+                                        autoWrapCodeBlocks = autoWrapCodeBlocks,
+                                        contextRetainedMessageIds = contextProjection.retainedMessageIds.orEmpty(),
+                                        modelAliases = StableModelAliases(modelAliases, modelProviderNames),
+                                        customProviders = customProviders,
+                                    ),
+                                    commands = MessageCommands.Local(
+                                        edit = { id, text ->
+                                            val accepted = viewModel.editMessage(id, text)
+                                            if (accepted) haptics.confirm()
+                                            accepted
+                                        },
+                                        switch = { parentId, currentMessageId, direction ->
+                                            haptics.selection()
+                                            viewModel.switchBranch(parentId, currentMessageId, direction)
+                                        },
+                                        regenerate = { id ->
+                                            val accepted = viewModel.regenerate(id)
+                                            if (accepted) haptics.confirm()
+                                            accepted
+                                        },
+                                        fork = { id -> pendingForkRequest = ForkConversationRequest(messageId = id) },
+                                        share = { id -> viewModel.shareGeneration(id) },
+                                        recompact = { id -> viewModel.compactUi.startRecompact(id) },
+                                        delete = { id, result ->
+                                            viewModel.deleteMessage(id, result) > 0
+                                        },
+                                        deleteConversation = { expectedIds, result ->
+                                            currentConversationId?.let { id ->
+                                                viewModel.deleteConversation(id, expectedIds, result)
+                                            } ?: false
+                                        },
+                                    ),
+                                    interaction = conversationInteraction,
+                                    media = MessageMedia(
+                                        open = { urls, index ->
+                                            // Open the viewer on the whole chat, not just the tapped message,
+                                            // so a swipe reaches every other image in the conversation.
+                                            val gallery = chatMediaGallery(displayMessagesState.value, context.filesDir)
+                                            val at = urls.getOrNull(index)?.let { gallery.indexOf(it) } ?: -1
+                                            if (at >= 0 && gallery.size > 1) onMediaClick(gallery, at)
+                                            else onMediaClick(urls, index)
+                                        },
+                                        file = onFileContentClick,
+                                        pdf = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
+                                    ),
+                                    thoughtExpandedStates = thoughtExpandedStates,
+                                    modifier = Modifier.align(Alignment.Center)
+                                        .fillMaxHeight().widthIn(max = 840.dp).fillMaxWidth()
+                                        .gradientBlur(
+                                            blurAtTopDp = if (blurEffectsEnabled) 8f else 0f,
+                                            blurAtBottomDp = 0f,
+                                            fadeHeightDp = 40f,
+                                            bottomOverlayHeight = bottomBarHeight + with(density) { outerSpacerHeightPx.toDp() } + 12.dp,
+                                        ),
                                 )
-                            )
                             }
                         } else if (targetShowLaunch) {
                             ChatWelcomeContent(
@@ -668,117 +635,86 @@ fun ChatApp(
             )
             MarkdownAudioOverlayHost(hidden = isExpanded)
 
-            com.newoether.agora.ui.chat.bottombar.ChatComposerWithVoiceChatHost(
-                modifier = Modifier.align(Alignment.BottomCenter), contentMaxWidth = 840.dp,
-                isExpanded = isExpanded, onCollapseExpanded = { isExpanded = false },
-                outerSpacerHeightPx = outerSpacerHeightPx, onBarHeightChanged = { bottomBarHeightPx = it },
-                composer = composer, composerOwnerId = composerOwnerId,
-                composerController = viewModel.conversationComposer,
-                submissionController = viewModel.conversationComposerSubmission,
-                composerSnapshot = composerSnapshot, pdfViewerSelection = pdfViewerSelection,
-                onTogglePdfSelection = onTogglePdfSelection,
-                onPdfPreviewSelect = { pages, idx -> onPdfPreviewSelect?.invoke(pages, idx) },
-                onInitPdfSelection = onInitPdfSelection, fullScreenViewerUrls = fullScreenViewerUrls,
-                onAllMediaClick = { urls, idx -> onMediaClick(urls, idx) },
-                onFileContentClick = { name, content -> viewModel.mediaPreview.showFile(name, content) },
-                onPdfPagesClick = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
+            val draft = remember(composerOwnerId, viewModel, composerSnapshot, composer) {
+                ComposerDraft(
+                    composerOwnerId, viewModel.conversationComposer,
+                    viewModel.conversationComposerSubmission, composerSnapshot, composer,
+                )
+            }
+            val editor = remember(textFieldState, inputFocusRequester, scrollCoordinator, isExpanded, isExpandAnimating) {
+                ComposerEditor(
+                    textFieldState, inputFocusRequester, scrollCoordinator::setComposerInputFocused,
+                    isExpanded, isExpandAnimating, setExpanded = { isExpanded = it },
+                )
+            }
+            val previews = ComposerPreviews(
+                media = onMediaClick,
+                file = { name, content -> viewModel.mediaPreview.showFile(name, content) },
+                pdf = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
+                pdfSelection = pdfViewerSelection,
+                togglePage = onTogglePdfSelection,
+                initializeSelection = onInitPdfSelection,
+                previewPage = onPdfPreviewSelect,
+                fullScreenUrls = fullScreenViewerUrls,
+            )
+            ChatComposerWithVoiceChatHost(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                editor = editor,
+                outerSpacerHeightPx = outerSpacerHeightPx,
+                onBarHeightChanged = { bottomBarHeightPx = it },
+                draft = draft,
+                previews = previews,
                 extraBackdrop = {
                     LoopStatusBackdrop(loop = currentLoop, isRunning = currentConversationId in runningLoopIds, onStop = { viewModel.stopCurrentLoop() })
                 },
                 voicePhaseLabelEnabled = voicePhaseLabelEnabled,
             ) { attachmentIngress, voiceChatEntry ->
-                ChatBottomBar(
-                        submissionController = viewModel.conversationComposerSubmission,
-                        composerOwnerId = composerOwnerId,
-                        composerController = viewModel.conversationComposer,
-                        composerSnapshot = composerSnapshot,
-                        onStopGeneration = {
-                            haptics.interrupt()
-                            viewModel.stopGeneration()
-                        },
-                        isLoading = isLoading,
-                        isCompacting = isCompacting,
-                        isSwitching = isSwitching,
-                        enabledModels = chatEnabledModels,
-                        selectedModel = selectedModel,
-                        modelAliases = chatModelAliases,
-                        modelProviderNames = modelProviderNames,
-                        customProviders = customProviders,
-                        providerOrder = providerList,
-                        codeExecutionEnabled = conversationControls.codeExecutionEnabled,
-                        googleSearchEnabled = conversationControls.googleSearchEnabled,
-                        thinkingEnabled = conversationControls.thinkingEnabled, thinkingLevel = conversationControls.thinkingLevel,
-                        thinkingBudgetEnabled = conversationControls.thinkingBudgetEnabled, thinkingBudgetTokens = conversationControls.thinkingBudgetTokens,
-                        openAiWebSearchAvailable = conversationControls.openAiWebSearchAvailable,
-                        openAiWebSearchEnabled = conversationControls.openAiWebSearchEnabled,
-                        onOpenAiWebSearchToggle = { enabled -> updateOpenAiNativeSearch(viewModel, conversationControls.settingsOwnerId, haptics, enabled) },
-                        openAiServiceTierAvailable = conversationControls.openAiServiceTierState.available,
-                        openAiServiceTierEnabled = conversationControls.openAiServiceTierState.enabled,
-                        openAiServiceTier = conversationControls.openAiServiceTierState.tier,
-                        onOpenAiServiceTierToggle = { enabled -> updateOpenAiConversationServiceTierEnabled(viewModel, conversationControls.settingsOwnerId, haptics, enabled) },
-                        onOpenAiServiceTierChange = { tier -> updateOpenAiConversationServiceTier(viewModel, conversationControls.settingsOwnerId, haptics, tier) },
-                        onCodeExecutionToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(codeExecutionEnabled = enabled) } },
-                        onGoogleSearchToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(googleSearchEnabled = enabled) } },
-                        onThinkingToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingEnabled = enabled) } },
-                        onThinkingLevelChange = { level -> viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingLevel = level) } },
-                        onThinkingBudgetEnabledChange = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingBudgetEnabled = enabled) } },
-                        onThinkingBudgetTokensChange = { tokens -> viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingBudgetTokens = tokens) } },
-                        webSearchEnabled = conversationControls.webSearchEnabled,
-                        onWebSearchToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(webSearchEnabled = enabled) } },
-                        shellEnabled = conversationControls.shellEnabled,
-                        onShellToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(shellEnabled = enabled) } },
-                        showLowContextMode = conversationControls.showLowContextMode,
-                        lowContextModeEnabled = conversationControls.lowContextModeEnabled,
-                        selectedModelToolIncapable = selectedModelToolIncapable,
-                        onLowContextModeToggle = { enabled ->
-                            haptics.toggle(enabled)
-                            viewModel.updateConversationSetting(conversationControls.settingsOwnerId) {
-                                it.copy(lowContextModeEnabled = enabled)
-                            }
-                        },
-                        // The model row owns its selection tick. Repeating it here produced the
-                        // previous double buzz for one physical tap.
-                        onModelSelect = { viewModel.setActiveModel(it) },
-                        onAllMediaClick = { urls, idx -> onMediaClick(urls, idx) },
-                        onFileContentClick = { name, content -> viewModel.mediaPreview.showFile(name, content) },
-                        modifier = Modifier,
-                        textFieldState = textFieldState,
-                        composerState = composer,
-                        focusRequester = inputFocusRequester,
-                        onInputFocusChanged = { focused ->
-                            scrollCoordinator.setComposerInputFocused(focused)
-                        },
-                        isExpanded = isExpanded,
-                        isExpandAnimating = isExpandAnimating,
-                        onCollapse = { isExpanded = false },
-                        onExpand = { isExpanded = true },
-                        showWebSearch = conversationControls.webSearchAvailable,
-                        showShell = shellDevices.any { it.enabled } && conversationControls.shellAvailable,
-                        onPdfPagesClick = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
-                        onPdfPreviewSelect = { pages, idx -> onPdfPreviewSelect?.invoke(pages, idx) },
-                        pdfViewerSelection = pdfViewerSelection,
-                        onTogglePdfSelection = onTogglePdfSelection,
-                        onInitPdfSelection = onInitPdfSelection,
-                        fullScreenViewerUrls = fullScreenViewerUrls,
-                        compactDefaultModel = compactModel,
-                        compactDefaultPrompt = compactPrompt,
-                        compactDefaultRetainCount = compactRetainCount,
-                        contextEstimatedTokens = contextUsage.estimatedTokenCount,
-                        contextTokenBudget = contextUsage.tokenBudget,
-                        contextCompactThresholdPercent = compactThresholdPercent,
-                        contextCompactEnabled = compactEnabled,
-                        contextSystemPromptTokens = contextUsage.systemPromptTokens,
-                        contextToolTokens = contextUsage.toolTokens,
-                        canCompact = currentConversationId != null && !isLoading && !isSwitching && !isStopping,
-                        onCompactClick = dialogState::showManualCompact,
-                        onAdvancedClick = dialogState::showAdvanced,
-                        onToolsClick = dialogState::showTools,
-                        queuedSends = queuedSends,
-                        onRemoveQueuedSend = viewModel::removeQueuedSend, onSendQueuedNow = viewModel::sendQueuedNow,
-                        isStopping = isStopping,
-                        attachmentIngress = attachmentIngress,
-                        voiceChatEntry = voiceChatEntry,
+                val run = ComposerRun(
+                    loading = isLoading, switching = isSwitching, stopping = isStopping,
+                    queued = queuedSends, removeQueued = viewModel::removeQueuedSend,
+                    sendQueued = viewModel::sendQueuedNow,
+                    stop = { haptics.interrupt(); viewModel.stopGeneration() },
+                )
+                val models = remember(
+                    selectedModel, chatEnabledModels, chatModelAliases, modelProviderNames, customProviders, providerList,
+                ) {
+                    ComposerModelCatalog(
+                        selectedModel, chatEnabledModels, chatModelAliases, modelProviderNames, customProviders, providerList,
                     )
+                }
+                val settings = remember(
+                    conversationControls, models, shellDevices, selectedModelToolIncapable, haptics, viewModel,
+                ) {
+                    ComposerSettingsEditor(
+                        conversationControls, models, shellDevices.any { it.enabled },
+                        !selectedModelToolIncapable, haptics, viewModel::updateConversationSetting,
+                    )
+                }
+                ChatBottomBar(
+                    draft, previews, editor, run, attachmentIngress, voiceChatEntry, settings,
+                    canCompact = run.canCompact(currentConversationId),
+                    isCompacting = isCompacting,
+                    onModelSelect = { viewModel.setActiveModel(it) },
+                    openDialog = { dialog ->
+                        when (dialog) {
+                            ComposerDialog.COMPACT -> dialogState.showManualCompact()
+                            ComposerDialog.ADVANCED -> dialogState.showAdvanced()
+                            ComposerDialog.TOOLS -> dialogState.showTools()
+                        }
+                    },
+                ) { expanded, show, dismiss ->
+                    ComposerContextIndicator(
+                        estimatedTokens = contextUsage.estimatedTokenCount,
+                        tokenBudget = contextUsage.tokenBudget,
+                        compactThresholdPercent = compactThresholdPercent,
+                        compactEnabled = compactEnabled,
+                        systemPromptTokens = contextUsage.systemPromptTokens,
+                        toolTokens = contextUsage.toolTokens,
+                        expanded = expanded,
+                        onClick = show,
+                        onDismissRequest = dismiss,
+                    )
+                }
             }
             }
         }

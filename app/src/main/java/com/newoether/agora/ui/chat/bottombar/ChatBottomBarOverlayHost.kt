@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,9 +22,6 @@ import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
 import com.newoether.agora.ui.theme.WithUiFontSize
 import com.newoether.agora.util.FileValidator
-import com.newoether.agora.viewmodel.ConversationComposerController
-import com.newoether.agora.viewmodel.ConversationComposerSnapshot
-import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -127,85 +123,6 @@ internal fun ComposerModelSheets(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ChatBottomBarOverlayHost(
-    showThinkingSheet: Boolean,
-    onDismissThinkingSheet: () -> Unit,
-    thinkingEnabled: Boolean,
-    thinkingLevel: String,
-    thinkingCapability: ModelThinkingCapability,
-    thinkingBudgetEnabled: Boolean,
-    thinkingBudgetTokens: Int,
-    onThinkingToggle: (Boolean) -> Unit,
-    onThinkingLevelChange: (String) -> Unit,
-    onThinkingBudgetEnabledChange: (Boolean) -> Unit,
-    onThinkingBudgetTokensChange: (Int) -> Unit,
-    showOpenAiServiceTierSheet: Boolean,
-    openAiServiceTierAvailable: Boolean,
-    onDismissOpenAiServiceTierSheet: () -> Unit,
-    openAiServiceTierEnabled: Boolean,
-    openAiServiceTier: String,
-    availableServiceTiers: List<String>,
-    onOpenAiServiceTierToggle: (Boolean) -> Unit,
-    onOpenAiServiceTierChange: (String) -> Unit,
-    internalCameraPath: String?,
-    internalCameraOwnerId: String?,
-    onInternalCameraCleared: () -> Unit,
-    composerOwnerId: String,
-    composerController: ConversationComposerController,
-    submissionController: ConversationComposerSubmissionController,
-    composerSnapshot: ConversationComposerSnapshot,
-    composer: ChatComposerState,
-    pdfViewerSelection: Set<Int>,
-    onTogglePdfSelection: ((Int) -> Unit)?,
-    onPdfPreviewSelect: ((List<String>, Int) -> Unit)?,
-    onInitPdfSelection: ((Set<Int>) -> Unit)? = null,
-    fullScreenViewerUrls: List<String>? = null,
-    /** Set false when the caller mounts [ChatAttachmentOverlayHost] directly outside the bar. */
-    includeAttachmentOverlays: Boolean = true,
-) {
-    ComposerModelSheets(
-        showThinkingSheet = showThinkingSheet,
-        onDismissThinkingSheet = onDismissThinkingSheet,
-        thinkingEnabled = thinkingEnabled,
-        thinkingLevel = thinkingLevel,
-        thinkingCapability = thinkingCapability,
-        thinkingBudgetEnabled = thinkingBudgetEnabled,
-        thinkingBudgetTokens = thinkingBudgetTokens,
-        onThinkingToggle = onThinkingToggle,
-        onThinkingLevelChange = onThinkingLevelChange,
-        onThinkingBudgetEnabledChange = onThinkingBudgetEnabledChange,
-        onThinkingBudgetTokensChange = onThinkingBudgetTokensChange,
-        showOpenAiServiceTierSheet = showOpenAiServiceTierSheet,
-        openAiServiceTierAvailable = openAiServiceTierAvailable,
-        onDismissOpenAiServiceTierSheet = onDismissOpenAiServiceTierSheet,
-        openAiServiceTierEnabled = openAiServiceTierEnabled,
-        openAiServiceTier = openAiServiceTier,
-        availableServiceTiers = availableServiceTiers,
-        onOpenAiServiceTierToggle = onOpenAiServiceTierToggle,
-        onOpenAiServiceTierChange = onOpenAiServiceTierChange,
-    )
-
-    if (includeAttachmentOverlays) {
-        ChatAttachmentOverlayHost(
-            internalCameraPath = internalCameraPath,
-            internalCameraOwnerId = internalCameraOwnerId,
-            onInternalCameraCleared = onInternalCameraCleared,
-            composerOwnerId = composerOwnerId,
-            composerController = composerController,
-            submissionController = submissionController,
-            composerSnapshot = composerSnapshot,
-            composer = composer,
-            pdfViewerSelection = pdfViewerSelection,
-            onTogglePdfSelection = onTogglePdfSelection,
-            onPdfPreviewSelect = onPdfPreviewSelect,
-            onInitPdfSelection = onInitPdfSelection,
-            fullScreenViewerUrls = fullScreenViewerUrls,
-        )
-    }
-}
-
 /**
  * Attachment-specific dialogs (internal camera, unsupported file alert, PDF page picker, video
  * slicer). Hoisted outside [ChatComposerSurface] when Voice Chat is enabled so the Voice Chat `+`
@@ -213,29 +130,18 @@ internal fun ChatBottomBarOverlayHost(
  */
 @Composable
 internal fun ChatAttachmentOverlayHost(
-    internalCameraPath: String?,
-    internalCameraOwnerId: String?,
-    onInternalCameraCleared: () -> Unit,
-    composerOwnerId: String,
-    composerController: ConversationComposerController,
-    submissionController: ConversationComposerSubmissionController,
-    composerSnapshot: ConversationComposerSnapshot,
-    composer: ChatComposerState,
-    pdfViewerSelection: Set<Int>,
-    onTogglePdfSelection: ((Int) -> Unit)?,
-    onPdfPreviewSelect: ((List<String>, Int) -> Unit)?,
-    onInitPdfSelection: ((Set<Int>) -> Unit)? = null,
-    fullScreenViewerUrls: List<String>? = null,
+    draft: ComposerDraft,
+    ingress: ComposerAttachmentIngress,
+    previews: ComposerPreviews,
 ) {
     val scope = rememberCoroutineScope()
-    val submissionState = androidx.compose.runtime.remember(submissionController, composerOwnerId) {
-        submissionController.observeState(composerOwnerId)
-    }
-    androidx.compose.runtime.DisposableEffect(submissionController, composerOwnerId) {
-        onDispose { submissionController.releaseState(composerOwnerId) }
-    }
-    val submission = submissionState.collectAsState().value
-
+    val composer = draft.dialogs
+    val composerOwnerId = draft.ownerId
+    val composerController = draft.controller
+    val submissionController = draft.submissions
+    val composerSnapshot = draft.snapshot
+    val submission = draft.observeSubmission()
+    val fullScreenViewerUrls = previews.fullScreenUrls
     androidx.compose.runtime.LaunchedEffect(fullScreenViewerUrls) {
         if (
             fullScreenViewerUrls == null &&
@@ -274,7 +180,7 @@ internal fun ChatAttachmentOverlayHost(
                 composer.pendingPdfOwnerId = composerOwnerId
                 composer.pendingPdfAttachmentId = attachment.localId
                 composer.showPdfPageDialog = true
-                onInitPdfSelection?.invoke((0 until minOf(attachment.pageCount ?: 0, 5)).toSet())
+                previews.initializeSelection?.invoke((0 until minOf(attachment.pageCount ?: 0, 5)).toSet())
             }
         }
         if (composer.pendingVideoOwnerId != null && composer.pendingVideoOwnerId != composerOwnerId) {
@@ -348,62 +254,7 @@ internal fun ChatAttachmentOverlayHost(
         }
     }
 
-    if (internalCameraPath != null && internalCameraOwnerId != null) {
-        InternalCameraCaptureDialog(
-            targetPath = internalCameraPath,
-            onCaptured = {
-                onInternalCameraCleared()
-                composer.completeCameraCapture(
-                    internalCameraOwnerId,
-                    composerController,
-                    submissionController,
-                    internalCameraPath,
-                    captured = true,
-                )
-            },
-            onCancelled = {
-                onInternalCameraCleared()
-                composer.completeCameraCapture(
-                    internalCameraOwnerId,
-                    composerController,
-                    submissionController,
-                    internalCameraPath,
-                    captured = false,
-                )
-            },
-            onFailure = {
-                onInternalCameraCleared()
-                composer.completeCameraCapture(
-                    internalCameraOwnerId,
-                    composerController,
-                    submissionController,
-                    internalCameraPath,
-                    captured = false,
-                )
-                composer.reportCameraPreparationFailure()
-            },
-        )
-    }
-
-    if (composer.rejectedMessage != null) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { composer.rejectedMessage = null },
-            title = {
-                WithUiFontSize {
-                    Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold)
-                }
-            },
-            text = { WithUiFontSize { Text(composer.rejectedMessage!!) } },
-            confirmButton = {
-                WithUiFontSize {
-                    TextButton(onClick = { composer.rejectedMessage = null }) {
-                        Text(stringResource(R.string.provider_close))
-                    }
-                }
-            },
-        )
-    }
+    CameraAndImportDialogs(ingress, draft)
 
     val pendingPdf = composerSnapshot.attachments.firstOrNull { attachment ->
         attachment.localId == composer.pendingPdfAttachmentId
@@ -418,19 +269,13 @@ internal fun ChatAttachmentOverlayHost(
             isLoading = renderedPaths.size < totalPages && totalPages <= com.newoether.agora.viewmodel.PDF_EAGER_PAGES,
             thumbnailSource = pendingPdf.draftOriginal ?: pendingPdf.localPath,
             renderProgress = progress,
-            selectedPages = pdfViewerSelection,
-            onTogglePage = { onTogglePdfSelection?.invoke(it) },
-            onSelectAll = { select ->
-                onTogglePdfSelection?.let { toggle ->
-                    (0 until totalPages.coerceAtLeast(1)).forEach { index ->
-                        if ((index in pdfViewerSelection) != select) toggle(index)
-                    }
-                }
-            },
+            selectedPages = previews.pdfSelection,
+            onTogglePage = { previews.togglePage?.invoke(it) },
+            onSelectAll = { select -> previews.selectAllPages(totalPages, select) },
             onPreviewPage = { index ->
                 composer.showPdfPageDialog = false
                 composer.pdfDialogHiddenForPreview = true
-                onPdfPreviewSelect?.invoke(renderedPaths, index)
+                previews.previewPage?.invoke(renderedPaths, index)
             },
             onConfirm = { selection -> configurePdf(pendingPdf, selection.selectedPages) },
             onDismiss = { removePending(pendingPdf, pdf = true) },
@@ -470,6 +315,48 @@ internal fun ChatAttachmentOverlayHost(
                 }
             },
             onDismiss = { removePending(pendingVideo, pdf = false) },
+        )
+    }
+}
+
+@Composable
+private fun CameraAndImportDialogs(ingress: ComposerAttachmentIngress, draft: ComposerDraft) {
+    val composer = draft.dialogs
+    val path = ingress.internalCameraPath
+    val owner = ingress.internalCameraOwnerId
+    if (path != null && owner != null) {
+        fun finish(captured: Boolean) {
+            ingress.clearInternalCamera()
+            composer.completeCameraCapture(owner, draft.controller, draft.submissions, path, captured)
+        }
+        InternalCameraCaptureDialog(
+            targetPath = path,
+            onCaptured = { finish(true) },
+            onCancelled = { finish(false) },
+            onFailure = {
+                finish(false)
+                composer.reportCameraPreparationFailure()
+            },
+        )
+    }
+
+    if (composer.rejectedMessage != null) {
+        AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            onDismissRequest = { composer.rejectedMessage = null },
+            title = {
+                WithUiFontSize {
+                    Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold)
+                }
+            },
+            text = { WithUiFontSize { Text(composer.rejectedMessage!!) } },
+            confirmButton = {
+                WithUiFontSize {
+                    TextButton(onClick = { composer.rejectedMessage = null }) {
+                        Text(stringResource(R.string.provider_close))
+                    }
+                }
+            },
         )
     }
 }

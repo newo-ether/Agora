@@ -2,7 +2,6 @@ package com.newoether.agora.ui.chat
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -76,15 +75,16 @@ class MessageListDisclosureMotionTest {
             CompositionLocalProvider(LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = false)) {
                 MaterialTheme {
                     Box(Modifier.width(360.dp).height(800.dp).testTag("disclosure-list")) {
+                        val scroll = rememberChatScrollCoordinator("disclosure-owner", 0, state)
+                        scroll.recordViewportHeight(800)
                         MessageList(
-                            messages = StableMessageList(rows),
-                            conversationId = "disclosure-owner",
+                            timeline = MessageTimeline(
+                                "disclosure-owner", StableMessageList(rows),
+                                initialMessage = { id -> rows.firstOrNull { it.id == id } },
+                                observeMessage = { id -> flowOf(rows.firstOrNull { it.id == id }) },
+                            ),
+                            viewport = MessageViewport(scroll),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(8.dp),
-                            state = state,
-                            viewportHeight = 800,
-                            initialMessage = { id -> rows.firstOrNull { it.id == id } },
-                            observeMessage = { id -> flowOf(rows.firstOrNull { it.id == id }) },
                         )
                     }
                 }

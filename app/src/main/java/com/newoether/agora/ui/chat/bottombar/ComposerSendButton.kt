@@ -26,12 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.ui.chat.message.COMPOSER_ICON_CROSSFADE_DURATION_MS
 import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
-import com.newoether.agora.viewmodel.ConversationComposerSnapshot
-import com.newoether.agora.viewmodel.ConversationComposerSubmissionController
 import com.newoether.agora.viewmodel.ConversationComposerSubmissionSnapshot
 
 private enum class ComposerActionIcon {
@@ -39,19 +36,6 @@ private enum class ComposerActionIcon {
     STOP,
     VOICE,
     SEND,
-}
-
-internal fun composerSendActionEnabled(
-    submission: ConversationComposerSubmissionSnapshot,
-    isSwitching: Boolean,
-    isStopping: Boolean,
-    showStop: Boolean,
-    canSend: Boolean,
-    canSendQueued: Boolean = false,
-): Boolean = when {
-    isSwitching || isStopping || submission.isSubmitting || submission.isAcceptedPendingClear -> false
-    submission.isWaiting -> true
-    else -> showStop || canSend || canSendQueued
 }
 
 /** State handed to the send button while a voice capture owns the composer. */
@@ -72,97 +56,53 @@ internal data class ComposerVoiceChatEntry(
 @Composable
 internal fun ComposerSendButton(
     textFieldState: TextFieldState,
-    ownerId: String,
-    snapshot: ConversationComposerSnapshot,
-    submissionController: ConversationComposerSubmissionController,
+    draft: ComposerDraft,
+    run: ComposerRun,
     submission: ConversationComposerSubmissionSnapshot,
-    isLoading: Boolean,
-    isSwitching: Boolean,
-    isStopping: Boolean = false,
-    isModelValid: Boolean,
-    hasQueuedSends: Boolean = false,
-    onSendQueued: () -> Unit = {},
-    onStopGeneration: () -> Unit,
+    modelReady: Boolean,
     onCollapse: () -> Unit,
-    /** Replaces the button's own state while recording; null leaves the normal behaviour intact. */
-    voiceAction: ComposerVoiceSendAction? = null,
-    /** Replaces the idle disabled send button with an active Voice Chat button when configured. */
-    voiceChatEntry: ComposerVoiceChatEntry? = null,
+    voiceAction: ComposerVoiceSendAction?,
+    voiceChatEntry: ComposerVoiceChatEntry,
 ) {
     val haptics = LocalAgoraHaptics.current
-
-    val textIsEmpty = textFieldState.text.isBlank()
-    val attachmentsIsEmpty = snapshot.attachments.isEmpty()
-    val showStop = isLoading && !isStopping && textIsEmpty && attachmentsIsEmpty
-    val canSend = snapshot.loaded &&
-        (textFieldState.text.isNotBlank() || snapshot.attachments.isNotEmpty()) &&
-        isModelValid && !isSwitching && !isStopping && !submission.isFrozen
-    // Idle with a non-empty queue: the button sends the queue instead of staying dead, so a batch
-    // left behind by a failed drain can be delivered without typing a new message.
-    val canSendQueued = hasQueuedSends && !isLoading && !isSwitching && !isStopping &&
-        textIsEmpty && attachmentsIsEmpty && isModelValid && !submission.isFrozen
-    val voiceChatConnecting = voiceAction == null && voiceChatEntry?.isConnecting == true
-    val showVoiceChat = voiceAction == null &&
-        !voiceChatConnecting &&
-        voiceChatEntry?.isAvailable == true &&
-        snapshot.loaded &&
-        textIsEmpty &&
-        attachmentsIsEmpty &&
-        !isLoading &&
-        !isStopping &&
-        !isSwitching &&
-        !hasQueuedSends &&
-        !submission.isFrozen &&
-        isModelValid
-    val isActionable = if (voiceChatConnecting) {
-        false
-    } else if (showVoiceChat) {
-        true
-    } else {
-        composerSendActionEnabled(
-            submission = submission,
-            isSwitching = isSwitching,
-            isStopping = isStopping,
-            showStop = showStop,
-            canSend = canSend,
-            canSendQueued = canSendQueued,
-        )
-    }
+    val empty = textFieldState.text.isBlank() && draft.snapshot.attachments.isEmpty()
+    val connecting = voiceAction == null && voiceChatEntry.isConnecting
+    val action = run.action(
+        empty = empty,
+        loaded = draft.snapshot.loaded,
+        modelReady = modelReady,
+        submission = submission,
+        voiceAvailable = voiceAction == null && voiceChatEntry.isAvailable,
+        voiceConnecting = connecting,
+    )
     val sendClick: () -> Unit = {
-        if (isActionable) {
-            when {
-                showVoiceChat -> {
-                    haptics.selection()
-                    if (voiceChatEntry.isExpanded) {
-                        onCollapse()
-                    }
-                    voiceChatEntry.onStart()
-                }
-                submission.isWaiting -> {
-                    haptics.selection()
-                    submissionController.cancelWaiting(ownerId)
-                }
-                showStop -> onStopGeneration()
-                canSend -> submissionController.submit(
-                    ownerId = ownerId,
-                    text = textFieldState.text.toString(),
-                    attachmentIds = snapshot.attachments.map(SelectedAttachment::localId),
-                )
-                canSendQueued -> {
-                    haptics.selection()
-                    onSendQueued()
-                }
+        when (action) {
+            ComposerAction.VOICE -> {
+                haptics.selection()
+                if (voiceChatEntry.isExpanded) onCollapse()
+                voiceChatEntry.onStart()
             }
+            ComposerAction.CANCEL_WAIT -> {
+                haptics.selection()
+                draft.submissions.cancelWaiting(draft.ownerId)
+            }
+            ComposerAction.STOP -> run.stop()
+            ComposerAction.SEND -> draft.submit(textFieldState)
+            ComposerAction.DRAIN -> {
+                haptics.selection()
+                run.sendQueued()
+            }
+            ComposerAction.NONE -> Unit
         }
     }
     // One visual call site for both paths. Branching into a second ComposerSendButton call would
     // rebuild the node whenever voice input takes over, and the colour animation would restart
     // from its target instead of fading.
     ComposerSendButton(
-        isActionable = voiceAction?.isActionable ?: isActionable,
-        isBusy = voiceAction?.isBusy ?: (voiceChatConnecting || isStopping || submission.isFrozen),
-        showStop = voiceAction == null && showStop,
-        showVoice = showVoiceChat,
+        isActionable = voiceAction?.isActionable ?: (action != ComposerAction.NONE),
+        isBusy = voiceAction?.isBusy ?: (connecting || run.stopping || submission.isFrozen),
+        showStop = voiceAction == null && run.loading && !run.stopping && empty,
+        showVoice = action == ComposerAction.VOICE,
         onClick = voiceAction?.onClick ?: sendClick,
     )
 }

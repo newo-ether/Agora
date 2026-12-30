@@ -50,19 +50,18 @@ class RemoteSearchViewportTest {
             interaction = rememberConversationInteractionState("owner", messageState, state,
                 searchAllMessages = all)
             MaterialTheme {
+                val scroll = rememberChatScrollCoordinator("owner", 0, state)
+                scroll.recordViewportHeight(500)
                 MessageList(
-                    messages = StableMessageList(rows),
-                    conversationId = "owner",
+                    timeline = MessageTimeline(
+                        "owner", StableMessageList(rows),
+                        initialMessage = { id -> rows.firstOrNull { it.id == id } },
+                        observeMessage = { id -> flowOf(rows.firstOrNull { it.id == id }) },
+                    ),
+                    viewport = MessageViewport(scroll),
                     modifier = Modifier.width(360.dp).height(500.dp),
-                    state = state,
-                    viewportHeight = 500,
-                    initialMessage = { id -> rows.firstOrNull { it.id == id } },
-                    observeMessage = { id -> flowOf(rows.firstOrNull { it.id == id }) },
-                    searchQuery = interaction.searchQuery,
-                    activeSearchMatch = interaction.searchMatches.getOrNull(interaction.searchMatchIndex),
-                    searchScrollRequestKey = interaction.searchScrollRequestKey,
-                    onSearchMatchDistance = interaction::recordSearchMatchDistance,
-                    onSearchTurnsChanged = interaction::recordSearchTurns,
+                    commands = MessageCommands.Remote(null),
+                    interaction = interaction,
                 )
             }
         }

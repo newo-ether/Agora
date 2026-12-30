@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
+import com.newoether.agora.ui.chat.MessageRowActions
+import com.newoether.agora.ui.chat.MessageStyle
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
@@ -71,11 +73,11 @@ class AssistantMessageLayoutRegressionTest {
                     Box(Modifier.width(360.dp).testTag("message")) {
                         MessageItem(
                             message = message,
-                            onEdit = { _, _ -> },
-                            segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
-                            toolCallDisplayMode = mode,
-                            thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
-                            presentation = RunMessagePresentation(),
+                            actions = MessageRowActions(message, RunMessagePresentation()),
+                            style = MessageStyle(
+                                toolCallDisplayMode = mode,
+                                thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
+                            ),
                         )
                     }
                 }
@@ -117,15 +119,14 @@ class AssistantMessageLayoutRegressionTest {
                 LocalAgoraMotionPolicy provides AgoraMotionPolicy(reduceMotion = true),
             ) {
                 AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale, codeBlockFontSizeSp = codeSize) {
-                    val registry = remember { SegmentAppearanceRegistry() }
                     Column {
                         Text("App label")
-                        MessageItem(user, { _, _ -> }, registry, presentation = RunMessagePresentation(
+                        MessageItem(user, MessageRowActions(user, RunMessagePresentation(
                             showBranchSelector = true, totalBranches = 2,
-                        ))
-                        MessageItem(assistant, { _, _ -> }, registry, presentation = RunMessagePresentation(
+                        )))
+                        MessageItem(assistant, MessageRowActions(assistant, RunMessagePresentation(
                             showActions = true, copyText = assistant.text, showBranchSelector = true, totalBranches = 3,
-                        ))
+                        )))
                         WithChatFontSize {
                             MarkdownHtmlPreviewCard(link = "/storage/emulated/0/Download/missing.html")
                         }
@@ -200,11 +201,11 @@ class AssistantMessageLayoutRegressionTest {
                             Box(Modifier.testTag(mode)) {
                                 MessageItem(
                                     message = message,
-                                    onEdit = { _, _ -> },
-                                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
-                                    toolCallDisplayMode = mode,
-                                    thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
-                                    presentation = RunMessagePresentation(),
+                                    actions = MessageRowActions(message, RunMessagePresentation()),
+                                    style = MessageStyle(
+                                        toolCallDisplayMode = mode,
+                                        thinkingSegmentDisplayMode = ThinkingSegmentDisplayModes.CARD,
+                                    ),
                                 )
                             }
                         }
@@ -246,10 +247,8 @@ class AssistantMessageLayoutRegressionTest {
             AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
                 MessageItem(
                     message = message,
-                    onEdit = { _, _ -> },
-                    segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
-                    isEditing = true,
-                    userBubbleSizeAnimationReady = false,
+                    editor = rememberMessageEditor().apply { start(message.id) },
+                    layout = MessageRowLayout(userBubbleSizeAnimationReady = false),
                 )
             }
         }
@@ -277,7 +276,7 @@ class AssistantMessageLayoutRegressionTest {
         val message = ChatMessage(id = "delete", text = "Delete this", participant = Participant.USER)
         compose.setContent {
             AgoraTheme(uiFontScalePercent = uiScale, chatFontScalePercent = chatScale) {
-                MessageItem(message, { _, _ -> }, remember { SegmentAppearanceRegistry() })
+                MessageItem(message)
             }
         }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))

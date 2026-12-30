@@ -21,7 +21,11 @@ the maintained contract. Run `./development/verify-docs.ps1` from the root.
 
 ## Choose a feature contract
 
-Consult the [module registry](#7-module-contract-registry) and the [chat presentation example](chat-presentation-boundary.md).
+Use the [module registry](#7-module-contract-registry) and the
+[interface guide](interfaces.md) to find the responsible owner. Changes to
+queue admission, retry or recovery start with the
+[shared runtime contracts](interfaces.md#shared-runtime-contracts) and
+[Android reference scenarios](agent-loop-parity.md#alignment-with-android).
 
 ## 1. Authority and update rule
 
@@ -188,6 +192,10 @@ apply across those build boundaries.
 
 | Scope | Required module contract |
 |---|---|
+| Draft, model menus, voice and attachment handoff | [Local composer](composer-boundary.md) |
+| Local and Remote timeline, message permissions, editing and navigation | [Chat presentation](chat-presentation-boundary.md) |
+| Browser controls for an existing conversation | [WebUI sync](webui-chat-sync.md) and [application UI](application-ui.md#existing-chat-sync-in-webui) |
+| Browser detail freshness, hit testing and performance | [Long browser traces](webui-long-traces.md) |
 | Cross-device history and replica convergence | [cross-device-sync.md](cross-device-sync.md) |
 | CRDT sync for System Prompts, Skills, saved Memory and Active Memory | [Library integration](cross-device-sync.md#library-integration) |
 | External agent devices, existing sessions, independent Remote transport and shared chat presentation | [remote-sessions.md](remote-sessions.md) |
@@ -197,7 +205,7 @@ apply across those build boundaries.
 | Alarm delivery, task edits, worker cancellation and import exclusion | [Scheduled work](message-generation.md#scheduled-work-and-restore) |
 | Automatic model context lookup, conversation budgets and model-window editing | [model-context.md](model-context.md) |
 | Native and browser sandboxed HTML code-fence previews, static resource capabilities and transparent template guidance | [interactive-html.md](interactive-html.md) |
-| Shared streaming Markdown, timeline/detail rendering, selection, media loading, and generation motion | [streaming-markdown.md](streaming-markdown.md) |
+| Shared streaming Markdown, timeline/detail rendering, selection, media loading, and generation motion | [Streaming Markdown](streaming-markdown.md) and [long mixed messages](compose-long-traces.md) |
 | Provider-hosted output, OpenAI-compatible request controls, thinking, service tier, and hosted tools | [provider-output.md](provider-output.md) |
 | Embedded llama.cpp FIFO admission, Chat/Embedding residency, identity switching, Stop, or idle offload | [local-model-runtime.md](local-model-runtime.md) |
 | Speech, playback, screen capture, Shell approvals, durable jobs and sandbox capability boundaries | [platform-resources.md](platform-resources.md) |

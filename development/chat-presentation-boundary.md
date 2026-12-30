@@ -42,6 +42,30 @@ and [citations](citations.md). This contract owns their Android integration.
   available and never issues a second request. Local mutations retain their
   existing ViewModel and repository transaction boundaries.
 
+## List and row ownership
+
+* Both hosts supply a `MessageTimeline` for the same owner. Visible stubs define
+  the page, authoritative rows supply details, and the full tree supplies branch
+  and deletion scope. Subscribe only to composed rows. The active stream wins
+  over either cache and keeps its renderer when a queued user row appears.
+* `MessageRun` projects the open generation and Compact preview onto a row.
+  `MessageStyle` controls provider labels, Markdown and disclosure. Neither
+  starts jobs. Use `MessageCommands.Local` for local actions and
+  `MessageCommands.Remote` even when a frame has no binding. Local branch
+  switches use the anchor and parent. Remote switches use the visible ID and
+  sharing uses the hydrated row. Keep the live grant checks in Remote control.
+* `MessageViewport` uses one host scroll coordinator for position, hydration,
+  entrance and streaming follow. Feed the existing conversation interaction
+  projection to the list. Search moves on the active match key locally and
+  only on an explicit request on Remote. Appending a page or refreshing a
+  payload must not restart a seek. Retain the same gesture anchor over the
+  two-frame measurement handoff.
+* `MessageItem` receives resolved row state, gestures and rendering policy.
+  Retained exit rows preserve their actions visually but cannot start an edit
+  or toggle selection. Editing is single-flight for a conversation. Cancellation
+  releases pending state. Acceptance closes only the same editor revision,
+  so reopening the same message cannot lose a newer draft to a late response.
+
 ## Integration and verification
 
 `RemoteConversation` supplies the binding and excludes outgoing frames.
@@ -51,6 +75,9 @@ ViewModel, native command strings, session, transport or repository. Keep scroll
 focus, animations, edit text and confirmation UI in Compose. Never hydrate
 offscreen messages to prepare the action row.
 
+Exercise the command split, withheld binding, Compact preview and editor races
+in `MessageRowActionsTest`. Use `MessageListViewportTest`,
+`MessageListDisclosureMotionTest` and `RemoteSearchViewportTest` for positioning.
 Exercise local multi-row generations, hydrated Copy, selection, read-only
 fallbacks and external branch positions in projection tests. Exercise stale
 and absent grants, busy and offline snapshots, changed owners, fork confirmation

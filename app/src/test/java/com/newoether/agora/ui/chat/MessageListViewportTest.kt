@@ -42,15 +42,15 @@ class MessageListViewportTest {
         val state = LazyListState(12, 17)
         compose.setContent {
             MaterialTheme {
+                val scroll = rememberChatScrollCoordinator("reader", 0, state)
                 MessageList(
-                    messages = StableMessageList(rows.value),
-                    conversationId = "reader",
+                    timeline = MessageTimeline(
+                        "reader", StableMessageList(rows.value),
+                        observeMessage = { bodies.getValue(it) },
+                    ),
+                    viewport = MessageViewport(scroll),
                     modifier = Modifier.size(320.dp, 400.dp),
-                    state = state,
-                    observeMessage = { bodies.getValue(it) },
-                    isLoading = tail.value != null,
-                    streamingMessage = tail.value,
-                    streamingAutoFollowEnabled = false,
+                    run = MessageRun(isLoading = tail.value != null, streamingMessage = tail.value),
                 )
             }
         }
@@ -90,11 +90,14 @@ class MessageListViewportTest {
         compose.setContent {
             scope = androidx.compose.runtime.rememberCoroutineScope()
             MaterialTheme {
+                val scroll = rememberChatScrollCoordinator("navigate", 0, state)
                 MessageList(
-                    messages = StableMessageList(rows), navigation = nav,
-                    conversationId = "navigate", modifier = Modifier.size(320.dp, 400.dp),
-                    state = state, initialMessage = { id -> rows.first { it.id == id } },
-                    streamingAutoFollowEnabled = false,
+                    timeline = MessageTimeline(
+                        "navigate", StableMessageList(rows),
+                        initialMessage = { id -> rows.first { it.id == id } },
+                    ),
+                    viewport = MessageViewport(scroll, nav),
+                    modifier = Modifier.size(320.dp, 400.dp),
                 )
             }
         }

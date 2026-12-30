@@ -380,9 +380,7 @@ class AutomaticUserMessageBubbleTest {
         content {
             MessageItem(
                 message = message(completion(), raw),
-                onEdit = { _, _ -> },
-                segmentAppearanceRegistry = remember { SegmentAppearanceRegistry() },
-                userBubbleSizeAnimationReady = false,
+                layout = MessageRowLayout(userBubbleSizeAnimationReady = false),
             )
         }
         compose.onNodeWithText(raw, useUnmergedTree = true).assertDoesNotExist()

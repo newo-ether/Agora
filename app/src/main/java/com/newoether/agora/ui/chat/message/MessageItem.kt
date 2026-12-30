@@ -6,67 +6,55 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.input.*
-
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
-
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.forDisplay
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.MessagePermissions
-import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.MessageSource
 import com.newoether.agora.model.MessageStatus
-import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.Participant
-import com.newoether.agora.model.StableModelAliases
-import com.newoether.agora.model.ToolCallDisplayModes
-import com.newoether.agora.model.ThinkingSegmentDisplayModes
-import com.newoether.agora.ui.chat.ConversationSearchMatch
-import com.newoether.agora.ui.chat.conversationSearchMatchRanges
+import com.newoether.agora.model.isContextCompact
+import com.newoether.agora.ui.chat.MessageEditor
+import com.newoether.agora.ui.chat.MessageMedia
+import com.newoether.agora.ui.chat.MessageRowActions
+import com.newoether.agora.ui.chat.MessageStyle
 import com.newoether.agora.ui.chat.deletionRemovesEntireConversation
 import com.newoether.agora.ui.common.LocalAgoraHaptics
-import com.newoether.agora.ui.components.*
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.mikepenz.markdown.compose.components.markdownComponents
-import kotlinx.coroutines.flow.StateFlow
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-
-
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 
 internal data class PendingMessageDeletion(
     val targetMessageId: String,
@@ -102,67 +90,28 @@ internal fun contextCompactPillPresentation(status: MessageStatus): ContextCompa
 @Composable
 internal fun MessageItem(
     message: ChatMessage,
-    onEdit: (String, String) -> Unit,
-    segmentAppearanceRegistry: SegmentAppearanceRegistry,
+    actions: MessageRowActions = MessageRowActions(message),
+    editor: MessageEditor = rememberMessageEditor(),
+    status: MessageRowStatus = MessageRowStatus(),
+    layout: MessageRowLayout = MessageRowLayout(),
+    style: MessageStyle = MessageStyle(),
+    disclosures: MessageDisclosures = remember {
+        MessageDisclosures(SegmentAppearanceRegistry(), GroupedSegmentAutoExpansionController(), mutableStateMapOf()) { _, _, _ -> }
+    },
+    selection: MessageRowSelection = MessageRowSelection(),
+    media: MessageMedia = MessageMedia(),
+    highlights: MessageHighlights = MessageHighlights(),
     modifier: Modifier = Modifier,
-    animateEntrance: Boolean = false,
-    outerPadding: PaddingValues = PaddingValues(vertical = 8.dp),
-    includeAssistantOuterSpacing: Boolean = true,
-    isStreaming: Boolean = false,
-    liveCompactPreview: StateFlow<String>? = null,
-    isLoading: Boolean = false,
-    isStopping: Boolean = false,
-    compactActionsEnabled: Boolean = true,
-    isRegenerationExiting: Boolean = false,
-    isEditingAllowed: Boolean = true,
-    isEditing: Boolean = false,
-    userBubbleSizeAnimationReady: Boolean = true,
-    isSwitching: Boolean = false,
-    isInContext: Boolean = false,
-    modelAliases: StableModelAliases = StableModelAliases(),
-    customProviders: List<com.newoether.agora.data.CustomProviderConfig> = emptyList(),
-    visualizeContextRollout: Boolean = false,
-    toolCallDisplayMode: String = ToolCallDisplayModes.DEFAULT,
-    thinkingSegmentDisplayMode: String = ThinkingSegmentDisplayModes.DEFAULT,
-    autoExpandActiveGroup: Boolean = true,
-
-    parseInlineDollarMath: Boolean = false,
-    autoWrapCodeBlocks: Boolean = true,
-    groupedSegmentAutoExpansionController: GroupedSegmentAutoExpansionController =
-        remember { GroupedSegmentAutoExpansionController() },
-    onStartEdit: () -> Unit = {},
-    onCancelEdit: () -> Unit = {},
-    presentation: RunMessagePresentation = RunMessagePresentation(showActions = true, copyText = message.text),
-    permissions: MessagePermissions? = null,
-    onSwitchBranch: (Int) -> Unit = {},
-    onRegenerate: (String) -> Boolean = { false },
-    onFork: (String) -> Unit = {},
-    onShare: (String) -> Unit = {},
-    conversationId: String? = null,
-    conversationMessages: () -> List<ChatMessage> = { emptyList() },
-    onRecompact: (String) -> Unit = {},
-    onDelete: (String, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
-    onDeleteConversation: (Set<String>, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
-    onMediaClick: (List<String>, Int) -> Unit = { _, _ -> },
-    onFileContentClick: ((fileName: String, content: String) -> Unit)? = null,
-    onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
-    onSegmentDetailRequest: (ChatMessage, List<Int>, Boolean) -> Unit = { _, _, _ -> },
-    onHeightChanged: (Int) -> Unit = {},
-    navigationHighlight: Boolean = false,
-    searchQuery: String = "",
-    activeSearchMatch: ConversationSearchMatch? = null,
-    onSearchMatchPosition: (
-        key: String,
-        measurementEpoch: String?,
-        centerYInRoot: Float,
-    ) -> Unit = { _, _, _ -> },
-    selectionMode: Boolean = false,
-    selected: Boolean = false,
-    onToggleSelection: () -> Unit = {},
-    onLayoutMutationStarted: (String) -> Unit = {},
-    onLayoutMutationSettled: (String) -> Unit = {},
-    thoughtExpandedStates: SnapshotStateMap<String, Boolean> = remember { mutableStateMapOf() }
 ) {
+    val presentation = actions.presentation
+    val permissions = actions.permissions
+    val customProviders = style.customProviders
+    val modelAliases = style.modelAliases
+    val selectionMode = selection.active
+    val isEditing = editor.editingId == message.id
+    val isEditingAllowed = permissions?.pending != true && !status.retainedExit && !selectionMode &&
+        (editor.editingId == null || isEditing) && !status.loading
+    val isLoading = status.loading || editor.pendingId == message.id
     val unansweredLabel = stringResource(R.string.message_source_unanswered)
     val displayMessage = remember(message, customProviders, unansweredLabel) {
         message.forDisplay(customProviders).withAskUserDisplayText(unansweredLabel)
@@ -177,21 +126,9 @@ internal fun MessageItem(
     }
     var showInfoDialog by remember { mutableStateOf(false) }
     var showUserTextSelection by remember(message.id) { mutableStateOf(false) }
-    var pendingDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
-    var confirmedDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
-    val onShowDelete = {
-        val deleteTargetMessageId = presentation.deleteTargetMessageId ?: message.id
-        pendingDelete = if (permissions != null) PendingMessageDeletion(deleteTargetMessageId, false, emptySet())
-        else PendingMessageDeletion(
-            messages = conversationMessages(),
-            targetMessageId = deleteTargetMessageId,
-            compactOnly = message.isContextCompact(),
-        )
-    }
+    val onShowDelete = rememberMessageDeletion(message, status.conversationId, actions)
     val desktopDetails = !selectionMode && permissions?.agoraDesktop == true
-    var showCompactDetail by remember(conversationId, message.id, desktopDetails) { mutableStateOf(false) }
-    val haptics = LocalAgoraHaptics.current
-    val motionPolicy = LocalAgoraMotionPolicy.current
+    var showCompactDetail by remember(status.conversationId, message.id, desktopDetails) { mutableStateOf(false) }
     val compactPresentation = contextCompactPillPresentation(message.status)
     val compactInProgress =
         message.isContextCompact() &&
@@ -207,6 +144,242 @@ internal fun MessageItem(
         )
     }
 
+    val backgroundColor = when (message.participant) {
+        Participant.USER -> MaterialTheme.colorScheme.primaryContainer
+        Participant.MODEL -> Color.Transparent
+        Participant.ERROR -> MaterialTheme.colorScheme.errorContainer
+    }
+
+    val textColor = when (message.participant) {
+        Participant.USER -> MaterialTheme.colorScheme.onPrimaryContainer
+        Participant.MODEL -> MaterialTheme.colorScheme.onSurface
+        Participant.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    }
+
+    val shape = when (message.participant) {
+        // Three matching large corners (27dp, capped at half the bubble's smaller side) and a 6dp tail;
+        // a single-line bubble reads as a capsule.
+        Participant.USER -> UserBubbleShape()
+        Participant.MODEL -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 20.dp)
+        Participant.ERROR -> RoundedCornerShape(12.dp)
+    }
+    val searchHighlight = highlights.highlight(displayMessage)
+    val markdownAssets = rememberChatMarkdownAssets(
+        textColor,
+        style.parseInlineDollarMath,
+        message.markdownImages,
+        media.open,
+        message.preparedMarkdown,
+        style.autoWrapCodeBlocks,
+        imageOwnerId = message.id,
+    )
+    val markdownRenderContext = markdownAssets.renderContext
+    val thoughtMarkdownRenderContext = markdownAssets.thoughtRenderContext
+
+    MessageFrame(displayMessage, shape, layout, selection, modifier, status.contextAlpha) { contextAlpha ->
+        if (message.isContextCompact()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(contextAlpha),
+                contentAlignment = Alignment.Center,
+            ) {
+                val showDetails = !selectionMode && (permissions == null || desktopDetails)
+                val enabled = status.compactActionsEnabled && !compactInProgress && permissions?.pending != true
+                ContextCompactPill(
+                    presentation = compactPresentation,
+                    actionsEnabled = enabled && permissions?.regenerate != false,
+                    deleteEnabled = enabled && permissions?.delete != false,
+                    actionRevision = permissions?.revision,
+                    showDetails = showDetails,
+                    onClick = if (showDetails) ({ showCompactDetail = true }) else null,
+                    onRecompact = actions::recompact,
+                    onDelete = onShowDelete,
+                )
+            }
+        } else if (message.participant == Participant.USER) {
+            UserMessageBubble(
+                message = displayMessage,
+                shape = shape,
+                backgroundColor = backgroundColor,
+                navigationHighlight = layout.navigationHighlight,
+                textColor = textColor,
+                contextAlpha = contextAlpha,
+                isEditing = isEditing,
+                sizeAnimationReady = layout.userBubbleSizeAnimationReady,
+                isLoading = isLoading || permissions?.pending == true,
+                isEditingAllowed = isEditingAllowed,
+                presentation = displayActions,
+                allowMutations = permissions?.edit != false,
+                allowDelete = permissions?.delete != false,
+                onEdit = { id, text ->
+                    if (!status.retainedExit) editor.submit(id, text, actions::edit)
+                },
+                onCancelEdit = editor::cancel,
+                onStartEdit = { if (!status.retainedExit) editor.start(message.id) },
+                onSelectText = { showUserTextSelection = true },
+                onSwitchBranch = actions::switch,
+                onMediaClick = media.open,
+                onFileContentClick = media.file,
+                onPdfPagesClick = media.pdf,
+                onShowInfo = { showInfoDialog = true },
+                onShowDelete = onShowDelete,
+                searchHighlight = searchHighlight,
+                onLayoutMutationStarted = layout.onLayoutMutationStarted,
+                onLayoutMutationSettled = layout.onLayoutMutationSettled,
+            )
+        } else MarkdownMediaGalleryHost(displayMessage.remoteFiles) {
+            // One viewer pages through every picture and video of this answer.
+            AssistantMessageContent(
+                message = displayMessage,
+                includeOuterSpacing = layout.includeAssistantOuterSpacing,
+                segmentAppearanceRegistry = disclosures.registry,
+                contextAlpha = contextAlpha,
+                isStreaming = status.streaming,
+                isLoading = isLoading,
+                isStopping = status.stopping,
+                isRegenerationExiting = status.exiting,
+                isEditingAllowed = isEditingAllowed,
+                actions = displayActions,
+                permissions = permissions,
+                toolCallDisplayMode = style.toolCallDisplayMode,
+                thinkingSegmentDisplayMode = style.thinkingSegmentDisplayMode,
+                autoExpandActiveGroup = style.autoExpand,
+                groupedSegmentAutoExpansionController =
+                    disclosures.autoExpansion,
+                thoughtExpandedStates = disclosures.thoughts,
+                renderContext = markdownRenderContext,
+                searchHighlight = searchHighlight,
+                onSwitchBranch = actions::switch,
+                onRegenerate = actions::regenerate,
+                onFork = actions::fork,
+                onShare = actions::share,
+                onMediaClick = media.open,
+                onShowInfo = { showInfoDialog = true },
+                onShowDelete = onShowDelete,
+                onSegmentSelected = { indices, showListFirst ->
+                    disclosures.detail(message, indices, showListFirst)
+                },
+                onLayoutMutationStarted = layout.onLayoutMutationStarted,
+                onLayoutMutationSettled = layout.onLayoutMutationSettled,
+                setThoughtBlockHeight = {},
+            )
+        }
+    }
+
+    MessageDetailSheets(
+        displayMessage, message.text, desktopDetails, style, status, media, thoughtMarkdownRenderContext,
+        searchHighlight, showUserTextSelection, showCompactDetail,
+        onDismissText = { showUserTextSelection = false },
+        onDismissCompact = { showCompactDetail = false },
+    )
+}
+
+/** Own placement, selection affordances and entrance motion for every participant. */
+@Composable
+private fun MessageFrame(
+    displayMessage: ChatMessage,
+    shape: Shape,
+    layout: MessageRowLayout,
+    selection: MessageRowSelection,
+    modifier: Modifier,
+    alpha: Float,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val motionPolicy = LocalAgoraMotionPolicy.current
+    val selectionMode = selection.active
+    val alignment = when (displayMessage.participant) {
+        Participant.USER -> Alignment.End
+        Participant.MODEL -> Alignment.Start
+        Participant.ERROR -> Alignment.CenterHorizontally
+    }
+
+    val selectionRippleShape = when (displayMessage.participant) {
+        Participant.MODEL -> RoundedCornerShape(20.dp)
+        else -> shape
+    }
+
+    val entranceModifier = generationLifecycleAppearanceModifier(
+        animationKey = "message:${displayMessage.id}",
+        animate = layout.animateEntrance,
+        durationMillis = MESSAGE_ENTER_DURATION_MS,
+        forceOpaque = displayMessage.segments.orEmpty().any { it.type == "tool" },
+    )
+
+    Row(
+        modifier = modifier
+            .background(
+                navigationFill(layout.navigationHighlight && displayMessage.participant == Participant.MODEL, Color.Transparent),
+                selectionRippleShape,
+            )
+            .fillMaxWidth()
+            .onSizeChanged {
+                layout.onHeightChanged(it.height)
+            }
+            .padding(layout.outerPadding)
+            .then(entranceModifier),
+        verticalAlignment = Alignment.Top,
+    ) {
+        AnimatedVisibility(
+            visible = selectionMode,
+            enter = if (motionPolicy.allowSpatialTransitions) {
+                fadeIn() + expandIn()
+            } else {
+                fadeIn()
+            },
+            exit = if (motionPolicy.allowSpatialTransitions) {
+                shrinkOut() + fadeOut()
+            } else {
+                fadeOut()
+            },
+        ) {
+            Checkbox(
+                checked = selection.selected,
+                onCheckedChange = { selection.toggle() },
+                modifier = Modifier.padding(top = 2.dp, end = 4.dp),
+            )
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = alignment,
+            ) {
+                val contextAlphaValue by animateFloatAsState(
+                    targetValue = alpha,
+                    animationSpec = tween(durationMillis = 240),
+                    label = "contextRolloutAlpha",
+                )
+                val contextAlpha = Modifier.alpha(contextAlphaValue)
+                content(contextAlpha)
+            }
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(selectionRippleShape)
+                        .clickable(onClick = selection.toggle),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberMessageEditor(): MessageEditor {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { MessageEditor(scope) }
+}
+
+@Composable
+private fun rememberMessageDeletion(
+    message: ChatMessage,
+    conversationId: String?,
+    actions: MessageRowActions,
+): () -> Unit {
+    val permissions = actions.permissions
+    val haptics = LocalAgoraHaptics.current
+    var pendingDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
+    var confirmedDelete by remember(message.id, permissions?.revision) { mutableStateOf<PendingMessageDeletion?>(null) }
     LaunchedEffect(confirmedDelete) {
         val confirmed = confirmedDelete ?: return@LaunchedEffect
         // Draw the loading action in the blocking confirmation before dispatch.
@@ -216,12 +389,7 @@ internal fun MessageItem(
             if (deleted) haptics.destructiveConfirmed()
             confirmedDelete = null
         }
-        val accepted = if (confirmed.deletesConversation) {
-            onDeleteConversation(confirmed.expectedConversationMessageIds, onResult)
-        } else {
-            onDelete(confirmed.targetMessageId, onResult)
-        }
-        if (!accepted) onResult(false)
+        if (!actions.delete(confirmed, onResult)) onResult(false)
     }
 
     pendingDelete?.let { pending ->
@@ -267,220 +435,28 @@ internal fun MessageItem(
             )
         }
     }
+    return { pendingDelete = actions.requestDeletion() }
+}
 
-    val alignment = when (message.participant) {
-        Participant.USER -> Alignment.End
-        Participant.MODEL -> Alignment.Start
-        Participant.ERROR -> Alignment.CenterHorizontally
-    }
-
-    val backgroundColor = when (message.participant) {
-        Participant.USER -> MaterialTheme.colorScheme.primaryContainer
-        Participant.MODEL -> Color.Transparent
-        Participant.ERROR -> MaterialTheme.colorScheme.errorContainer
-    }
-
-    val textColor = when (message.participant) {
-        Participant.USER -> MaterialTheme.colorScheme.onPrimaryContainer
-        Participant.MODEL -> MaterialTheme.colorScheme.onSurface
-        Participant.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-    }
-
-    val shape = when (message.participant) {
-        // Three matching large corners (27dp, capped at half the bubble's smaller side) and a 6dp tail;
-        // a single-line bubble reads as a capsule.
-        Participant.USER -> UserBubbleShape()
-        Participant.MODEL -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 20.dp)
-        Participant.ERROR -> RoundedCornerShape(12.dp)
-    }
-    val selectionRippleShape = when (message.participant) {
-        Participant.MODEL -> RoundedCornerShape(20.dp)
-        else -> shape
-    }
-
-    val searchHighlight = searchQuery.takeIf { it.isNotBlank() }?.let { query ->
-        val active = activeSearchMatch?.takeIf { it.messageId == message.id }
-        val matchRanges = conversationSearchMatchRanges(displayMessage, query)
-        val matchKeys = matchRanges.map { range ->
-            "${message.id}:${range.first}:${range.last + 1}"
-        }
-        SearchHighlightSpec(
-            query = query,
-            activeRange = active
-                ?.takeIf { it.citationSourceId == null }
-                ?.let { it.start until it.endExclusive },
-            activeKey = active?.key,
-            matchKeys = matchKeys,
-            sourceRanges = matchRanges,
-            onMatchPosition = onSearchMatchPosition,
-        )
-    }
-    val markdownAssets = rememberChatMarkdownAssets(
-        textColor,
-        parseInlineDollarMath,
-        message.markdownImages,
-        onMediaClick,
-        message.preparedMarkdown,
-        autoWrapCodeBlocks,
-        imageOwnerId = message.id,
-    )
-    val markdownRenderContext = markdownAssets.renderContext
-    val thoughtMarkdownRenderContext = markdownAssets.thoughtRenderContext
-
-    val entranceModifier = generationLifecycleAppearanceModifier(
-        animationKey = "message:${message.id}",
-        animate = animateEntrance && !isSwitching,
-        durationMillis = MESSAGE_ENTER_DURATION_MS,
-        forceOpaque = displayMessage.segments.orEmpty().any { it.type == "tool" },
-    )
-
-    Row(
-        modifier = modifier
-            .background(
-                navigationFill(navigationHighlight && message.participant == Participant.MODEL, Color.Transparent),
-                selectionRippleShape,
-            )
-            .fillMaxWidth()
-            .onSizeChanged {
-                onHeightChanged(it.height)
-            }
-            .padding(outerPadding)
-            .then(entranceModifier),
-        verticalAlignment = Alignment.Top,
-    ) {
-        AnimatedVisibility(
-            visible = selectionMode,
-            enter = if (motionPolicy.allowSpatialTransitions) {
-                fadeIn() + expandIn()
-            } else {
-                fadeIn()
-            },
-            exit = if (motionPolicy.allowSpatialTransitions) {
-                shrinkOut() + fadeOut()
-            } else {
-                fadeOut()
-            },
-        ) {
-            Checkbox(
-                checked = selected,
-                onCheckedChange = { onToggleSelection() },
-                modifier = Modifier.padding(top = 2.dp, end = 4.dp),
-            )
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = alignment,
-            ) {
-                val contextAlphaValue by animateFloatAsState(
-                    targetValue = if (visualizeContextRollout && !isInContext) 0.38f else 1f,
-                    animationSpec = tween(durationMillis = 240),
-                    label = "contextRolloutAlpha",
-                )
-                val contextAlpha = Modifier.alpha(contextAlphaValue)
-                if (message.isContextCompact()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(contextAlpha),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val showDetails = !selectionMode && (permissions == null || desktopDetails)
-                        val enabled = compactActionsEnabled && !compactInProgress && permissions?.pending != true
-                        ContextCompactPill(
-                            presentation = compactPresentation,
-                            actionsEnabled = enabled && permissions?.regenerate != false,
-                            deleteEnabled = enabled && permissions?.delete != false,
-                            actionRevision = permissions?.revision,
-                            showDetails = showDetails,
-                            onClick = if (showDetails) ({ showCompactDetail = true }) else null,
-                            onRecompact = { onRecompact(message.id) },
-                            onDelete = onShowDelete,
-                        )
-                    }
-                } else if (message.participant == Participant.USER) {
-                    UserMessageBubble(
-                        message = displayMessage,
-                        shape = shape,
-                        backgroundColor = backgroundColor,
-                        navigationHighlight = navigationHighlight,
-                        textColor = textColor,
-                        contextAlpha = contextAlpha,
-                        isEditing = isEditing,
-                        sizeAnimationReady = userBubbleSizeAnimationReady,
-                        isLoading = isLoading || permissions?.pending == true,
-                        isEditingAllowed = isEditingAllowed,
-                        presentation = displayActions,
-                        allowMutations = permissions?.edit != false,
-                        allowDelete = permissions?.delete != false,
-                        onEdit = onEdit,
-                        onCancelEdit = onCancelEdit,
-                        onStartEdit = onStartEdit,
-                        onSelectText = { showUserTextSelection = true },
-                        onSwitchBranch = onSwitchBranch,
-                        onMediaClick = onMediaClick,
-                        onFileContentClick = onFileContentClick,
-                        onPdfPagesClick = onPdfPagesClick,
-                        onShowInfo = { showInfoDialog = true },
-                        onShowDelete = onShowDelete,
-                        searchHighlight = searchHighlight,
-                        onLayoutMutationStarted = onLayoutMutationStarted,
-                        onLayoutMutationSettled = onLayoutMutationSettled,
-                    )
-                } else MarkdownMediaGalleryHost(displayMessage.remoteFiles) {
-                    // One viewer pages through every picture and video of this answer.
-                    AssistantMessageContent(
-                        message = displayMessage,
-                        includeOuterSpacing = includeAssistantOuterSpacing,
-                        segmentAppearanceRegistry = segmentAppearanceRegistry,
-                        contextAlpha = contextAlpha,
-                        isStreaming = isStreaming,
-                        isLoading = isLoading,
-                        isStopping = isStopping,
-                        isRegenerationExiting = isRegenerationExiting,
-                        isEditingAllowed = isEditingAllowed,
-                        actions = displayActions,
-                        permissions = permissions,
-                        toolCallDisplayMode = toolCallDisplayMode,
-                        thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
-                        autoExpandActiveGroup = autoExpandActiveGroup &&
-                            ThinkingSegmentDisplayModes.allowsAutoExpand(
-                                thinkingSegmentDisplayMode,
-                                toolCallDisplayMode,
-                            ),
-
-                        groupedSegmentAutoExpansionController =
-                            groupedSegmentAutoExpansionController,
-                        thoughtExpandedStates = thoughtExpandedStates,
-                        renderContext = markdownRenderContext,
-                        searchHighlight = searchHighlight,
-                        onSwitchBranch = onSwitchBranch,
-                        onRegenerate = onRegenerate,
-                        onFork = { onFork(message.id) },
-                        onShare = { onShare(message.id) },
-                        onMediaClick = onMediaClick,
-                        onShowInfo = { showInfoDialog = true },
-                        onShowDelete = onShowDelete,
-                        onSegmentSelected = { indices, showListFirst ->
-                            onSegmentDetailRequest(message, indices, showListFirst)
-                        },
-                        onLayoutMutationStarted = onLayoutMutationStarted,
-                        onLayoutMutationSettled = onLayoutMutationSettled,
-                        setThoughtBlockHeight = {},
-                    )
-                }
-            }
-            if (selectionMode) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clip(selectionRippleShape)
-                        .clickable(onClick = onToggleSelection),
-                )
-            }
-        }
-    }
-
+@Composable
+private fun MessageDetailSheets(
+    displayMessage: ChatMessage,
+    originalText: String,
+    desktopDetails: Boolean,
+    style: MessageStyle,
+    status: MessageRowStatus,
+    media: MessageMedia,
+    thoughtMarkdownRenderContext: ChatMarkdownRenderContext,
+    searchHighlight: SearchHighlightSpec?,
+    showUserTextSelection: Boolean,
+    showCompactDetail: Boolean,
+    onDismissText: () -> Unit,
+    onDismissCompact: () -> Unit,
+) {
+    val compactPresentation = contextCompactPillPresentation(displayMessage.status)
+    val compactInProgress = displayMessage.isContextCompact() &&
+        compactPresentation == ContextCompactPillPresentation.IN_PROGRESS
+    val customProviders = style.customProviders
     val failedToGenerateText = stringResource(com.newoether.agora.R.string.failed_to_generate)
     val detailErrorText = remember(
         displayMessage.text,
@@ -503,19 +479,19 @@ internal fun MessageItem(
             selectedSegmentIndices = listOf(0),
             isStreaming = false,
             markdownRenderContext = thoughtMarkdownRenderContext,
-            onMediaClick = onMediaClick,
+            onMediaClick = media.open,
             titleOverride = stringResource(R.string.select_text),
             directSelectableTextContent = displayMessage.text,
             selectionSearch = searchHighlight,
-            onDismiss = { showUserTextSelection = false },
+            onDismiss = onDismissText,
         )
     }
     if (showCompactDetail) {
-        val rawCompactDetailText = liveCompactPreview
+        val rawCompactDetailText = status.compactPreview
             ?.takeIf { compactInProgress }
             ?.collectAsState()
             ?.value
-            ?: message.text
+            ?: originalText
         val compactDetailText = remember(rawCompactDetailText, customProviders) {
             replaceCustomProviderIdsForDisplay(rawCompactDetailText, customProviders)
         }
@@ -525,7 +501,7 @@ internal fun MessageItem(
             selectedSegmentIndices = listOf(0),
             isStreaming = compactInProgress,
             markdownRenderContext = thoughtMarkdownRenderContext,
-            onMediaClick = onMediaClick,
+            onMediaClick = media.open,
             titleOverride = stringResource(com.newoether.agora.R.string.context_compact),
             directMarkdownContent = if (desktopDetails && !compactInProgress && compactDetailText.isBlank())
                 stringResource(when (compactPresentation) {
@@ -536,7 +512,7 @@ internal fun MessageItem(
             emptyStreamingText = stringResource(R.string.context_compact_streaming),
             errorText = detailErrorText.takeUnless { desktopDetails },
             handleBackInternally = true,
-            onDismiss = { showCompactDetail = false },
+            onDismiss = onDismissCompact,
         )
     }
 }
@@ -594,9 +570,6 @@ internal fun ContextCompactPill(
             MaterialTheme.colorScheme.onSecondaryContainer
         }
     }
-    val destructiveActionTint = MaterialTheme.colorScheme.error.copy(
-        alpha = if (deleteEnabled) 1f else 0.38f,
-    )
     val presentationCrossfadeSpec = tween<Float>(durationMillis = 240)
     Surface(
         modifier = if (onClick != null) {
@@ -691,55 +664,77 @@ internal fun ContextCompactPill(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                AgoraDropdownMenu(
+                CompactActionsMenu(
                     expanded = actionsExpanded,
-                    onDismissRequest = { actionsExpanded = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 16.dp,
-                ) {
-                    AgoraDropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(com.newoether.agora.R.string.recompact),
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Rounded.Refresh,
-                                contentDescription = null,
-                            )
-                        },
-                        enabled = actionsEnabled,
-                        onClick = {
-                            actionsExpanded = false
-                            onRecompact()
-                        },
-                    )
-                    AgoraDropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(com.newoether.agora.R.string.delete),
-                                color = destructiveActionTint,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Rounded.Delete,
-                                contentDescription = null,
-                                tint = destructiveActionTint,
-                            )
-                        },
-                        enabled = deleteEnabled,
-                        onClick = {
-                            actionsExpanded = false
-                            onDelete()
-                        },
-                    )
-                }
+                    actionsEnabled = actionsEnabled,
+                    deleteEnabled = deleteEnabled,
+                    onDismiss = { actionsExpanded = false },
+                    onRecompact = onRecompact,
+                    onDelete = onDelete,
+                )
             } else {
                 // The row already contributes a 7dp gap and a 7dp end inset.
                 Spacer(Modifier.width(10.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun CompactActionsMenu(
+    expanded: Boolean,
+    actionsEnabled: Boolean,
+    deleteEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onRecompact: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val destructiveActionTint = MaterialTheme.colorScheme.error.copy(
+        alpha = if (deleteEnabled) 1f else 0.38f,
+    )
+    AgoraDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 16.dp,
+    ) {
+        AgoraDropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(com.newoether.agora.R.string.recompact),
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.Refresh,
+                    contentDescription = null,
+                )
+            },
+            enabled = actionsEnabled,
+            onClick = {
+                onDismiss()
+                onRecompact()
+            },
+        )
+        AgoraDropdownMenuItem(
+            text = {
+                Text(
+                    text = stringResource(com.newoether.agora.R.string.delete),
+                    color = destructiveActionTint,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = destructiveActionTint,
+                )
+            },
+            enabled = deleteEnabled,
+            onClick = {
+                onDismiss()
+                onDelete()
+            },
+        )
     }
 }

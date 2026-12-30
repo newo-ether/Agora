@@ -90,6 +90,20 @@ any stored generation parameter.
 The default resource and every supported locale must define the same key set. App-owned strings are
 localized in the current Android locale; hard-coded English must not replace resource-backed UI copy.
 
+## Chat component ownership
+
+Follow the [local composer contract](composer-boundary.md) for the draft,
+voice attachment handoff, model controls and send button priority. `ChatBottomBar`
+owns focus, layout and transient menus. Keep acceptance, queue changes and
+clearing with the existing submission controller.
+
+Use the [shared timeline contract](chat-presentation-boundary.md) for local
+and Remote chat. `MessageList` composes a row from the active branch and
+hydrated payload. `MessageItem` uses that row's permissions, presentation and
+gesture targets. Check that search, selection, streaming details and editing
+keep their own identity through updates. Never substitute local actions while
+a Remote binding is unavailable.
+
 ## 4. Chat composer dropdown icon parity
 
 The chat-bottom attachment `+` dropdown and tools `...` dropdown use explicit 24 dp leading
@@ -1641,7 +1655,7 @@ server-resolved model capabilities, displayed values and accepted options; the b
 model/provider policy. Stored choices survive model changes. Sliders submit on gesture completion,
 switches apply immediately, and no Save action is shown. Both editors reuse the existing message
 DetailSheet presenter through its title/content parameters, including drag, keyboard, focus and
-App motion behavior. Their settings mode matches ChatBottomBarOverlayHost: no duplicate title,
+App motion behavior. Their settings mode follows `ComposerModelSheets` with no duplicate title,
 Close control or divider; 640px maximum width, 28px top corners, a 32x4px drag handle with 22px
 vertical padding, natural content height and a half-viewport partial anchor only for tall content.
 Settings entry/anchor motion uses DefaultSpatial (700, 0.9); exit uses FastEffects (3800, 1),
@@ -1726,6 +1740,28 @@ transition something list `--md-state` beside it, because transition is a single
 Motion keeps the layer but makes it instant and runs no wave. The earlier per-control hover
 backgrounds and the button's own state-layer pseudo-element were removed, so this stays the only
 owner of press and hover feedback.
+### Existing-chat sync in WebUI
+
+Use [the shared sync protocol](webui-chat-sync.md). Inspect the selected
+chat when opening its More menu. Inspect the named row for a drawer menu,
+even while another conversation is open. Opening a menu or viewing details
+never starts sharing. Keep New Chat's draft choice independent.
+
+Only offer controls for a paired, eligible root. Reflect the confirmed grant,
+device and paused state. A paused grant still exists. Stop revokes that grant
+and keeps history. Offer Retry only when `canRetry` is true. While a request is
+pending, prevent a second activation. Discard stale replies after navigation,
+dismissal or reconnect. Reinspect before another mutation after failure.
+Keep details keyboard accessible and use the existing localized labels.
+
+### Long browser histories
+
+Apply [long-trace acceptance](webui-long-traces.md) to both WebUI hosts.
+Keep the summary and detail views tied to the same item order. A body-only
+replacement must reach an open detail even when the summary is unchanged.
+Keep expansion, focus and reading position through streaming. Exercise the
+Todo control after a sheet closes to catch invisible layers intercepting taps.
+
 ## 37. WebUI Material component layer
 Browser centered dialogs use content-driven width with the owner's effective minimum 480px and
 maximum 560px, constrained by the viewport minus 16px on each side. This applies to every centered

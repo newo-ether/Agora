@@ -2,6 +2,7 @@ package com.newoether.agora.ui.chat
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -39,8 +40,8 @@ private object ChatTurnCacheWindow : LazyLayoutCacheWindow {
 internal fun rememberChatScrollCoordinator(
     currentConversationId: String?,
     imeBottomPx: Int,
+    listState: LazyListState = rememberLazyListState(cacheWindow = ChatTurnCacheWindow),
 ): ChatScrollCoordinator {
-    val listState = rememberLazyListState(cacheWindow = ChatTurnCacheWindow)
     val absoluteBottomScrollPhaseState = remember(currentConversationId) {
         mutableStateOf(AbsoluteBottomScrollPhase.IDLE)
     }

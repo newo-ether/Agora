@@ -1,5 +1,10 @@
 package com.newoether.agora.ui.chat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,20 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -39,133 +37,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageGenerationBoundaryResolver
-import com.newoether.agora.model.MessageStatus
-import com.newoether.agora.model.Participant
-import com.newoether.agora.model.MessagePermissions
-import com.newoether.agora.model.presentActions
 import com.newoether.agora.model.RunMessagePresentation
 import com.newoether.agora.model.RunUiProjection
-import com.newoether.agora.model.StableMessageList
-import com.newoether.agora.model.StableModelAliases
-import com.newoether.agora.model.ToolCallDisplayModes
-import com.newoether.agora.model.ThinkingSegmentDisplayModes
-import com.newoether.agora.model.isContextCompact
+import com.newoether.agora.model.presentActions
 import com.newoether.agora.ui.chat.message.GroupedSegmentAutoExpansionController
+import com.newoether.agora.ui.chat.message.MessageDisclosures
+import com.newoether.agora.ui.chat.message.MessageHighlights
 import com.newoether.agora.ui.chat.message.MessageItem
+import com.newoether.agora.ui.chat.message.MessageRowLayout
+import com.newoether.agora.ui.chat.message.MessageRowSelection
+import com.newoether.agora.ui.chat.message.MessageRowStatus
 import com.newoether.agora.ui.chat.message.MessageSegmentDetailHost
 import com.newoether.agora.ui.chat.message.REGENERATION_ABORT_RESTORE_DURATION_MS
 import com.newoether.agora.ui.chat.message.REGENERATION_EXIT_DURATION_MS
 import com.newoether.agora.ui.chat.message.SegmentAppearanceRegistry
+import com.newoether.agora.ui.common.LocalAgoraHaptics
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.viewmodel.BranchReplacementTransitionRequest
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MessageList(
-    messages: StableMessageList,
-    authoritativeMessages: StableMessageList = messages,
-    allMessages: StableMessageList = StableMessageList(),
-    conversationId: String? = null,
+    timeline: MessageTimeline,
+    viewport: MessageViewport,
+    run: MessageRun = MessageRun(),
+    commands: MessageCommands = MessageCommands.Local(),
+    style: MessageStyle = MessageStyle(),
+    interaction: ConversationInteractionProjection? = null,
+    media: MessageMedia = MessageMedia(),
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(8.dp),
-    state: LazyListState = rememberLazyListState(),
-    userScrollEnabled: Boolean = true,
     overscrollEffect: OverscrollEffect? = rememberOverscrollEffect(),
-    externalActions: ExternalMessageActions? = null,
-    externalConversation: Boolean = false,
-    isLoading: Boolean = false,
-    isCompacting: Boolean = false, compactPreview: StateFlow<String>? = null,
-    isStopping: Boolean = false,
-    isSwitching: Boolean = false,
-    streamingMessage: ChatMessage? = null,
-    streamingAutoFollowEnabled: Boolean = isLoading && !isSwitching,
-    streamingAutoFollowPaused: Boolean = false,
-    streamingTailWithinAttachThreshold: Boolean = false,
-    programmaticScrollActive: Boolean = false,
-    streamingTailController: StreamingTailController = rememberStreamingTailController(),
-    regenerationTransition: BranchReplacementTransitionRequest? = null,
-    onRegenerationFadeOutFinished: (Long) -> Unit = {},
-    visualizeContextRollout: Boolean = false,
-    toolCallDisplayMode: String = ToolCallDisplayModes.DEFAULT,
-    thinkingSegmentDisplayMode: String = ThinkingSegmentDisplayModes.DEFAULT,
-    autoExpandActiveGroup: Boolean = true,
-    parseInlineDollarMath: Boolean = false,
-    autoWrapCodeBlocks: Boolean = true,
-    contextRetainedMessageIds: Set<String> = emptySet(),
-    modelAliases: StableModelAliases = StableModelAliases(),
-    customProviders: List<com.newoether.agora.data.CustomProviderConfig> = emptyList(),
-    bottomBarHeight: androidx.compose.ui.unit.Dp = 0.dp,
-    viewportHeight: Int = 0,
-    messageHeights: SnapshotStateMap<String, Int> = remember { mutableStateMapOf() },
-    observeMessage: (String) -> Flow<ChatMessage?> = { flowOf(null) },
-    initialMessage: (String) -> ChatMessage? = { null },
-    onMessageHydrated: (String?, String) -> Unit = { _, _ -> },
-    onEditMessage: suspend (String, String) -> Boolean = { _, _ -> false },
-    onSwitchBranch: (String?, String, Int) -> Unit = { _, _, _ -> },
-    onRegenerate: (String) -> Boolean = { false },
-    onFork: (String) -> Unit = {},
-    onShare: (String) -> Unit = {},
-    onRecompact: (String) -> Unit = {},
-    onDelete: (String, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
-    onDeleteConversation: (Set<String>, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
-    searchQuery: String = "",
-    activeSearchMatch: ConversationSearchMatch? = null,
-    searchScrollRequestKey: Any? = activeSearchMatch?.key,
-    onSearchMatchDistance: (key: String, distanceToViewportCenter: Float) -> Unit = { _, _ -> },
-    onSearchTurnsChanged: (List<MessageListTurn>) -> Unit = {},
-    navigation: MessageNavigation? = null,
-    selectionMode: Boolean = false,
-    selectedMessageIds: Set<String> = emptySet(),
-    onToggleMessageSelection: (String) -> Unit = {},
-    onMediaClick: (List<String>, Int) -> Unit = { _, _ -> },
-    onFileContentClick: ((fileName: String, content: String) -> Unit)? = null,
-    onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
     thoughtExpandedStates: SnapshotStateMap<String, Boolean> = remember { mutableStateMapOf() },
-    lifecycleAppearanceRegistry: MessageLifecycleAppearanceRegistry =
-        remember { MessageLifecycleAppearanceRegistry() },
-    segmentAppearanceRegistry: SegmentAppearanceRegistry =
-        remember { SegmentAppearanceRegistry() },
-    lifecycleEntranceTargetMessageId: String? = null,
     leadingContentLayer: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
 ) {
-    val motionPolicy = LocalAgoraMotionPolicy.current
-    val streamingMessageId = streamingMessage?.id
-    val groupedSegmentAutoExpansionController = remember(conversationId) {
-        GroupedSegmentAutoExpansionController()
-    }
-    val editingMessageIdState = remember(conversationId) { mutableStateOf<String?>(null) }
-    var editingMessageId by editingMessageIdState
-    var pendingEditMessageId by remember { mutableStateOf<String?>(null) }
-    val editVisualKeyAliases = remember(conversationId) {
-        mutableStateMapOf<String, String>()
-    }
-    var branchReplacementExitIds by remember(conversationId) {
-        mutableStateOf<Set<String>>(emptySet())
-    }
-    var retainedBranchReplacementExitMessages by remember(conversationId) {
-        mutableStateOf<List<ChatMessage>>(emptyList())
-    }
-    var retainedBranchReplacementPresentations by remember(conversationId) {
-        mutableStateOf<Map<String, RunMessagePresentation>>(emptyMap())
-    }
-    val branchReplacementExitAlpha = remember(conversationId) { Animatable(1f) }
-    val latestBranchReplacementFadeFinished by rememberUpdatedState(onRegenerationFadeOutFinished)
-    val mutationAnchorLock = remember(state) { MessageListMutationAnchorLock() }
+    val conversationId = timeline.conversationId
+    val state = viewport.scroll.listState
+    val branch = rememberMessageBranch(timeline, run)
+    val turns = branch.turns
+    val navigation = viewport.navigation
+    SideEffect { navigation?.turns = turns }
+    val streamingTailController = viewport.scroll.streamingTailController
     val mutationScope = rememberCoroutineScope()
-    val pendingMutationSettles = remember(state) { mutableMapOf<String, Job>() }
-    val searchMatchCentersInTurn = remember(state, activeSearchMatch?.key) {
-        mutableStateMapOf<String, Float>()
-    }
-    val hydratedPayloads = remember(conversationId) { HydratedMessagePayloadLru() }
+    val editor = remember(conversationId) { MessageEditor(mutationScope) }
+    val registry = remember { SegmentAppearanceRegistry() }
+    val autoExpansion = remember(conversationId) { GroupedSegmentAutoExpansionController() }
     var listRootY by remember(state) { mutableFloatStateOf(0f) }
     val streamingTailFollowModeState = remember(state, conversationId) {
         mutableStateOf(StreamingTailFollowMode.INACTIVE)
@@ -173,22 +95,17 @@ internal fun MessageList(
     val userDragInProgressState = remember(state, conversationId) {
         mutableStateOf(false)
     }
-    var streamingTailFollowMode by streamingTailFollowModeState
-    val userDragInProgress by userDragInProgressState
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    fun cacheHydratedPayload(message: ChatMessage) {
-        hydratedPayloads.put(message)
-    }
-    fun cancelMutationAnchoring() {
-        pendingMutationSettles.values.forEach { it.cancel() }
-        pendingMutationSettles.clear()
-        mutationAnchorLock.cancel()
-    }
-    LaunchedEffect(programmaticScrollActive) {
-        if (programmaticScrollActive) cancelMutationAnchoring()
+    val programmaticScroll = navigation?.seeking == true || viewport.request != null
+    val anchors = MessageAnchors(
+        viewport, branch, mutationScope, remember(state) { MessageListMutationAnchorLock() },
+        remember(state) { mutableMapOf() }, run.isSwitching, programmaticScroll,
+        userDragInProgressState, streamingTailFollowModeState,
+    )
+    LaunchedEffect(programmaticScroll) {
+        if (programmaticScroll) anchors.cancel()
     }
     fun setStreamingTailFollowMode(nextMode: StreamingTailFollowMode) {
-        streamingTailFollowMode = nextMode
+        streamingTailFollowModeState.value = nextMode
         val attached =
             nextMode == StreamingTailFollowMode.ATTACHED ||
                 nextMode == StreamingTailFollowMode.SETTLING
@@ -198,155 +115,126 @@ internal fun MessageList(
     MessageListTailInteractionEffects(
         state = state,
         conversationId = conversationId,
-        isSwitching = isSwitching,
+        isSwitching = run.isSwitching,
         streamingTailFollowModeState = streamingTailFollowModeState,
         userDragInProgressState = userDragInProgressState,
         streamingTailController = streamingTailController,
-        cancelMutationAnchoring = ::cancelMutationAnchoring,
+        cancelMutationAnchoring = anchors::cancel,
         setStreamingTailFollowMode = ::setStreamingTailFollowMode,
     )
-
-    val visibleProjectionKey = remember(messages) {
-        messages.list.map(ChatMessage::toRunProjectionKey)
-    }
-    val allProjectionKey = remember(allMessages) {
-        allMessages.list.map(ChatMessage::toRunProjectionKey)
-    }
-    val inContextIds = contextRetainedMessageIds
-
-    val activeMessageIds = remember(messages) { messages.list.mapTo(hashSetOf()) { message -> message.id } }
-    val presentationMessages = remember(messages, retainedBranchReplacementExitMessages) {
-        mergeBranchReplacementPresentationMessages(
-            activeMessages = messages.list,
-            retainedExitMessages = retainedBranchReplacementExitMessages,
-        )
-    }
-    val turnCache = remember { MessageListTurnCache() }
-    val turns = remember(presentationMessages) { turnCache.update(presentationMessages) }
-    val latestSearchTurns by rememberUpdatedState(turns)
-    androidx.compose.runtime.SideEffect { navigation?.turns = turns }
-    val pageSpacing = remember(presentationMessages) { messageListPageTrailingSpacing(presentationMessages) }
-    val tailAnchorKey = messageListTailAnchorKey(turns)
-    val tailHolderKey = messageListTailHolderKey(turns)
-    LaunchedEffect(conversationId, turns, searchQuery) { onSearchTurnsChanged(turns) }
 
     MessageListEditScrollEffect(
         conversationId = conversationId,
-        editingMessageIdState = editingMessageIdState,
+        editingMessageIdState = editor.editingIdState,
         turns = turns,
-        allowProgrammaticScrollMotion = motionPolicy.allowProgrammaticScrollMotion,
+        allowProgrammaticScrollMotion = LocalAgoraMotionPolicy.current.allowProgrammaticScrollMotion,
         state = state,
-        messageHeights = messageHeights,
-        cancelMutationAnchoring = ::cancelMutationAnchoring,
+        messageHeights = viewport.scroll.messageHeights,
+        cancelMutationAnchoring = anchors::cancel,
     )
-    val lastUserMessage =
-        messages.list.lastOrNull(MessageGenerationBoundaryResolver::isRealUser)
-
-    fun stableVisualKey(messageId: String): String = branchReplacementVisualKey(
-        messageId = messageId,
-        sourceUserMessageId = regenerationTransition?.sourceUserMessageId,
-        targetUserMessageId = regenerationTransition?.targetUserMessageId,
-        aliases = editVisualKeyAliases,
-    )
-
-    SideEffect {
-        val sourceUserMessageId = regenerationTransition?.sourceUserMessageId
-        val targetUserMessageId = regenerationTransition?.targetUserMessageId
-        if (sourceUserMessageId != null && targetUserMessageId != null) {
-            editVisualKeyAliases[targetUserMessageId] =
-                editVisualKeyAliases[sourceUserMessageId] ?: sourceUserMessageId
-        }
-    }
-
-    LaunchedEffect(regenerationTransition?.id) {
-        val transition = regenerationTransition
-        if (transition == null) {
-            if (branchReplacementExitIds.any { exitId ->
-                    messages.list.any { message -> message.id == exitId }
-                }
-            ) {
-                branchReplacementExitAlpha.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = REGENERATION_ABORT_RESTORE_DURATION_MS,
-                        easing = LinearEasing,
-                    ),
-                )
-            } else {
-                branchReplacementExitAlpha.snapTo(1f)
-            }
-            retainedBranchReplacementExitMessages = emptyList()
-            retainedBranchReplacementPresentations = emptyMap()
-            branchReplacementExitIds = emptySet()
-            return@LaunchedEffect
-        }
-
-        retainedBranchReplacementExitMessages = branchReplacementExitMessages(
-            messages = messages.list.map { message -> hydratedPayloads[message.id] ?: message },
-            oldMessageId = transition.oldMessageId,
-        )
-        branchReplacementExitIds =
-            retainedBranchReplacementExitMessages.mapTo(linkedSetOf()) { message -> message.id }
-        retainedBranchReplacementPresentations =
-            RunUiProjection.project(messages.list, allMessages.list)
-                .filterKeys(branchReplacementExitIds::contains)
-        if (retainedBranchReplacementExitMessages.isEmpty()) {
-            branchReplacementExitAlpha.snapTo(1f)
-            latestBranchReplacementFadeFinished(transition.id)
-            return@LaunchedEffect
-        }
-        if (transition.stage != com.newoether.agora.viewmodel.BranchReplacementTransitionStage.ANIMATING) {
-            branchReplacementExitAlpha.snapTo(0f)
-            return@LaunchedEffect
-        }
-        branchReplacementExitAlpha.snapTo(1f)
-        branchReplacementExitAlpha.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(
-                durationMillis = REGENERATION_EXIT_DURATION_MS,
-                easing = LinearEasing,
-            ),
-        )
-        latestBranchReplacementFadeFinished(transition.id)
-    }
-
     MessageListTailFollowEffects(
         state = state,
         conversationId = conversationId,
-        isLoading = isLoading,
-        streamingAutoFollowEnabled = streamingAutoFollowEnabled,
-        streamingAutoFollowPaused = streamingAutoFollowPaused,
-        lastUserMessageId = lastUserMessage?.id,
-        streamingTailWithinAttachThreshold = streamingTailWithinAttachThreshold,
+        isLoading = run.isLoading,
+        streamingAutoFollowEnabled = viewport.follow.enabled && viewport.stickToBottom,
+        streamingAutoFollowPaused = viewport.follow.paused,
+        lastUserMessageId = branch.lastUserMessageId,
+        streamingTailWithinAttachThreshold = viewport.scroll.isWithinAbsoluteBottomAttachThreshold,
         streamingTailFollowModeState = streamingTailFollowModeState,
         userDragInProgressState = userDragInProgressState,
         streamingTailController = streamingTailController,
-        cancelMutationAnchoring = ::cancelMutationAnchoring,
+        cancelMutationAnchoring = anchors::cancel,
         setStreamingTailFollowMode = ::setStreamingTailFollowMode,
     )
 
-    // Text/status/tool deltas do not change branch/run structure. Cache this O(n) projection by its
-    // structural fields; copy text is read from the live MessageItem below.
-    val runPresentation = remember(visibleProjectionKey, allProjectionKey) {
-        RunUiProjection.project(messages.list, allMessages.list)
-    }
-    val tailMinHeightPx = if (tailAnchorKey == null || viewportHeight == 0) {
-        0
-    } else {
-        calculateTailHolderMinHeightPx(
-            turns = turns,
-            semanticAnchorKey = tailAnchorKey,
-            baseMinimumHeightPx = calculateTailMinHeightPx(
-                viewportHeightPx = viewportHeight,
-                targetTopPx = with(density) { 140.dp.roundToPx() },
-                bottomObstructionPx = with(density) {
-                    (bottomBarHeight + 8.dp).roundToPx()
+    val tailMinHeight = viewport.tailMinHeight(turns, LocalDensity.current)
+    val tailHolderKey = messageListTailHolderKey(turns)
+    val highlights = rememberMessageHighlights(
+        conversationId, commands, viewport, interaction, turns, { listRootY }, anchors::cancel,
+    )
+    MessageSegmentDetailHost(
+        conversationId = conversationId,
+        authoritativeMessages = timeline.authoritativeMessages.list,
+        streamingMessage = run.streamingMessage,
+        observeMessage = timeline.observeMessage,
+        parseInlineDollarMath = style.parseInlineDollarMath,
+        autoWrapCodeBlocks = style.autoWrapCodeBlocks,
+        onMediaClick = media.open,
+        modifier = modifier,
+    ) { requestSegmentDetail ->
+        val disclosures = MessageDisclosures(registry, autoExpansion, thoughtExpandedStates, requestSegmentDetail)
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coordinates ->
+                    listRootY = coordinates.positionInRoot().y
                 },
-            ),
-            messageHeights = messageHeights,
-        )
+            contentPadding = viewport.contentPadding,
+            reverseLayout = false,
+            state = state,
+            overscrollEffect = overscrollEffect
+        ) {
+            items(
+                turns,
+                key = { turn -> branch.visualKey(turn.key) },
+                contentType = { turn -> turn.lazyContentType() },
+            ) { turn ->
+                val holdsTailMinimum = turn.key == tailHolderKey
+                Box(modifier = Modifier) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(
+                                min = if (holdsTailMinimum) tailMinHeight else 0.dp,
+                            ),
+                    ) {
+                        turn.messages.forEach { message ->
+                            key(branch.visualKey(message.id)) {
+                                MessageListRow(
+                                    message, timeline, run, branch, anchors, commands, editor,
+                                    style, interaction, media, disclosures, highlights,
+                                )
+                            }
+                        }
+                    }
+                    if (turn.key == turns.firstOrNull()?.key) leadingContentLayer?.invoke(this)
+                }
+            }
+            // A stable physical-end target, deliberately separate from the streaming-tail
+            // indicator. Reaching this item and exhausting canScrollForward means the actual
+            // LazyColumn maximum extent has been reached.
+            item(key = AbsoluteBottomSentinelKey) {
+                Spacer(Modifier.fillMaxWidth().height(1.dp))
+            }
+        }
     }
-    val tailMinHeight = with(density) { tailMinHeightPx.toDp() }
+}
+
+@Composable
+private fun rememberMessageHighlights(
+    conversationId: String?,
+    commands: MessageCommands,
+    viewport: MessageViewport,
+    interaction: ConversationInteractionProjection?,
+    turns: List<MessageListTurn>,
+    listRootY: () -> Float,
+    cancelMutationAnchoring: () -> Unit,
+): MessageHighlights {
+    val motionPolicy = LocalAgoraMotionPolicy.current
+    val density = LocalDensity.current
+    val state = viewport.scroll.listState
+    val messageHeights = viewport.scroll.messageHeights
+    val latestSearchTurns by rememberUpdatedState(turns)
+    val searchQuery = interaction?.takeIf { it.searchActive }?.searchQuery.orEmpty()
+    val activeSearchMatch = interaction?.run { searchMatches.getOrNull(searchMatchIndex) }
+    val searchScrollRequestKey: Any? = when (commands) {
+        is MessageCommands.Remote -> interaction?.searchScrollRequestKey
+        is MessageCommands.Local -> activeSearchMatch?.key
+    }
+    val searchMatchCentersInTurn = remember(state, activeSearchMatch?.key) {
+        mutableStateMapOf<String, Float>()
+    }
+    LaunchedEffect(conversationId, turns, searchQuery) { interaction?.recordSearchTurns(turns) }
     // One progressive actor owns the complete search movement. Far-away turns are approached in
     // bounded per-frame steps; once composed, the same actor retargets against exact glyph
     // geometry. There is no animateScrollToItem teleport and no second correction animation.
@@ -356,10 +244,7 @@ internal fun MessageList(
         val turnIndex = messageListTurnIndex(turns, match.messageId)
         if (turnIndex < 0) return@LaunchedEffect
         cancelMutationAnchoring()
-        val topInsetPx = with(density) { 140.dp.toPx() }
-        val bottomInsetPx = with(density) { bottomBarHeight.toPx() }
-        val targetCenterY = topInsetPx +
-            ((viewportHeight - bottomInsetPx - topInsetPx).coerceAtLeast(0f) / 2f)
+        val targetCenterY = viewport.centerY(density)
         val fallbackHeightPx = with(density) { 160.dp.toPx() }
         val estimatedTurnHeights = FloatArray(turns.size) { index ->
             estimateMessageListTurnHeightPx(
@@ -431,342 +316,325 @@ internal fun MessageList(
             minimumStepPx = with(density) { 2.dp.toPx() },
         )
     }
-    val renderMessage: @Composable (
-        ChatMessage,
-        (ChatMessage, List<Int>, Boolean) -> Unit,
-    ) -> Unit = { messageStub, requestSegmentDetail ->
-        val isStreamingOverlay = messageStub.id == streamingMessageId
-        val cachedMessage = initialMessage(messageStub.id) ?: hydratedPayloads[messageStub.id]
-        val observedMessage = if (isStreamingOverlay) {
-            null
-        } else {
-            remember(messageStub.id, observeMessage) { observeMessage(messageStub.id) }
-                .collectAsState(initial = cachedMessage)
-                .value
+    return MessageHighlights(searchQuery, activeSearchMatch) { messageId, key, measurementEpoch, centerY ->
+        val activeKey = activeSearchMatch?.key
+        if (!acceptsSearchMatchMeasurement(activeKey, key, measurementEpoch)) {
+            return@MessageHighlights
         }
-        val message = resolveMessagePayloadForRender(messageStub, streamingMessage, observedMessage, cachedMessage)
-        val hydrationPending = !isStreamingOverlay && observedMessage == null && cachedMessage == null
-        val hydrationMutationKey = "hydrate:${messageStub.id}"
-        val hydrated = if (isStreamingOverlay) streamingMessage else observedMessage ?: cachedMessage
-        LaunchedEffect(messageStub.id, hydrated, isStreamingOverlay) {
-            if (isStreamingOverlay || hydrated != null) {
-                hydrated?.let(::cacheHydratedPayload)
-                onMessageHydrated(conversationId, messageStub.id)
-                if (mutationAnchorLock.isActive(hydrationMutationKey)) {
-                    withFrameNanos { }
-                    withFrameNanos { }
-                    mutationAnchorLock.finish(hydrationMutationKey)?.let { anchor ->
-                        state.restoreMessageListViewportAnchor(turns, anchor)
-                    }
-                }
-            } else if (
-                messageListLayoutMode(
-                    isSwitching = isSwitching,
-                    isScrollInProgress = state.isScrollInProgress || programmaticScrollActive,
-                    isUserDragging = userDragInProgress,
-                ) == MessageListLayoutMode.STABLE
-            ) {
-                val anchor = mutationAnchorLock.begin(
-                    key = hydrationMutationKey,
-                    candidate = state.captureMessageListViewportAnchor(turns, ::stableVisualKey),
-                )
-                if (anchor != null) state.restoreMessageListViewportAnchor(turns, anchor)
-            }
-        }
-        DisposableEffect(hydrationMutationKey) {
-            onDispose { mutationAnchorLock.finish(hydrationMutationKey) }
-        }
-
-        val isRetainedBranchReplacementExit =
-            message.id in branchReplacementExitIds && message.id !in activeMessageIds
-        val messageIsStreaming = isStreamingOverlay &&
-            message.participant == Participant.MODEL &&
-            message.status in setOf(
-                MessageStatus.SENDING,
-                MessageStatus.THINKING,
-                MessageStatus.TOOL_CALLING,
-                MessageStatus.TRANSCRIBING,
+        val turnIndex = messageListTurnIndex(turns, messageId)
+        val visibleTurn = state.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == turnIndex }
+        if (activeKey != null && visibleTurn != null) {
+            searchMatchCentersInTurn[key] = searchMatchCenterInTurnPx(
+                glyphCenterInRootPx = centerY,
+                listRootInRootPx = listRootY(),
+                turnOffsetInListPx = visibleTurn.offset.toFloat(),
             )
-        val isInContext =
-            messageIsStreaming ||
-                (!isRetainedBranchReplacementExit && message.id in inContextIds)
-        // Once the new branch commits, the active Run projection no longer contains the
-        // transparent old answer. Retain its exact presentation until the branch-replacement
-        // handoff releases that composition, otherwise the action row is conditionally removed instead
-        // of participating in the fade.
-        val local = runPresentation[message.id] ?: retainedBranchReplacementPresentations[message.id]
-        val permissions = externalActions?.permissions?.invoke(message.id)
-            ?: MessagePermissions.HistoryOnly.takeIf { externalConversation }
-        val presentation = remember(message, local, permissions, selectionMode) {
-            message.presentActions(local, permissions, selectionMode)
         }
-        val animateLifecycleEntrance =
-            !isRetainedBranchReplacementExit &&
-            message.id != regenerationTransition?.targetUserMessageId &&
-                shouldAnimateMessageLifecycleEntrance(
-                    message = message,
-                    isKnown = lifecycleAppearanceRegistry.isKnown(message.id),
-                    isLoading = isLoading,
-                    isStreaming = messageIsStreaming,
-                    lastUserMessageId = lastUserMessage?.id,
-                    requestedTargetMessageId = lifecycleEntranceTargetMessageId,
-                )
-        // LazyColumn items are subcomposed on demand. Marking the whole projected list in the
-        // parent composition races ahead of that subcomposition and makes a brand-new Send look
-        // historical before its bubble gets a first frame. Claim "known" only after this concrete
-        // item has composed and captured its one-shot entrance decision.
-        SideEffect {
-            lifecycleAppearanceRegistry.markKnown(message.id)
-        }
+        interaction?.recordSearchMatchDistance(key, kotlin.math.abs(centerY - listRootY() - viewport.centerY(density)))
+    }
+}
 
-        val reservedHydrationHeight = messageHeights[message.id]
-            ?.takeIf { hydrationPending && it > 0 }
-            ?.let { heightPx -> with(density) { heightPx.toDp() } }
-        val hydrationHeightModifier = reservedHydrationHeight
-            ?.let { height -> Modifier.heightIn(min = height) }
-            ?: Modifier
-        MessageItem(
-            message = message,
-            conversationId = conversationId,
-            outerPadding = pageSpacing[messageStub.id]?.let { PaddingValues(bottom = it.dp) } ?: PaddingValues(vertical = 8.dp),
-            includeAssistantOuterSpacing = messageStub.displayPageId == null,
-            segmentAppearanceRegistry = segmentAppearanceRegistry,
-            modifier = (if (message.id in branchReplacementExitIds) {
-                Modifier.graphicsLayer {
-                    alpha = branchReplacementExitAlpha.value
-                }
-            } else {
-                Modifier
-            }).then(hydrationHeightModifier)
-                .then(navigation?.placement(message.id, !hydrationPending || message.text.isNotEmpty()) ?: Modifier),
-            navigationHighlight = navigation?.flash == message.id,
-            animateEntrance = animateLifecycleEntrance,
-            onEdit = { id, text ->
-                if (!isRetainedBranchReplacementExit && pendingEditMessageId == null) {
-                    pendingEditMessageId = id
-                    mutationScope.launch {
-                        val accepted = try {
-                            (externalActions?.edit ?: onEditMessage)(id, text)
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            false
-                        }
-                        if (accepted && editingMessageId == id) {
-                            editingMessageId = null
-                        }
-                        if (pendingEditMessageId == id) {
-                            pendingEditMessageId = null
-                        }
-                    }
-                }
-            },
-            // Every active MODEL owns its streaming renderer until its own terminal status.
-            // Appending a queued USER must not dispose the previous turn's incremental renderer.
-            isStreaming = messageIsStreaming,
-            liveCompactPreview = compactPreview.takeIf {
-                isCompacting &&
-                    message.isContextCompact() &&
-                    message.status in setOf(MessageStatus.SENDING, MessageStatus.THINKING)
-            },
-            isLoading = isLoading || pendingEditMessageId == message.id,
-            isStopping = isStopping,
-            compactActionsEnabled = compactMessageActionsEnabled(
-                isLoading = isLoading,
-                isStopping = isStopping,
-                isCompacting = isCompacting,
-            ),
-            isRegenerationExiting = message.id in branchReplacementExitIds,
-            isEditingAllowed = permissions?.pending != true && !isRetainedBranchReplacementExit &&
-                !selectionMode &&
-                (editingMessageId == null || editingMessageId == message.id) &&
-                !isLoading,
-            isEditing = editingMessageId == message.id,
-            userBubbleSizeAnimationReady = userBubbleSizeAnimationReady(hydrationPending),
-            isSwitching = isSwitching,
-            isInContext = isInContext,
-            modelAliases = modelAliases,
-            customProviders = customProviders,
-            visualizeContextRollout = visualizeContextRollout,
-            toolCallDisplayMode = toolCallDisplayMode,
-            thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
-            autoExpandActiveGroup = autoExpandActiveGroup,
+private class MessageBranch(
+    val turns: List<MessageListTurn>,
+    val pageSpacing: Map<String, Int>,
+    val lastUserMessageId: String?,
+    val cache: HydratedMessagePayloadLru,
+    val visualKey: (String) -> String,
+    private val exitIds: Set<String>,
+    private val activeIds: Set<String>,
+    private val projected: Map<String, RunMessagePresentation>,
+    private val retained: Map<String, RunMessagePresentation>,
+    private val exitAlpha: () -> Float,
+) {
+    fun exiting(id: String) = id in exitIds
+    fun retainedExit(id: String) = exiting(id) && id !in activeIds
+    fun fade(id: String) = if (exiting(id)) Modifier.graphicsLayer { alpha = exitAlpha() } else Modifier
 
-            parseInlineDollarMath = parseInlineDollarMath,
-            autoWrapCodeBlocks = autoWrapCodeBlocks,
-            groupedSegmentAutoExpansionController =
-                groupedSegmentAutoExpansionController,
-            onStartEdit = {
-                if (!isRetainedBranchReplacementExit) editingMessageId = message.id
-            },
-            onCancelEdit = { editingMessageId = null },
-            presentation = presentation,
-            permissions = permissions,
-            onSwitchBranch = { direction ->
-                val anchorId = presentation.branchAnchorMessageId
-                if (anchorId != null) {
-                    if (externalActions != null) externalActions.switch(message.id, direction) else onSwitchBranch(
-                        presentation.branchAnchorParentId,
-                        anchorId,
-                        direction,
-                    )
-                }
-            },
-            onRegenerate = externalActions?.regenerate ?: onRegenerate,
-            onFork = externalActions?.fork ?: onFork,
-            onShare = if (externalActions == null) onShare else ({ _ -> externalActions.share(message) }),
-            onRecompact = { id ->
-                if (externalActions != null) externalActions.regenerate(id) else onRecompact(id)
-            },
-            onDelete = externalActions?.delete ?: onDelete,
-            conversationMessages = { allMessages.list },
-            onDeleteConversation = onDeleteConversation,
-            onMediaClick = onMediaClick,
-            onFileContentClick = onFileContentClick,
-            onPdfPagesClick = onPdfPagesClick,
-            onSegmentDetailRequest = requestSegmentDetail,
-            searchQuery = searchQuery,
-            activeSearchMatch = activeSearchMatch,
-            onSearchMatchPosition = { key, measurementEpoch, centerY ->
-                val activeKey = activeSearchMatch?.key
-                if (!acceptsSearchMatchMeasurement(activeKey, key, measurementEpoch)) {
-                    return@MessageItem
-                }
-                val turnIndex = messageListTurnIndex(turns, message.id)
-                val visibleTurn = state.layoutInfo.visibleItemsInfo
-                    .firstOrNull { it.index == turnIndex }
-                if (activeKey != null && visibleTurn != null) {
-                    searchMatchCentersInTurn[key] = searchMatchCenterInTurnPx(
-                        glyphCenterInRootPx = centerY,
-                        listRootInRootPx = listRootY,
-                        turnOffsetInListPx = visibleTurn.offset.toFloat(),
-                    )
-                }
-                val topInsetPx = with(density) { 140.dp.toPx() }
-                val bottomInsetPx = with(density) { bottomBarHeight.toPx() }
-                val viewportCenterY = topInsetPx +
-                    ((viewportHeight - bottomInsetPx - topInsetPx).coerceAtLeast(0f) / 2f)
-                onSearchMatchDistance(
-                    key,
-                    kotlin.math.abs(centerY - listRootY - viewportCenterY),
-                )
-            },
-            selectionMode = selectionMode,
-            selected = !isRetainedBranchReplacementExit && message.id in selectedMessageIds,
-            onToggleSelection = {
-                if (!isRetainedBranchReplacementExit) onToggleMessageSelection(message.id)
-            },
-            onHeightChanged = { height ->
-                if (height > 0 && messageHeights[message.id] != height) {
-                    val mode = messageListLayoutMode(
-                        isSwitching = isSwitching,
-                        isScrollInProgress =
-                            state.isScrollInProgress || programmaticScrollActive,
-                        isUserDragging = userDragInProgress,
-                    )
-                    // Measurement remains available to explicit scrolling calculations, but
-                    // bottom geometry no longer reads it. The tail's minimum height absorbs
-                    // content changes atomically in the same measure pass.
-                    messageHeights[message.id] = height
-                    if (
-                        mode == MessageListLayoutMode.STABLE &&
-                        streamingTailFollowMode != StreamingTailFollowMode.ATTACHED
-                    ) {
-                        val lockedAnchor = mutationAnchorLock.anchor
-                        if (lockedAnchor != null) {
-                            state.restoreMessageListViewportAnchor(turns, lockedAnchor)
-                        }
-                    }
-                }
-            },
-            onLayoutMutationStarted = { mutationKey ->
-                pendingMutationSettles.remove(mutationKey)?.cancel()
-                if (
-                    streamingTailFollowMode != StreamingTailFollowMode.ATTACHED &&
-                    messageListLayoutMode(
-                        isSwitching = isSwitching,
-                        isScrollInProgress =
-                            state.isScrollInProgress || programmaticScrollActive,
-                        isUserDragging = userDragInProgress,
-                    ) == MessageListLayoutMode.STABLE
-                ) {
-                    val anchor = mutationAnchorLock.begin(
-                        key = mutationKey,
-                        candidate = state.captureMessageListViewportAnchor(turns, ::stableVisualKey),
-                    )
-                    // Pre-arm the very first remeasure. Waiting for onSizeChanged is one frame
-                    // too late when an AnimatedVisibility reverses under rapid taps.
-                    if (anchor != null) state.restoreMessageListViewportAnchor(turns, anchor)
-                }
-            },
-            onLayoutMutationSettled = { mutationKey ->
-                pendingMutationSettles.remove(mutationKey)?.cancel()
-                pendingMutationSettles[mutationKey] = mutationScope.launch {
-                    // Transition.isRunning reaches false before the final size has necessarily
-                    // propagated through the parent LazyColumn. Keep the original anchor through
-                    // two complete frames; a reversing tap cancels this pending release.
-                    withFrameNanos { }
-                    withFrameNanos { }
-                    mutationAnchorLock.finish(mutationKey)
-                    pendingMutationSettles.remove(mutationKey)
-                    // onSizeChanged already held the exact pre-mutation anchor throughout the
-                    // transition. A final requestScrollToItem here produced a visible end-frame
-                    // correction after the animation was otherwise complete.
-                }
-            },
-            thoughtExpandedStates = thoughtExpandedStates,
+    // Preserve the outgoing action row until the fade hands off to the new branch.
+    fun presentation(id: String) = projected[id] ?: retained[id]
+}
+
+@Composable
+private fun rememberMessageBranch(timeline: MessageTimeline, run: MessageRun): MessageBranch {
+    val conversationId = timeline.conversationId
+    val messages = timeline.messages
+    val allMessages = timeline.allMessages
+    val regenerationTransition = run.regenerationTransition
+    val hydratedPayloads = remember(conversationId) { HydratedMessagePayloadLru() }
+    val editVisualKeyAliases = remember(conversationId) {
+        mutableStateMapOf<String, String>()
+    }
+    var branchReplacementExitIds by remember(conversationId) {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var retainedBranchReplacementExitMessages by remember(conversationId) {
+        mutableStateOf<List<ChatMessage>>(emptyList())
+    }
+    var retainedBranchReplacementPresentations by remember(conversationId) {
+        mutableStateOf<Map<String, RunMessagePresentation>>(emptyMap())
+    }
+    val branchReplacementExitAlpha = remember(conversationId) { Animatable(1f) }
+    val latestBranchReplacementFadeFinished by rememberUpdatedState(run.onRegenerationFadeOutFinished)
+    val visibleProjectionKey = remember(messages) {
+        messages.list.map(ChatMessage::toRunProjectionKey)
+    }
+    val allProjectionKey = remember(allMessages) {
+        allMessages.list.map(ChatMessage::toRunProjectionKey)
+    }
+
+    val activeMessageIds = remember(messages) { messages.list.mapTo(hashSetOf()) { message -> message.id } }
+    val presentationMessages = remember(messages, retainedBranchReplacementExitMessages) {
+        mergeBranchReplacementPresentationMessages(
+            activeMessages = messages.list,
+            retainedExitMessages = retainedBranchReplacementExitMessages,
         )
     }
-    MessageSegmentDetailHost(
-        conversationId = conversationId,
-        authoritativeMessages = authoritativeMessages.list,
-        streamingMessage = streamingMessage,
-        observeMessage = observeMessage,
-        parseInlineDollarMath = parseInlineDollarMath,
-        autoWrapCodeBlocks = autoWrapCodeBlocks,
-        onMediaClick = onMediaClick,
-        modifier = modifier,
-    ) { requestSegmentDetail ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { coordinates ->
-                    listRootY = coordinates.positionInRoot().y
-                },
-            contentPadding = contentPadding,
-            reverseLayout = false,
-            state = state,
-            userScrollEnabled = userScrollEnabled, overscrollEffect = overscrollEffect
-        ) {
-            items(
-                turns,
-                key = { turn -> stableVisualKey(turn.key) },
-                contentType = { turn -> turn.lazyContentType() },
-            ) { turn ->
-                val holdsTailMinimum = turn.key == tailHolderKey
-                Box(modifier = Modifier) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(
-                                min = if (holdsTailMinimum) tailMinHeight else 0.dp,
-                            ),
-                    ) {
-                        turn.messages.forEach { message ->
-                            key(stableVisualKey(message.id)) {
-                                renderMessage(message, requestSegmentDetail)
-                            }
-                        }
-                    }
-                    if (turn.key == turns.firstOrNull()?.key) leadingContentLayer?.invoke(this)
-                }
-            }
-            // A stable physical-end target, deliberately separate from the streaming-tail
-            // indicator. Reaching this item and exhausting canScrollForward means the actual
-            // LazyColumn maximum extent has been reached.
-            item(key = AbsoluteBottomSentinelKey) {
-                Spacer(Modifier.fillMaxWidth().height(1.dp))
-            }
+    val turnCache = remember { MessageListTurnCache() }
+    val turns = remember(presentationMessages) { turnCache.update(presentationMessages) }
+    val pageSpacing = remember(presentationMessages) { messageListPageTrailingSpacing(presentationMessages) }
+    val lastUserMessage =
+        messages.list.lastOrNull(MessageGenerationBoundaryResolver::isRealUser)
+
+    fun stableVisualKey(messageId: String): String = branchReplacementVisualKey(
+        messageId = messageId,
+        sourceUserMessageId = regenerationTransition?.sourceUserMessageId,
+        targetUserMessageId = regenerationTransition?.targetUserMessageId,
+        aliases = editVisualKeyAliases,
+    )
+
+    SideEffect {
+        val sourceUserMessageId = regenerationTransition?.sourceUserMessageId
+        val targetUserMessageId = regenerationTransition?.targetUserMessageId
+        if (sourceUserMessageId != null && targetUserMessageId != null) {
+            editVisualKeyAliases[targetUserMessageId] =
+                editVisualKeyAliases[sourceUserMessageId] ?: sourceUserMessageId
         }
     }
+
+    LaunchedEffect(regenerationTransition?.id) {
+        val transition = regenerationTransition
+        if (transition == null) {
+            if (branchReplacementExitIds.any { exitId ->
+                    messages.list.any { message -> message.id == exitId }
+                }
+            ) {
+                branchReplacementExitAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = REGENERATION_ABORT_RESTORE_DURATION_MS,
+                        easing = LinearEasing,
+                    ),
+                )
+            } else {
+                branchReplacementExitAlpha.snapTo(1f)
+            }
+            retainedBranchReplacementExitMessages = emptyList()
+            retainedBranchReplacementPresentations = emptyMap()
+            branchReplacementExitIds = emptySet()
+            return@LaunchedEffect
+        }
+
+        retainedBranchReplacementExitMessages = branchReplacementExitMessages(
+            messages = messages.list.map { message -> hydratedPayloads[message.id] ?: message },
+            oldMessageId = transition.oldMessageId,
+        )
+        branchReplacementExitIds =
+            retainedBranchReplacementExitMessages.mapTo(linkedSetOf()) { message -> message.id }
+        retainedBranchReplacementPresentations =
+            RunUiProjection.project(messages.list, allMessages.list)
+                .filterKeys(branchReplacementExitIds::contains)
+        if (retainedBranchReplacementExitMessages.isEmpty()) {
+            branchReplacementExitAlpha.snapTo(1f)
+            latestBranchReplacementFadeFinished(transition.id)
+            return@LaunchedEffect
+        }
+        if (transition.stage != com.newoether.agora.viewmodel.BranchReplacementTransitionStage.ANIMATING) {
+            branchReplacementExitAlpha.snapTo(0f)
+            return@LaunchedEffect
+        }
+        branchReplacementExitAlpha.snapTo(1f)
+        branchReplacementExitAlpha.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(
+                durationMillis = REGENERATION_EXIT_DURATION_MS,
+                easing = LinearEasing,
+            ),
+        )
+        latestBranchReplacementFadeFinished(transition.id)
+    }
+
+    // Text/status/tool deltas do not change branch/run structure. Cache this O(n) projection by its
+    // structural fields; copy text is read from the live MessageItem below.
+    val runPresentation = remember(visibleProjectionKey, allProjectionKey) {
+        RunUiProjection.project(messages.list, allMessages.list)
+    }
+    return MessageBranch(
+        turns, pageSpacing, lastUserMessage?.id, hydratedPayloads, ::stableVisualKey,
+        branchReplacementExitIds, activeMessageIds, runPresentation, retainedBranchReplacementPresentations,
+    ) { branchReplacementExitAlpha.value }
+}
+
+/** Preserve the measured anchor while a body is hydrating or a disclosure changes height. */
+private class MessageAnchors(
+    val viewport: MessageViewport,
+    private val branch: MessageBranch,
+    private val scope: CoroutineScope,
+    private val lock: MessageListMutationAnchorLock,
+    private val pending: MutableMap<String, Job>,
+    private val switching: Boolean,
+    private val programmaticScroll: Boolean,
+    private val userDrag: State<Boolean>,
+    private val followMode: State<StreamingTailFollowMode>,
+) {
+    private val state = viewport.scroll.listState
+
+    private fun stable() = messageListLayoutMode(
+        isSwitching = switching,
+        isScrollInProgress = state.isScrollInProgress || programmaticScroll,
+        isUserDragging = userDrag.value,
+    ) == MessageListLayoutMode.STABLE
+
+    private fun begin(key: String) {
+        val anchor = lock.begin(
+            key = key,
+            candidate = state.captureMessageListViewportAnchor(branch.turns, branch.visualKey),
+        )
+        if (anchor != null) state.restoreMessageListViewportAnchor(branch.turns, anchor)
+    }
+
+    fun cancel() {
+        pending.values.forEach { it.cancel() }
+        pending.clear()
+        lock.cancel()
+    }
+
+    fun heightChanged(id: String, height: Int) {
+        val heights = viewport.scroll.messageHeights
+        if (height <= 0 || heights[id] == height) return
+        heights[id] = height
+        if (stable() && followMode.value != StreamingTailFollowMode.ATTACHED) {
+            lock.anchor?.let { state.restoreMessageListViewportAnchor(branch.turns, it) }
+        }
+    }
+
+    fun start(key: String) {
+        pending.remove(key)?.cancel()
+        // Pre-arm the first remeasure, even if AnimatedVisibility reverses on a rapid tap.
+        if (followMode.value != StreamingTailFollowMode.ATTACHED && stable()) begin(key)
+    }
+
+    fun settle(key: String) {
+        pending.remove(key)?.cancel()
+        pending[key] = scope.launch {
+            // Keep the anchor through LazyColumn's final measurement. onSizeChanged already
+            // held the anchor, so an extra scroll on this frame would visibly correct it.
+            withFrameNanos { }
+            withFrameNanos { }
+            lock.finish(key)
+            pending.remove(key)
+        }
+    }
+
+    @Composable
+    fun HydrationEffect(conversationId: String?, id: String, payload: MessageTimeline.Payload) {
+        val key = "hydrate:$id"
+        LaunchedEffect(id, payload.hydrated, payload.overlay) {
+            if (!payload.pending) {
+                payload.hydrated?.let(branch.cache::put)
+                viewport.scroll.recordMessageHydrated(conversationId, id)
+                if (lock.isActive(key)) {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    lock.finish(key)?.let { state.restoreMessageListViewportAnchor(branch.turns, it) }
+                }
+            } else if (stable()) begin(key)
+        }
+        DisposableEffect(key) { onDispose { lock.finish(key) } }
+    }
+}
+
+@Composable
+private fun MessageListRow(
+    stub: ChatMessage,
+    timeline: MessageTimeline,
+    run: MessageRun,
+    branch: MessageBranch,
+    anchors: MessageAnchors,
+    commands: MessageCommands,
+    editor: MessageEditor,
+    style: MessageStyle,
+    interaction: ConversationInteractionProjection?,
+    media: MessageMedia,
+    disclosures: MessageDisclosures,
+    highlights: MessageHighlights,
+) {
+    val viewport = anchors.viewport
+    val payload = timeline.payload(stub, run.streamingMessage, branch.cache)
+    anchors.HydrationEffect(timeline.conversationId, stub.id, payload)
+    val message = payload.message
+    val id = message.id
+    val retainedExit = branch.retainedExit(id)
+    val streaming = run.streaming(message)
+    val local = branch.presentation(id)
+    val permissions = commands.permissions(id)
+    val selectionMode = interaction?.shareSelectionActive == true
+    val presentation = remember(message, local, permissions, selectionMode) {
+        message.presentActions(local, permissions, selectionMode)
+    }
+    val registry = viewport.scroll.messageLifecycleAppearanceRegistry
+    val animate = !retainedExit && id != run.regenerationTransition?.targetUserMessageId &&
+        shouldAnimateMessageLifecycleEntrance(
+            message = message,
+            isKnown = registry.isKnown(id),
+            isLoading = run.isLoading,
+            isStreaming = streaming,
+            lastUserMessageId = branch.lastUserMessageId,
+            requestedTargetMessageId = viewport.request?.targetMessageId,
+        )
+    // Mark the actual lazy composition, never the whole projection before first display.
+    SideEffect { registry.markKnown(id) }
+    val density = LocalDensity.current
+    val reserved = viewport.scroll.messageHeights[id]
+        ?.takeIf { payload.pending && it > 0 }
+        ?.let { with(density) { Modifier.heightIn(min = it.toDp()) } } ?: Modifier
+    val haptics = LocalAgoraHaptics.current
+    MessageItem(
+        message = message,
+        actions = MessageRowActions(message, presentation, commands, permissions) { timeline.allMessages.list },
+        editor = editor,
+        status = MessageRowStatus(
+            conversationId = timeline.conversationId,
+            streaming = streaming,
+            loading = run.isLoading,
+            stopping = run.isStopping,
+            exiting = branch.exiting(id),
+            retainedExit = retainedExit,
+            contextAlpha = style.contextAlpha(id, streaming, retainedExit),
+            compactActionsEnabled = run.compactActionsEnabled,
+            compactPreview = run.preview(message),
+        ),
+        layout = MessageRowLayout(
+            outerPadding = branch.pageSpacing[stub.id]?.let { PaddingValues(bottom = it.dp) } ?: PaddingValues(vertical = 8.dp),
+            includeAssistantOuterSpacing = stub.displayPageId == null,
+            navigationHighlight = viewport.navigation?.flash == id,
+            animateEntrance = animate && !run.isSwitching,
+            userBubbleSizeAnimationReady = userBubbleSizeAnimationReady(payload.pending),
+            onHeightChanged = { anchors.heightChanged(id, it) },
+            onLayoutMutationStarted = anchors::start,
+            onLayoutMutationSettled = anchors::settle,
+        ),
+        style = style,
+        disclosures = disclosures,
+        selection = MessageRowSelection(selectionMode, !retainedExit && interaction?.selectedShareMessageIds?.contains(id) == true) {
+            if (!retainedExit && interaction != null) {
+                haptics.selection()
+                interaction.toggleShareMessage(id)
+            }
+        },
+        media = media,
+        highlights = highlights,
+        modifier = branch.fade(id).then(reserved)
+            .then(viewport.navigation?.placement(id, !payload.pending || message.text.isNotEmpty()) ?: Modifier),
+    )
 }

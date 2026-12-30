@@ -187,7 +187,10 @@ memory-only guidance. At the next legal tool/final/Stop boundary, the origin Run
 one explicit FIFO guidance lease enters the same normal
 `SendRequested` → `PersistAcceptedInput` → `InputPersisted` contract with a fresh Run id. One Room
 transaction creates that Run, every guidance item as a distinct USER row, one MODEL placeholder,
-and the matching selections. The lease transfers attachment ownership to Room only after that
+and the matching selections. The last retained input supplies the generation
+snapshot. Preserve separate identities even for identical text. See the
+[queue, retry and recovery routes](development/interfaces.md#shared-runtime-contracts).
+The lease transfers attachment ownership to Room only after that
 transaction commits; a pre-commit failure returns the exact batch to the front, while runtime
 disposal deletes only files that never became durable. The removed same-Run append/pass-claim
 transactions no longer exist.
@@ -222,12 +225,17 @@ or lost at Compact settlement. Each admitted operation gets a fresh Run ID; Prov
 tool rounds inside that admitted generation retain the same Run. Direct-only automation receives
 busy and creates no input.
 
-Startup recovery now uses the same pure runtime contract: Room reads ordered `ACTIVE`/`STOPPING`
-snapshots, reduces each through `Recover`, executes the exact `RecoverDurableRun` transaction, and
-echoes `RecoveryCompleted`. It never reconstructs a coroutine. The transaction stops in-flight
-model/tool UI state and terminalizes that exact live Run as `STOPPED/PROCESS_RECOVERED`; any failed
-effect/result assertion rolls the whole recovery transaction back and keeps generation gated for
-retry. The superseded broad live-Run id/update queries were removed.
+Interactive startup and the drawer leave unopened families dormant.
+[Explicit open](app/src/main/java/com/newoether/agora/data/repository/ConversationOpenRecovery.kt)
+is the shared native and WebUI recovery boundary. Validate the selected owner
+first, then the direct children of its proven family one at a time. Opening
+a child leaves the parent Run alone. Skip active and delegated owners.
+Check membership and the exact live Run inside each repair transaction.
+`Recover` and `RecoverDurableRun` settle an interrupted Run as
+`STOPPED/PROCESS_RECOVERED`. Repair only the child's derived status beside
+that settlement. Preserve completion bodies, result IDs and delivery receipts.
+A failed child repair rolls back independently. Never replay a tool or request
+while opening a conversation.
 
 Headless request building/Provider execution remains a bounded Task effect adapter after mailbox admission.
 Guidance storage/lease execution remains a bounded controller adapter, but it has no
@@ -327,7 +335,8 @@ animation work cannot replay after `STOPPED`.
 
 ## 5. Rendering and interaction
 
-Compose receives immutable `ChatMessage` snapshots. Streaming markdown uses a
+Follow [long native traces](development/compose-long-traces.md) for append checkpoints,
+formula invalidation and source mapping. Compose receives immutable `ChatMessage` snapshots. Streaming markdown uses a
 latest-wins two-buffer renderer:
 
 - the current snapshot stays fully visible;
@@ -351,11 +360,28 @@ Haptics follow interaction meaning:
 
 ### Main chat and Remote
 
+RemotePresentation keeps the last model label and a bounded in-memory list of
+conversation tool previews. Only admitted history updates populate these fields.
+Rendering a preview grants no control or navigation. See [Remote sessions](development/remote-sessions.md).
+
+
+The [local composer](development/composer-boundary.md) binds `ComposerDraft`
+to one selection. `ComposerRun` projects button priority. `ComposerModelCatalog`
+and `ComposerSettingsEditor` supply the model menu. `ChatBottomBar` owns layout
+and transient interaction, while the voice host keeps attachment dialogs alive
+across surface changes. Submission and draft controllers own acceptance and
+clearing.
+
+`MessageTimeline` distinguishes visible stubs, authoritative detail and the full
+branch tree. `MessageRun` projects the active stream. `MessageViewport` reuses
+the host scroll coordinator, and `MessageList` keeps anchoring, branch fade and
+search positioning in Compose. `MessageItem` receives resolved actions and row
+state. `MessageEditor` isolates pending edits by conversation and revision.
+
 [Message action presentation](development/chat-presentation-boundary.md) binds
 RunUiProjection and external grants to one visible row. Compose receives the
 presentation and emits events. RemoteMessageActionBinding checks the original
 grant again on dispatch. A selected sibling or cached menu confers no authority.
-
 
 The two screens share a presentation layer. Their sources of truth differ.
 
@@ -385,6 +411,21 @@ access and live control are separate capabilities. `RemoteMessageHydration` chec
 the payload owner and revisions before reusing cached content. Generated images
 use the native tool image reader when the card appears. A remote path in a tool
 result is display metadata. See [Remote sessions](development/remote-sessions.md).
+
+### WebUI
+
+Android owns the browser [asset tree](app/src/main/assets/webui/) used by both
+hosts. `WebUiSync` binds one `WebUiChatSession` to a connection and serializes
+outbound events. Keep drawer search independent of the open conversation.
+Use [long-trace checks](development/webui-long-traces.md) when changing summaries,
+details, viewport behavior or sheet input handling.
+
+[Existing-chat sync](development/webui-chat-sync.md) uses a serial command
+consumer per connection. `WebConversationSync` binds an inspection to the
+current open sequence, named chat, pair and durable grant. `PeerSyncService`
+revalidates the offer under the grant lock. Re-read the committed state for
+the reply. A delivery status or drawer preview cannot authorize a mutation.
+New Chat keeps its own draft policy.
 
 ### Voice calls
 
@@ -535,8 +576,8 @@ ChatGPT and Claude exports. Auto backup uses WorkManager and configurable retent
 Recovery rules:
 
 - non-terminal messages are checkpointed during generation;
-- startup recovery deterministically maps ordered Room snapshots to identified reducer effects and
-  repairs interrupted Runs atomically without inventing successful output or resuming a coroutine;
+- interactive recovery is scoped to [explicit open](development/agent-loop-parity.md#alignment-with-android)
+  and repairs each eligible owner atomically without replaying work;
 - attachment cleanup occurs only after database ownership changes commit;
 - fork cloning rolls back newly created files if graph insertion fails.
 

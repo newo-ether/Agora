@@ -417,43 +417,37 @@ internal fun RemoteConversation(
                                 vm.files.load(frame.payloadOwner, file, dir, progress)
                             },
                             com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides loadDetail) {
-                            MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
-                                authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
-                                state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick,
-                                externalConversation = true,
-                                externalActions = actions?.takeIf { frame.owner == owner }, parseInlineDollarMath = inlineMath,
-                                autoWrapCodeBlocks = autoWrapCodeBlocks,
-                                isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
-                                isStopping = stopping && frame.owner == owner,
-                                regenerationTransition = replacement?.takeIf { frame.owner == owner },
-                                onRegenerationFadeOutFinished = replacements::acknowledgeFade,
-                                isCompacting = frame.streaming?.isContextCompact() == true,
-                                searchQuery = if (search.searchActive) search.searchQuery else "",
-                                activeSearchMatch = search.searchMatches.getOrNull(search.searchMatchIndex),
-                                searchScrollRequestKey = search.searchScrollRequestKey,
-                                onSearchMatchDistance = search::recordSearchMatchDistance,
-                                onSearchTurnsChanged = search::recordSearchTurns,
-                                navigation = frame.navigation,
-                                selectionMode = search.shareSelectionActive,
-                                selectedMessageIds = search.selectedShareMessageIds,
-                                onToggleMessageSelection = { id ->
-                                    haptics.selection()
-                                    search.toggleShareMessage(id)
-                                },
-                                streamingAutoFollowEnabled = !state.isDraft && follow.enabled && stickToBottom && !navigation.seeking,
-                                streamingAutoFollowPaused = follow.paused,
-                                streamingTailWithinAttachThreshold = frame.scroll.isWithinAbsoluteBottomAttachThreshold,
-                                streamingTailController = frame.scroll.streamingTailController,
-                                toolCallDisplayMode = toolCallDisplayMode, thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
-                                autoExpandActiveGroup = autoExpandActiveGroup,
+                            MessageList(
+                                timeline = MessageTimeline(
+                                    frame.owner, StableMessageList(frame.rows), StableMessageList(frame.messages),
+                                    StableMessageList(frame.messages), frame.observe, frame.initialMessage,
+                                ),
+                                viewport = MessageViewport(
+                                    frame.scroll, frame.navigation, barHeight + frame.messageInset,
+                                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp,
+                                        top = 140.dp + frame.leadingSpace.dp, bottom = barHeight + frame.messageInset + 8.dp),
+                                    follow = follow,
+                                    stickToBottom = !state.isDraft && stickToBottom && !navigation.seeking,
+                                    request = animatedScrollRequest?.takeIf { it.conversationId == frame.owner },
+                                ),
+                                commands = MessageCommands.Remote(actions?.takeIf { frame.owner == owner }),
+                                interaction = search,
+                                media = MessageMedia(onMediaClick),
+                                overscrollEffect = historyOverscroll,
+                                run = MessageRun(
+                                    isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
+                                    isStopping = stopping && frame.owner == owner,
+                                    regenerationTransition = replacement?.takeIf { frame.owner == owner },
+                                    onRegenerationFadeOutFinished = replacements::acknowledgeFade,
+                                    isCompacting = frame.streaming?.isContextCompact() == true,
+                                ),
+                                style = MessageStyle(
+                                    parseInlineDollarMath = inlineMath, autoWrapCodeBlocks = autoWrapCodeBlocks,
+                                    toolCallDisplayMode = toolCallDisplayMode, thinkingSegmentDisplayMode = thinkingSegmentDisplayMode,
+                                    autoExpandActiveGroup = autoExpandActiveGroup,
+                                ),
                                 modifier = historyModifier.fillMaxSize().gradientBlur(blurAtTopDp = if (blur) 8f else 0f,
                                     blurAtBottomDp = 0f, fadeHeightDp = 40f, bottomOverlayHeight = barHeight + with(density) { spacer.outerHeightPx.toDp() } + 12.dp),
-                                bottomBarHeight = barHeight + frame.messageInset, viewportHeight = frame.scroll.viewportHeightPx,
-                                messageHeights = frame.scroll.messageHeights, observeMessage = frame.observe, initialMessage = frame.initialMessage,
-                                programmaticScrollActive = frame.navigation.seeking || animatedScrollRequest?.conversationId == frame.owner,
-                                onMessageHydrated = frame.scroll::recordMessageHydrated,
-                                lifecycleAppearanceRegistry = frame.scroll.messageLifecycleAppearanceRegistry,
-                                lifecycleEntranceTargetMessageId = animatedScrollRequest?.takeIf { it.conversationId == frame.owner }?.targetMessageId,
                                 leadingContentLayer = {
                                     Box(
                                         modifier = Modifier.matchParentSize().offset(y = (-30).dp),
@@ -472,7 +466,7 @@ internal fun RemoteConversation(
                                         }
                                     }
                                 },
-                                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 140.dp + frame.leadingSpace.dp, bottom = barHeight + frame.messageInset + 8.dp))
+                            )
                         }
                     }
                     if (draft == state.isDraft && (!switching || state.error || newChatEntry)) {
