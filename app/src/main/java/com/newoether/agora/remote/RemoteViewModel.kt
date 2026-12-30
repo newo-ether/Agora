@@ -113,6 +113,7 @@ internal class RemoteViewModel(
     ) { error, notify -> trace("session_status_failed", error, notify) }
     private fun forgetDevice(id: String) {
         sessionCaches.forgetDevice(id)
+        mutableState.value = state.value.copy(presentation = RemotePresentation(state.value.presentation.model))
         catalogs.forgetDevice(id)
         hydration.forgetDevice(id)
         controls.forgetDevice(id)
@@ -214,7 +215,7 @@ internal class RemoteViewModel(
         mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
         invalidateReads()
         mutableState.value = state.value.copy(deviceId = null, session = null, addingDevice = true,
-            editedDeviceId = id, storageError = false, failure = null, lastKnownModel = null)
+            editedDeviceId = id, storageError = false, failure = null, presentation = state.value.presentation.copy(model = null))
     }
     fun saveDevice(address: String, token: String, name: String? = null) =
         deviceDirectory.saveDevice(address, token, name)
@@ -232,7 +233,7 @@ internal class RemoteViewModel(
         mutableState.value = state.value.copy(deviceId = id, addingDevice = false, editedDeviceId = null,
             sessions = emptyList(), sessionCursor = null, otherTerminals = null,
             session = null, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null,
-            runtime = null, lastKnownModel = null, models = emptyList(), modelsLoading = false, cachedModelsOnly = false, composerFocusOwner = null,
+            runtime = null, presentation = state.value.presentation.copy(model = null), models = emptyList(), modelsLoading = false, cachedModelsOnly = false, composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
         val current = state.value
         val selectedSource = current.selectedAdapter
@@ -293,7 +294,7 @@ internal class RemoteViewModel(
         invalidateReads()
         catalogs.cancel()
         mutableState.value = state.value.copy(modelsLoading = false)
-        mutableState.value = state.value.copy(session = session, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null, runtime = null, lastKnownModel = null, composerFocusOwner = null,
+        mutableState.value = state.value.copy(session = session, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null, runtime = null, presentation = state.value.presentation.copy(model = null), composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
         refresh()
     }
@@ -454,7 +455,10 @@ internal class RemoteViewModel(
                 catch (error: Exception) {
                     if (generation == epoch) {
                         val readFailure = requireNotNull(trace("read_failed", error, notify = false))
-                        mutableState.value = state.value.copy(runtime = null)
+                        val display = state.value.presentation
+                        mutableState.value = state.value.copy(runtime = null, presentation =
+                            if (readFailure == RemoteFailure.NETWORK || readFailure == RemoteFailure.SERVICE) display
+                            else RemotePresentation(display.model))
                         if (remoteErrorCode(error) in setOf("desktop_unavailable", "adapter_unavailable"))
                             deviceDirectory.sourceUnavailable(id, state.value.selectedAdapter.id)
                         // A failed native read is not proof that the device is offline.
@@ -583,7 +587,7 @@ internal class RemoteViewModel(
         mutableState.value = state.value.copy(
             session = RemoteSession(id, "", "", 0), draftSessionId = id, draftSettings = RemoteSettings(),
             nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null,
-            lastKnownModel = null, composerFocusOwner = snapshot.sessionKey(id),
+            presentation = state.value.presentation.copy(model = null), composerFocusOwner = snapshot.sessionKey(id),
         )
         refresh()
     }

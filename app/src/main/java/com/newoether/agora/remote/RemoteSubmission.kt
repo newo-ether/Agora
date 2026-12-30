@@ -95,7 +95,7 @@ internal class RemoteSubmission(
                         (canonical to owner))
                     if (selected == selectionEpoch() && mutableState.value.accessOwner == snapshot.accessOwner &&
                         mutableState.value.attempts[owner]?.clientId == attempt.clientId) {
-                        mutableState.value = mutableState.value.copy(session = created, lastKnownModel = snapshot.selectedModel)
+                        mutableState.value = mutableState.value.copy(session = created, presentation = mutableState.value.presentation.copy(model = snapshot.selectedModel))
                         refresh()
                     }
                 } else {

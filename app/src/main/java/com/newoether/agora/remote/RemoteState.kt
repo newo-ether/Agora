@@ -41,7 +41,7 @@ internal data class RemoteState(
     val saving: Boolean = false, val loading: Boolean = false, val loadingMore: Boolean = false, val failure: RemoteFailure? = null,
     val restoring: Boolean = true, val storageError: Boolean = false, val addingDevice: Boolean = false,
     val editedDeviceId: String? = null,
-    val runtime: RemoteRuntime? = null, val lastKnownModel: String? = null,
+    val runtime: RemoteRuntime? = null, val presentation: RemotePresentation = RemotePresentation(),
     val models: List<RemoteModel> = emptyList(),
     val cachedModelsOnly: Boolean = false,
     val controlling: Boolean = false, val composerFocusOwner: String? = null,
@@ -131,7 +131,7 @@ internal data class RemoteState(
     val selectedModel: String? get() = if (isDraft) {
         if (draftSettings.model != null) draftSettings.model.takeIf { id -> models.any { it.id == id } }
         else models.singleOrNull { it.isDefault }?.id ?: models.singleOrNull()?.id
-    } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: lastKnownModel
+    } else nextTurnSettings?.model?.takeIf { "model" in capabilities.settings } ?: runtime?.model ?: presentation.model
     val settingsModel: RemoteModel? get() = models.firstOrNull { it.id == selectedModel }
     private val hasNamedEffort: Boolean get() = !isDraft && selectedAdapter.verifiedSource?.usesClaudeMod == true &&
         "effort" in capabilities.settings
@@ -227,7 +227,7 @@ internal fun RemoteState.pageRuntime(
     // A native estimate belongs to the exact model and tool switches that produced it.
     val context = previous?.takeIf { it.composer != null } ?: observed
     return observed.copy(
-        model = previous?.model ?: lastKnownModel,
+        model = previous?.model ?: presentation.model,
         effort = previous?.effort, serviceTier = previous?.serviceTier,
         serviceTierKnown = previous?.serviceTierKnown == true, composer = previous?.composer,
         contextTokens = context.contextTokens, contextWindow = context.contextWindow,
@@ -245,5 +245,5 @@ internal fun RemoteState.withHistoryPage(
         if (current.id == session?.id && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
     },
     runtime = nativeRuntime.takeIf { controlReady },
-    lastKnownModel = nativeRuntime?.model ?: lastKnownModel,
+    presentation = presentation.observe(this, nativeRuntime, page.agents),
 )

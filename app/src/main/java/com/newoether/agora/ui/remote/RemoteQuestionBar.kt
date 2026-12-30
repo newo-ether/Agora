@@ -34,7 +34,13 @@ internal fun RemoteConversationTools(
     val conversation = state.sessionKey(state.session?.id ?: return)
     val runtime = state.runtime.takeIf { state.verifiedSessionAccess }
     val children = remember(state.session, state.sessions) { state.agentRows() }
-    val family = state.agentFamily(children)
+    val preview = state.presentation.tools(state)
+    val shown = remember(children, state.session, state.sessions, preview?.agents) {
+        val cached = preview?.agents
+        if (children.isNotEmpty() || state.session.agents != null || cached.isNullOrEmpty()) children
+        else state.copy(session = state.session.copy(agents = cached)).agentRows()
+    }
+    val family = state.agentFamily(shown)
     val ids = remember(children) { children.map { it.id } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(active, lifecycle, owner, ids, state.verifiedSessionAccess, state.capabilities.live) {
@@ -103,8 +109,8 @@ internal fun RemoteConversationTools(
         ) { waiting, revealKey, expanded, expansion, interaction ->
             ConversationToolsRow(
                 conversationId = conversation,
-                items = runtime?.plan.orEmpty(),
-                goal = runtime?.goal?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
+                items = runtime?.plan ?: preview?.plan.orEmpty(),
+                goal = (if (runtime == null) preview?.goal else runtime.goal)?.takeIf { it.objective.isNotBlank() }?.asConversationGoal(),
                 agents = family?.agents.orEmpty(),
                 familyId = family?.familyId,
                 subagentCapsuleDisplayMode = capsuleDisplayMode,

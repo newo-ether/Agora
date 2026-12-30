@@ -26,7 +26,7 @@ internal class RemoteContextRefreshTest : RemoteConversationFixture() {
             devices = state.devices.map { it.copy(multiAdapter = true, adapters = listOf(desktop)) },
             adapterSelections = mapOf("device" to desktop.id),
             session = chat, draftSessionId = null, hydrationEnabled = true,
-            runtime = initial, lastKnownModel = initial.model,
+            runtime = initial, presentation = com.newoether.agora.remote.RemotePresentation(initial.model),
         )
         show()
         anchor().assertIsDisplayed().performClick()

@@ -275,7 +275,7 @@ internal class RemoteComposerMenuTest : RemoteConversationFixture() {
     @Test fun contextSurvivesSameModelReattachButNeverTransfersAcrossSessions() {
         setupChat()
         val complete = state.runtime!!
-        state = state.copy(hydrationEnabled = true, lastKnownModel = complete.model)
+        state = state.copy(hydrationEnabled = true, presentation = com.newoether.agora.remote.RemotePresentation(complete.model))
         show()
         val anchor = compose.onNodeWithContentDescription(text(R.string.context_title))
         anchor.assertIsDisplayed()

@@ -1135,3 +1135,17 @@ The scrollable list reserves 104dp below its last row: the 64dp action, 24dp
 bottom inset and a 16dp clear gap. The final row must scroll fully above the FAB.
 Remote exposes the native ultrafast tier when advertised for that device/model, keeps its wire ID unchanged and uses the localized Ultra Fast label. Do not invent availability for another model/account.
 While Remote Search is open, matches and count may update as pages arrive without moving the viewport. Automatic positioning is admitted once after input settles; a page, hydration or result refresh cannot renew it. Explicit Previous/Next still positions the requested match. Selection uses match identity, not a stale index into a new list. An ongoing seek must resolve the current index of that identity as pages are prepended.
+
+## Tool row continuity
+
+Sending, reconnecting and leaving the page suspend the live runtime. Keep Todo,
+Goal and Subagent visible on return to the same verified conversation. Use the
+device, adapter, native scope, session ID and canonical reference together.
+A refreshed grant can rotate its binding. A draft, changed identity, unavailable
+source or failed access check must not inherit a preview. Clear previews when
+forgetting a device. Keep at most eight conversations in the screen state, never
+on disk. An omitted runtime or child list during refresh is pending. A supplied
+runtime replaces plan and goal together, including an empty plan or absent goal.
+An explicit empty child list removes prior children. Use current agent rows for
+selection and status subscriptions, and current verified controls for questions,
+approvals and sends. Exercise these transitions in RemoteToolPreviewTest.
