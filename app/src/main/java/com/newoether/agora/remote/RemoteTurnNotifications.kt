@@ -37,8 +37,7 @@ internal class RemoteTurnNotifications(private val context: Context, private val
                     val prior = snapshot.sessionStatuses[key]
                     val target = snapshot.notificationTarget(row.id)
                     val showing = visible() && read().session?.id == row.id
-                    if (!showing && status.requestId == null && status.completedTurnId != null &&
-                        status.completedTurnId == prior?.activeTurnId) {
+                    if (status.shouldNotifyCompletion(prior, showing)) {
                         publish(target, "turn/" + status.completedTurnId, row)
                     }
                 }
@@ -69,3 +68,7 @@ internal class RemoteTurnNotifications(private val context: Context, private val
         if (seen.size > 256) seen.remove(seen.first())
     }
 }
+
+internal fun RemoteSessionStatus.shouldNotifyCompletion(prior: RemoteSessionStatus?, showing: Boolean): Boolean =
+    !showing && !silentCompletion && requestId == null && completedTurnId != null &&
+        prior?.id == id && completedTurnId == prior.activeTurnId

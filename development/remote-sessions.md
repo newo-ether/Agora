@@ -307,6 +307,11 @@ Use the existing settings scaffolds, guarded page transitions and rows. Each cat
 returns its row statuses in the same HTTP response; do not issue a follow-up status request.
 While visible, refresh only catalog pages containing visible rows after the normal interval. The original 18dp/2dp generating circle has priority over
 the 8dp unread dot; retain 200ms fades. Real completed-turn identity owns unread state.
+An optional `silentCompletion` on a status suppresses the response-ready notification
+only for that exact `completedTurnId`. Agora Desktop marks compact and intermediate
+runs this way. Never infer silence from a subsequent turn being active, reuse it for
+another completion, or suppress a question, approval, progress update or unread marker.
+An absent flag preserves legacy behavior.
 Successful visible history reads mark the corresponding completion viewed in the encrypted local
 store. Loading and failed reads leave the marker alone. Serialize viewed writes in admission order
 and verify the saved connection's cache ID under the store lock. An edit preserves committed

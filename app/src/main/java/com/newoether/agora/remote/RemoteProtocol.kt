@@ -28,6 +28,7 @@ internal data class RemoteSessionStatus(
     val id: String, val status: String? = null, val activeTurnId: String? = null,
     val completedTurnId: String? = null, val hasUnreadTurn: Boolean = false,
     val requestId: String? = null, val approval: Boolean = false,
+    val silentCompletion: Boolean = false,
 )
 @Serializable
 internal data class RemoteMessage(
