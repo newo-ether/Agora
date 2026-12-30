@@ -232,37 +232,18 @@ internal fun MessageItem(
             // One viewer pages through every picture and video of this answer.
             AssistantMessageContent(
                 message = displayMessage,
-                includeOuterSpacing = layout.includeAssistantOuterSpacing,
-                segmentAppearanceRegistry = disclosures.registry,
+                controls = AssistantControls(actions, displayActions, isEditingAllowed, { showInfoDialog = true }, onShowDelete),
+                status = status.copy(loading = isLoading),
+                layout = layout,
+                style = style,
+                disclosures = disclosures,
+                media = media,
                 contextAlpha = contextAlpha,
-                isStreaming = status.streaming,
-                isLoading = isLoading,
-                isStopping = status.stopping,
-                isRegenerationExiting = status.exiting,
-                isEditingAllowed = isEditingAllowed,
-                actions = displayActions,
-                permissions = permissions,
-                toolCallDisplayMode = style.toolCallDisplayMode,
-                thinkingSegmentDisplayMode = style.thinkingSegmentDisplayMode,
-                autoExpandActiveGroup = style.autoExpand,
-                groupedSegmentAutoExpansionController =
-                    disclosures.autoExpansion,
-                thoughtExpandedStates = disclosures.thoughts,
                 renderContext = markdownRenderContext,
                 searchHighlight = searchHighlight,
-                onSwitchBranch = actions::switch,
-                onRegenerate = actions::regenerate,
-                onFork = actions::fork,
-                onShare = actions::share,
-                onMediaClick = media.open,
-                onShowInfo = { showInfoDialog = true },
-                onShowDelete = onShowDelete,
                 onSegmentSelected = { indices, showListFirst ->
                     disclosures.detail(message, indices, showListFirst)
                 },
-                onLayoutMutationStarted = layout.onLayoutMutationStarted,
-                onLayoutMutationSettled = layout.onLayoutMutationSettled,
-                setThoughtBlockHeight = {},
             )
         }
     }

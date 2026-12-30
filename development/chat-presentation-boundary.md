@@ -156,3 +156,23 @@ tests. Device focus, animation and rotation are separate integration checks.
 No Desktop contract, schema, runtime protocol or stored value changes here.
 Roll back the route with its Activity bindings and the client with its factory.
 Neither requires a data migration or a runtime restart for an existing job.
+
+## Assistant row composition and Remote capability boundaries
+
+A message row retains its stable source identity for commands and detail
+selection. Present the localized display message and copy text separately.
+Keep citation navigation and the regenerate transition keyed by message ID.
+Timeline expansion belongs to the shared disclosure registry. The Markdown
+host owns selection and the terminal crossfade. Loading, pending and retained
+exit remain distinct. Reuse the row status, layout, style, actions and media
+objects across local and Remote. Only a current action may reach its original
+message and session. Exercise in-flight actions, unavailable Remote grants,
+identical content and streaming segment updates in both presentations.
+
+## Toolbar and drawer ownership
+
+Keep both existing `ChatTopBar` call contracts. The host retains request identity, conversation authorization, peer lookup and focus lifetime. The transition, search field, measured title and voice/action capsule are independent presentation functions. Keep the title clip identity and menu click-time ownership checks.
+
+`ChatDrawerContent` retains two independent lazy lists and the per-screen coroutine scope. Scroll correction and fades remain keyed to their original owners. Conversation rows own press position, menu state and selection crossfades under stable lazy keys. Pin intent must request scroll before dispatching the command. Search hits and primary actions preserve focus and close ordering.
+
+Changed paths include `ui/chat/ChatDrawerContent.kt`, `ui/chat/DrawerListPresentation.kt`, `ui/chat/ChatTopBar.kt` and `ui/chat/ChatBarSearch.kt` under the main Kotlin package. Recheck `ChatDrawerContentTest`, `ChatDrawerHostTest` and toolbar interaction tests when extending these surfaces.
