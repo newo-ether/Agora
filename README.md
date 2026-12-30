@@ -10,7 +10,7 @@
 [![GitHub Releases](https://img.shields.io/badge/GitHub-Download_APK-blue?logo=github)](https://github.com/newo-ether/Agora/releases/latest)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[Website](https://agora.newoether.com) · [User manual](https://newo-ether.github.io/Agora/) · [Watch the demo](https://youtu.be/P0p5PzROC0I) · [Agora Desktop for Windows](https://github.com/newo-ether/AgoraDesktop)
+[Website](https://agora.newoether.com) · [User manual](https://newo-ether.github.io/Agora/) · [Watch the demo](https://youtu.be/P0p5PzROC0I) · [Agora Desktop for Windows](https://github.com/newo-ether/AgoraDesktop) · [Support Agora](https://afdian.com/a/newoether) · [Ko-fi](https://ko-fi.com/newoetheragora)
 
 </div>
 
@@ -174,6 +174,13 @@ bash gradlew assembleFdroidRelease
 The APK goes under `app/build/outputs/apk/fdroid/release/`. Without a release keystore in `local.properties`, Gradle signs the build with the debug key.
 
 [Architecture](ARCHITECTURE.md) · [Development contracts](development/README.md) · [Manual sources](docs/en/) · [Documentation maintenance](development/documentation-maintenance.md)
+
+## Support
+
+If Agora helps you, you can support its development:
+
+- [Afdian](https://afdian.com/a/newoether) for supporters in China
+- [Ko-fi](https://ko-fi.com/newoetheragora) for international supporters
 
 ## Contributing and license
 
