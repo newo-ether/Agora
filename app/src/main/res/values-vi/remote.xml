@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">Mã ghép nối Filo không hợp lệ</string>
     <string name="scan_camera_permission">Cho phép truy cập máy ảnh để quét mã QR</string>
     <string name="scan_camera_unavailable">Không thể mở máy ảnh</string>
+    <string name="remote_compact_detail_unavailable">Không có thông tin chi tiết về việc nén trên máy tính này.</string>
 </resources>

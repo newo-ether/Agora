@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">Неверный код сопряжения Filo</string>
     <string name="scan_camera_permission">Разрешите доступ к камере для сканирования QR-кода</string>
     <string name="scan_camera_unavailable">Не удалось открыть камеру</string>
+    <string name="remote_compact_detail_unavailable">Сведения о сжатии на этом компьютере недоступны.</string>
 </resources>

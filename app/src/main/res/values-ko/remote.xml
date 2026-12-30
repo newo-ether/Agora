@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">유효한 Filo 페어링 코드를 스캔하세요</string>
     <string name="scan_camera_permission">QR 코드를 스캔하려면 카메라 접근 권한을 허용하세요</string>
     <string name="scan_camera_unavailable">카메라를 열 수 없습니다</string>
+    <string name="remote_compact_detail_unavailable">이 데스크톱에서는 압축 세부 정보를 볼 수 없습니다.</string>
 </resources>

@@ -52,6 +52,7 @@ internal data class RemoteMessage(
     val errorCode: String? = null,
     val retry: RemoteRetry? = null,
     @kotlinx.serialization.Transient val displayResult: Boolean = false,
+    val compactDetail: String? = null,
 )
 @Serializable
 internal data class RemoteRetry(val attempt: Int, val maximum: Int)

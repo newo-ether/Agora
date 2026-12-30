@@ -43,6 +43,46 @@ class RemoteMessageHydrationTest {
     private fun snapshot() = RemoteState(deviceId = "device", session = RemoteSession("session", "Task", "", 1),
         hydrationEnabled = true, messageGroups = projectRemoteTopology(listOf(node), RemoteRuntime("idle")))
 
+    @Test fun desktopCompactDetailsStayVersionedWithoutBecomingOrdinaryAnswers() = runTest {
+        val caps = RemoteCapabilities(history = true, live = true)
+        val adapter = RemoteAdapter("agora-desktop", "agora", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val device = RemoteDevice("device", "Computer", "http://computer", RemoteDeviceStatus.CONNECTED,
+            desktopStatus = RemoteDeviceStatus.CONNECTED, adapters = listOf(adapter), multiAdapter = true)
+        val state = MutableStateFlow(snapshot().copy(devices = listOf(device),
+            adapterSelections = mapOf("device" to adapter.id), session = RemoteSession("session", "Task", "", 1,
+                access = RemoteSessionAccess("scope", "canonical", "binding", caps))))
+        val owner = requireNotNull(state.value.payloadOwner)
+        val hydration = RemoteMessageHydration(state, { _, _ -> error("Unexpected network") }, { throw it })
+        val ids = mutableSetOf<String>()
+        for ((i, status) in listOf("running", "running", "completed").withIndex()) {
+            val marker = node.copy(id = "compact_a", textLength = 0, revision = i.toString().repeat(64),
+                compaction = status, hasCompactDetail = i != 0)
+            val detail = when (i) { 0 -> null; 1 -> "partial"; else -> "completed summary" }
+            val body = native.copy(id = marker.id, text = "", compactDetail = detail)
+            val group = projectRemoteTopology(listOf(marker), null).single()
+            assertEquals("", group.stub.text)
+            ids.add(group.stub.id)
+            val packet = page(listOf(body), listOf(marker))
+            assertEquals(detail.orEmpty().length * 2L, packet.topologyOnly(false).displayBytes)
+            hydration.accept(owner, packet, listOf(group))
+            state.value = state.value.copy(messageGroups = listOf(group))
+            val result = hydration.observeMessage(owner, group.stub.id).filterNotNull().first()
+            assertEquals(detail.orEmpty(), result.text)
+            assertTrue(result.segments.isNullOrEmpty())
+            assertEquals(group.stub.status, result.status)
+            assertEquals(256L + 2L * detail.orEmpty().length, hydration.retainedRecordBytes)
+        }
+        assertEquals(1, ids.size)
+        val oldGroup = state.value.messageGroups.single()
+        state.value = snapshot()
+        assertNull(hydration.cachedMessage(owner, oldGroup))
+        val otherOwner = requireNotNull(state.value.payloadOwner)
+        hydration.accept(otherOwner, page(listOf(native.copy(id = "compact_a", text = "", compactDetail = "other")),
+            oldGroup.nodes), listOf(oldGroup))
+        assertEquals("", hydration.cachedMessage(otherOwner, oldGroup)?.text)
+    }
+
     @Test fun theSameIdWithANewerNativeRevisionCannotReplaceSelectedContentDuringHydration() = runTest {
         val state = MutableStateFlow(snapshot())
         val owner = requireNotNull(state.value.payloadOwner)

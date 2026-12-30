@@ -180,12 +180,15 @@ internal fun RemoteConversation(
         { id, revision -> vm.loadToolImage(payloadOwner, id, revision) }
     }
     val initialMessage = remember(vm, payloadOwner) { { id: String -> vm.cachedMessage(payloadOwner, id) } }
-    val streaming = tail?.takeIf { it.isContextCompact() } ?: tail?.let { message ->
-        key(payloadOwner, message.id) {
+    val streaming = tail?.let { message ->
+        val marker = message.takeIf { it.isContextCompact() }
+        if (marker != null && state.messageGroups.lastOrNull { it.stub.id == marker.id }
+                ?.nodes?.singleOrNull()?.hasCompactDetail != true) marker
+        else key(payloadOwner, message.id) {
             // A suspended observer does not delete the body already shown during navigation.
             val flow = remember(observe, message.id) { observe(message.id).filterNotNull() }
             val payload by flow.collectAsState(initial = initialMessage(message.id))
-            payload
+            payload ?: marker
         }
     }
     val messageState = rememberUpdatedState(messages)

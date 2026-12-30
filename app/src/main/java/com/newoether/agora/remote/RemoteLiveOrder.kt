@@ -132,7 +132,8 @@ internal fun RemoteMessageGroup.displayMessages(messages: List<RemoteMessage>): 
 internal fun RemoteConversationPage.topologyOnly(codex: Boolean) = copy(
     messages = emptyList(),
     displayBytes = messages.sumOf {
-        2L * (it.text.length + (it.activity?.arguments?.length ?: 0) + (it.activity?.result?.length ?: 0))
+        2L * (it.text.length.toLong() + (it.compactDetail?.length ?: 0) +
+            (it.activity?.arguments?.length ?: 0) + (it.activity?.result?.length ?: 0))
     },
     nodes = nodes.mapIndexed { index, node ->
         node.copy(pageCursor = pageCursor, codexShell = codex && node.activity?.type == "tool" &&

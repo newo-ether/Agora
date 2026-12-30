@@ -326,6 +326,8 @@ internal class FiloClient(
                     it.name.length <= 192 && it.id.none(Char::isISOControl) })
             }
             page.nodes.forEach { node ->
+                if (node.hasCompactDetail) require(accessPath?.adapterId == RemoteSource.AGORA.id &&
+                    node.compaction != null && node.imageCount == 0)
                 if (node.compaction != null) require(node.role == "assistant" && node.id.isNotBlank() &&
                     node.textLength == 0 && node.activity == null &&
                     node.compaction in setOf("running", "completed", "failed", "stopped"))

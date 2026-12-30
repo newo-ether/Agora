@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">رمز إقران Filo غير صالح</string>
     <string name="scan_camera_permission">اسمح بالوصول إلى الكاميرا لمسح رمز الاستجابة السريعة</string>
     <string name="scan_camera_unavailable">تعذّر فتح الكاميرا</string>
+    <string name="remote_compact_detail_unavailable">تفاصيل الضغط غير متاحة على سطح المكتب هذا.</string>
 </resources>

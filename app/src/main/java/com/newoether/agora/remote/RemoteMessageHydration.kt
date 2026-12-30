@@ -78,6 +78,7 @@ internal class RemoteMessageHydration(
     }
 
     private fun weight(message: RemoteMessage) = 256L + 2L * (message.text.length.toLong() +
+        (message.compactDetail?.length ?: 0) +
         (message.activity?.arguments?.length ?: 0) + (message.activity?.result?.length ?: 0) +
         (message.activity?.resultText?.length ?: 0) + (message.activity?.structuredResult?.length ?: 0) +
         (message.activity?.displayName?.length ?: 0) + (message.activity?.target?.length ?: 0)) +
@@ -164,6 +165,14 @@ internal class RemoteMessageHydration(
     }
 
     private suspend fun project(owner: String, group: RemoteMessageGroup, messages: List<RemoteMessage>): ChatMessage {
+        val compact = group.nodes.singleOrNull()?.takeIf { it.compaction != null }
+        if (compact != null) {
+            val adapter = state.value.takeIf { it.payloadOwner == owner }?.selectedAdapter ?: throw CancellationException()
+            val body = messages.singleOrNull()
+            return if (adapter.verifiedSource == RemoteSource.AGORA && compact.hasCompactDetail &&
+                body?.id == compact.id && body.turnId == compact.turnId && body.role == "assistant" && body.text.isEmpty())
+                group.stub.copy(text = body.compactDetail.orEmpty()) else group.stub
+        }
         val message = projector.project {
             val details = group.nodes.zip(messages).filter { it.second.activity?.deferred == true }.associate { it.first.id to it.first.revision }
             val display = group.displayMessages(messages)

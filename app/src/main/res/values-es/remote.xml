@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">El código de vinculación de Filo no es válido</string>
     <string name="scan_camera_permission">Permite el acceso a la cámara para escanear un código QR</string>
     <string name="scan_camera_unavailable">No se pudo abrir la cámara</string>
+    <string name="remote_compact_detail_unavailable">Los detalles de la compresión no están disponibles en este equipo.</string>
 </resources>

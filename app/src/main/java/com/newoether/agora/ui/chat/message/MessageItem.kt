@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
@@ -191,7 +192,8 @@ internal fun MessageItem(
             compactOnly = message.isContextCompact(),
         )
     }
-    var showCompactDetail by remember(message.id) { mutableStateOf(false) }
+    val desktopDetails = readOnlyActions && permissions?.agoraDesktop == true
+    var showCompactDetail by remember(conversationId, message.id, desktopDetails) { mutableStateOf(false) }
     val haptics = LocalAgoraHaptics.current
     val motionPolicy = LocalAgoraMotionPolicy.current
     val compactPresentation = contextCompactPillPresentation(message.status)
@@ -391,7 +393,8 @@ internal fun MessageItem(
                             presentation = compactPresentation,
                             actionsEnabled = compactActionsEnabled && !compactInProgress,
                             showMenu = !readOnlyActions,
-                            onClick = if (readOnlyActions) null else ({ showCompactDetail = true }),
+                            showDetails = desktopDetails,
+                            onClick = if (!readOnlyActions || desktopDetails) ({ showCompactDetail = true }) else null,
                             onRecompact = { onRecompact(message.id) },
                             onDelete = onShowDelete,
                         )
@@ -533,9 +536,14 @@ internal fun MessageItem(
             markdownRenderContext = thoughtMarkdownRenderContext,
             onMediaClick = onMediaClick,
             titleOverride = stringResource(com.newoether.agora.R.string.context_compact),
-            directMarkdownContent = compactDetailText,
+            directMarkdownContent = if (desktopDetails && !compactInProgress && compactDetailText.isBlank())
+                stringResource(when (compactPresentation) {
+                    ContextCompactPillPresentation.STOPPED -> R.string.context_compact_stopped
+                    ContextCompactPillPresentation.ERROR -> R.string.context_compact_failed
+                    else -> R.string.remote_compact_detail_unavailable
+                }) else compactDetailText,
             emptyStreamingText = stringResource(R.string.context_compact_streaming),
-            errorText = detailErrorText,
+            errorText = detailErrorText.takeUnless { desktopDetails },
             handleBackInternally = true,
             onDismiss = { showCompactDetail = false },
         )
@@ -551,15 +559,16 @@ internal fun ContextCompactPill(
     onClick: (() -> Unit)? = null,
     onRecompact: () -> Unit = {},
     onDelete: () -> Unit = {},
+    showDetails: Boolean = false,
 ) {
     var actionsExpanded by remember { mutableStateOf(false) }
     val motionPolicy = LocalAgoraMotionPolicy.current
     val pillShape = RoundedCornerShape(100.dp)
     val sideSlot = 32.dp
-    // Read-only Remote compacts share the native 240 ms failure transition.
-    // Keep the local, actionable compact's distinct stopped state and menu.
+    // Desktop shares the native stopped state. Other adapters keep their
+    // read-only failed presentation without exposing local actions.
     val presentationTransition = updateTransition(
-        targetState = if (!showMenu && presentation == ContextCompactPillPresentation.STOPPED)
+        targetState = if (!showMenu && !showDetails && presentation == ContextCompactPillPresentation.STOPPED)
             ContextCompactPillPresentation.ERROR else presentation,
         label = "compactPillPresentation",
     )
@@ -667,7 +676,7 @@ internal fun ContextCompactPill(
                 Text(
                     when (renderedPresentation) {
                         ContextCompactPillPresentation.ERROR ->
-                            stringResource(if (showMenu) R.string.context_compact_error else R.string.context_compact_failed)
+                            stringResource(if (showMenu || showDetails) R.string.context_compact_error else R.string.context_compact_failed)
                         ContextCompactPillPresentation.STOPPED ->
                             stringResource(R.string.context_compact_stopped)
                         ContextCompactPillPresentation.IN_PROGRESS ->
@@ -733,6 +742,14 @@ internal fun ContextCompactPill(
                             actionsExpanded = false
                             onDelete()
                         },
+                    )
+                }
+            } else if (showDetails && onClick != null) {
+                IconButton(onClick = onClick, modifier = Modifier.size(sideSlot)) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.Info,
+                        contentDescription = stringResource(R.string.info),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else {

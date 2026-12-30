@@ -1,0 +1,94 @@
+package com.newoether.agora.ui.remote
+
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.test.*
+import com.newoether.agora.R
+import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.remote.*
+import io.mockk.every
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "en-w400dp-h800dp-mdpi")
+internal class RemoteCompactDetailTest : RemoteConversationFixture() {
+    private val payload = MutableStateFlow<ChatMessage?>(null)
+
+    private fun frame(status: String, detail: String?) {
+        val busy = status == "running"
+        val runtime = if (busy) RemoteRuntime("active", "turn", compacting = true) else RemoteRuntime("idle")
+        val caps = RemoteCapabilities(history = true, live = true, idleSend = true)
+        val adapter = RemoteAdapter("agora-desktop", "agora", "desktop", "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val session = RemoteSession("chat", "Chat", "", 0,
+            access = RemoteSessionAccess("scope", "canonical", "binding", caps))
+        val nodes = listOf(RemoteMessageNode("compact_c", "turn", null, "assistant", 2, status + detail, 0,
+            compaction = status, hasCompactDetail = detail != null))
+        val groups = projectRemoteTopology(nodes, runtime)
+        payload.value = groups.single().stub.copy(text = detail.orEmpty())
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = session, draftSessionId = null,
+            hydrationEnabled = true, runtime = runtime, nodes = nodes, messageGroups = groups)
+    }
+
+    private fun open(status: String, detail: String?) {
+        frame(status, detail)
+        every { vm.observeMessage(any(), any()) } returns payload
+        every { vm.cachedMessage(any(), any()) } answers { payload.value }
+        show()
+        // The compact spinner is intentionally perpetual until a terminal frame.
+        compose.mainClock.autoAdvance = status != "running"
+        settle()
+    }
+
+    private fun settle() {
+        compose.mainClock.advanceTimeBy(1100)
+        compose.waitForIdle()
+    }
+
+    private fun awaitBody(label: String) {
+        // Markdown is prepared off the test clock. Give the result a frame
+        // without waiting for the in-progress animation itself to finish.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.mainClock.advanceTimeBy(64)
+            compose.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun update(status: String, detail: String) {
+        compose.runOnIdle { frame(status, detail); Snapshot.sendApplyNotifications() }
+        settle()
+    }
+
+    @Test fun tappingThePillShowsTheSameSheetFromPlaceholderToTerminalSummary() {
+        open("running", null)
+        compose.onNodeWithText(text(R.string.context_compacting)).assertHasClickAction().performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.context_compact_streaming)).assertExists()
+        update("running", "First summary")
+        awaitBody("First summary")
+        update("completed", "Final summary")
+        awaitBody("Final summary")
+        compose.onNodeWithText("First summary", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.recompact)).assertDoesNotExist()
+    }
+
+    @Test fun detailsButtonOpensAStoppedSummaryWithoutLocalMutationControls() {
+        open("stopped", "Partial summary")
+        compose.onNodeWithText(text(R.string.context_compact_stopped)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.info)).assertIsDisplayed().performClick()
+        settle()
+        awaitBody("Partial summary")
+        compose.onNodeWithText(text(R.string.recompact)).assertDoesNotExist()
+    }
+
+    @Test fun oldDesktopMarkerHasAnExplicitEmptyState() {
+        open("completed", null)
+        compose.onNodeWithContentDescription(text(R.string.info)).performClick()
+        settle()
+        awaitBody(text(R.string.remote_compact_detail_unavailable))
+    }
+}

@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">請掃描有效的 Filo 配對碼</string>
     <string name="scan_camera_permission">掃描 QR 碼需要相機權限</string>
     <string name="scan_camera_unavailable">無法開啟相機</string>
+    <string name="remote_compact_detail_unavailable">此桌面端未提供壓縮詳情。</string>
 </resources>

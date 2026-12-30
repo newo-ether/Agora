@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">This is not a valid Filo pairing code</string>
     <string name="scan_camera_permission">Allow camera access to scan a QR code</string>
     <string name="scan_camera_unavailable">Could not open the camera</string>
+    <string name="remote_compact_detail_unavailable">Compact details are unavailable on this desktop.</string>
 </resources>

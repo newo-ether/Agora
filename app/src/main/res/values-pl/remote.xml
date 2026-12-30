@@ -61,4 +61,5 @@
     <string name="remote_unarchive">Przywróć z archiwum</string>
     <string name="scan_camera_permission">Zezwól na dostęp do aparatu, aby zeskanować kod QR</string>
     <string name="scan_camera_unavailable">Nie udało się uruchomić aparatu</string>
+    <string name="remote_compact_detail_unavailable">Szczegóły kompresji są niedostępne na tym komputerze.</string>
 </resources>

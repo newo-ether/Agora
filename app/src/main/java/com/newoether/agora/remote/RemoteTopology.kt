@@ -32,6 +32,7 @@ internal data class RemoteMessageNode(
     @kotlinx.serialization.Transient val finish: RemoteShellFinish? = null,
     @kotlinx.serialization.Transient val launchOnly: Boolean = false,
     @kotlinx.serialization.Transient val keepCommentary: Boolean = false,
+    val hasCompactDetail: Boolean = false,
 )
 @Serializable
 internal data class RemoteNodeActivity(val type: String, val state: String? = null, val durationMs: Long? = null,
@@ -72,7 +73,8 @@ private fun RemoteMessageNode.interrupted(runtime: RemoteRuntime?): Boolean {
     }
 }
 
-// Native markers are complete without a payload. Keep the same key as the status changes.
+// Keep a stable marker even when a summary is absent. Only the optional
+// Desktop summary needs a versioned payload, never an ordinary answer row.
 private fun compactGroup(
     node: RemoteMessageNode?, turn: String, previous: ChatMessage?, runtime: RemoteRuntime?,
 ): RemoteMessageGroup {
@@ -90,7 +92,7 @@ private fun compactGroup(
         parentId = previous?.takeIf { it.displayPageId == page }?.id,
         text = "", participant = Participant.MODEL, status = status, runId = turn,
         timestamp = node?.timestamp ?: previous?.timestamp ?: 0L, displayPageId = page,
-    ), emptyList())
+    ), listOfNotNull(node?.takeIf { it.hasCompactDetail }))
 }
 
 private fun ChatMessage.isActiveCompact(turnId: String?) =

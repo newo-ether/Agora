@@ -61,4 +61,5 @@
     <string name="remote_scan_invalid">Código de pareamento do Filo inválido</string>
     <string name="scan_camera_permission">Permita o acesso à câmera para escanear um código QR</string>
     <string name="scan_camera_unavailable">Não foi possível abrir a câmera</string>
+    <string name="remote_compact_detail_unavailable">Os detalhes da compactação não estão disponíveis neste computador.</string>
 </resources>
