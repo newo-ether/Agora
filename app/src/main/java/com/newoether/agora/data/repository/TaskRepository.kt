@@ -68,6 +68,14 @@ class TaskRepository(
 
     suspend fun upsertLoop(loop: LoopEntity) = chatDao.upsertLoop(loop)
 
+    internal suspend fun updateLoopTimerIfCurrent(
+        expected: LoopEntity,
+        active: Boolean,
+        revision: Long,
+        maxCycles: Int?,
+        nextFireAt: Long?,
+    ): Boolean = chatDao.updateLoopTimerIfCurrent(expected, active, revision, maxCycles, nextFireAt)
+
     suspend fun updateLoopNextFireAtIfUnchanged(
         loop: LoopEntity,
         replacementNextFireAt: Long,

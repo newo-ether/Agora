@@ -115,6 +115,30 @@ interface ChatDao :
         touchConversationData(loop.conversationId, System.currentTimeMillis())
     }
     @Transaction
+    suspend fun updateLoopTimerIfCurrent(
+        expected: LoopEntity,
+        active: Boolean,
+        revision: Long,
+        maxCycles: Int?,
+        nextFireAt: Long?,
+    ): Boolean {
+        val changed = updateLoopTimerRowIfCurrent(
+            conversationId = expected.conversationId,
+            expectedRevision = expected.revision,
+            expectedCycleCount = expected.cycleCount,
+            expectedIntervalMs = expected.intervalMs,
+            expectedMaxCycles = expected.maxCycles,
+            expectedNextFireAt = expected.nextFireAt,
+            active = active,
+            revision = revision,
+            maxCycles = maxCycles,
+            nextFireAt = nextFireAt,
+        ) == 1
+        if (changed) touchConversationData(expected.conversationId, System.currentTimeMillis())
+        return changed
+    }
+
+    @Transaction
     suspend fun deactivateLoopIfUnchanged(
         conversationId: String,
         expectedRevision: Long,

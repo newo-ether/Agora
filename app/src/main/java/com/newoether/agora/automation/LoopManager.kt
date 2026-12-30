@@ -113,27 +113,31 @@ class LoopManager(
         if (conversationId.isBlank()) return StartResult.Invalid("conversationId must not be blank")
         LoopPolicy.validate(intervalMs, maxCycles)?.let { return StartResult.Invalid(it) }
 
-        return stateMutex.withLock {
-            if (conversationRepository.getConversation(conversationId) == null) {
-                return@withLock StartResult.ConversationMissing
-            }
-            val existing = taskRepository.getLoop(conversationId).first()
-            if (existing?.active == true) return@withLock StartResult.Conflict(existing)
+        // A subagent can already hold an execution admission. Never wait on an importer
+        // that may be draining this very caller, or restart its newly restored schedule.
+        return executionGate.tryWithExecution(onMaintenance = {}) {
+            stateMutex.withLock {
+                if (conversationRepository.getConversation(conversationId) == null) {
+                    return@withLock StartResult.ConversationMissing
+                }
+                val existing = taskRepository.getLoop(conversationId).first()
+                if (existing?.active == true) return@withLock StartResult.Conflict(existing)
 
-            val revision = if (existing == null) 0L else LoopPolicy.nextRevision(existing.revision)
-            val loop = LoopEntity(
-                conversationId = conversationId,
-                intervalMs = intervalMs,
-                prompt = LoopPolicy.normalizePrompt(prompt),
-                nextFireAt = LoopPolicy.nextFireAt(clock(), intervalMs),
-                cycleCount = 0,
-                maxCycles = maxCycles,
-                active = true,
-                revision = revision,
-            )
-            taskRepository.upsertLoop(loop)
-            StartResult.Started(loop)
-        }
+                val revision = if (existing == null) 0L else LoopPolicy.nextRevision(existing.revision)
+                val loop = LoopEntity(
+                    conversationId = conversationId,
+                    intervalMs = intervalMs,
+                    prompt = LoopPolicy.normalizePrompt(prompt),
+                    nextFireAt = LoopPolicy.nextFireAt(clock(), intervalMs),
+                    cycleCount = 0,
+                    maxCycles = maxCycles,
+                    active = true,
+                    revision = revision,
+                )
+                taskRepository.upsertLoop(loop)
+                StartResult.Started(loop)
+            }
+        } ?: StartResult.Invalid("A conversation import is in progress. Retry after import.")
     }
 
     /**
@@ -167,12 +171,16 @@ class LoopManager(
             return@withLock StopResult.AlreadyStopped
         }
 
-        taskRepository.upsertLoop(
-            existing.copy(
-                active = false,
-                revision = LoopPolicy.nextRevision(existing.revision),
-            )
+        // Stop is also called from deletion while that caller owns the execution gate.
+        // Do not re-enter it. The conditional write cannot recreate a deleted or imported loop.
+        val stopped = taskRepository.updateLoopTimerIfCurrent(
+            expected = existing,
+            active = false,
+            revision = LoopPolicy.nextRevision(existing.revision),
+            maxCycles = existing.maxCycles,
+            nextFireAt = null,
         )
+        if (!stopped) return@withLock StopResult.NotFound
         // Drop the worker that would host the *next* cycle. Skipped while a generation is in
         // flight because the tag cannot separate the two; the revision bump already neutralizes
         // any queued claim in that case.
@@ -193,15 +201,17 @@ class LoopManager(
     suspend fun executeByConversationId(
         conversationId: String,
         expectedFireAt: Long = 0L,
+        onOccurrence: (LoopEntity) -> Unit = {},
     ): ExecutionResult = executionGate.withExecution {
         executionCoordinator.withAutomationConversationLock(conversationId) {
-            executeWithAutomationGuardsHeld(conversationId, expectedFireAt)
+            executeWithAutomationGuardsHeld(conversationId, expectedFireAt, onOccurrence)
         }
     }
 
     private suspend fun executeWithAutomationGuardsHeld(
         conversationId: String,
         expectedFireAt: Long,
+        onOccurrence: (LoopEntity) -> Unit,
     ): ExecutionResult {
         val snapshot = stateMutex.withLock {
             val loop = taskRepository.getLoop(conversationId).first()
@@ -235,6 +245,7 @@ class LoopManager(
             return ExecutionResult.Superseded(snapshot)
         }
 
+        onOccurrence(snapshot)
         val now = clock()
         if (snapshot.nextFireAt > now) {
             return ExecutionResult.NotDue(snapshot.nextFireAt)
@@ -326,29 +337,30 @@ class LoopManager(
      * Ensures a one-shot Loop alarm is never lost when infrastructure fails before a cycle can be
      * claimed. Called only after WorkManager exhausts its bounded retry budget.
      */
-    suspend fun deferAfterInfrastructureFailure(conversationId: String): Boolean =
+    suspend fun deferAfterInfrastructureFailure(
+        conversationId: String,
+        expectedFireAt: Long,
+        observed: LoopEntity?,
+    ): Boolean = executionGate.withExecution {
         stateMutex.withLock {
             val latest = taskRepository.getLoop(conversationId).first()
                 ?: return@withLock false
             if (!latest.active) return@withLock false
+            // A failure before the first read can still repair a timestamped alarm. A legacy
+            // unqualified trigger must have observed a specific row before it can defer it.
+            if (expectedFireAt > 0L && latest.nextFireAt != expectedFireAt) return@withLock false
+            if (observed != null && observed != latest) return@withLock false
+            if (observed == null && expectedFireAt <= 0L) return@withLock false
             val maxCycles = latest.maxCycles ?: LoopPolicy.DEFAULT_MAX_CYCLES
-            if (LoopPolicy.validate(latest.intervalMs, maxCycles) != null) {
-                taskRepository.upsertLoop(
-                    latest.copy(
-                        active = false,
-                        maxCycles = maxCycles,
-                        nextFireAt = 0L,
-                        revision = LoopPolicy.nextRevision(latest.revision),
-                    )
-                )
-                return@withLock false
-            }
-            taskRepository.upsertLoop(
-                latest.copy(
-                    maxCycles = maxCycles,
-                    nextFireAt = LoopPolicy.nextFireAt(clock(), latest.intervalMs),
-                )
+            val valid = LoopPolicy.validate(latest.intervalMs, maxCycles) == null
+            val updated = taskRepository.updateLoopTimerIfCurrent(
+                expected = latest,
+                active = valid,
+                revision = if (valid) latest.revision else LoopPolicy.nextRevision(latest.revision),
+                maxCycles = maxCycles,
+                nextFireAt = if (valid) LoopPolicy.nextFireAt(clock(), latest.intervalMs) else 0L,
             )
-            true
+            valid && updated
         }
+    }
 }

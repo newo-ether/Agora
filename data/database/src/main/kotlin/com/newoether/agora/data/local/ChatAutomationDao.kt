@@ -103,6 +103,31 @@ interface ChatAutomationDao {
     @Upsert
     suspend fun upsertLoopRow(loop: LoopEntity)
 
+    /** A Stop preserves the last scheduled time. A repair can only move its own occurrence. */
+    @Query(
+        """
+        UPDATE loops
+        SET active = :active, revision = :revision, maxCycles = :maxCycles,
+            nextFireAt = COALESCE(:nextFireAt, nextFireAt)
+        WHERE conversationId = :conversationId AND active = 1
+          AND revision = :expectedRevision AND cycleCount = :expectedCycleCount
+          AND intervalMs = :expectedIntervalMs AND maxCycles IS :expectedMaxCycles
+          AND (:nextFireAt IS NULL OR nextFireAt = :expectedNextFireAt)
+        """
+    )
+    suspend fun updateLoopTimerRowIfCurrent(
+        conversationId: String,
+        expectedRevision: Long,
+        expectedCycleCount: Int,
+        expectedIntervalMs: Long,
+        expectedMaxCycles: Int?,
+        expectedNextFireAt: Long,
+        active: Boolean,
+        revision: Long,
+        maxCycles: Int?,
+        nextFireAt: Long?,
+    ): Int
+
     /** Clock-change CAS: only the observed active loop revision/cycle may be moved. */
     @Query(
         """

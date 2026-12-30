@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.data.CustomProviderConfig
+import com.newoether.agora.data.local.LoopEntity
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,7 @@ class LoopWorker(
             ?: return Result.failure()
         val scheduledAt = inputData.getLong(KEY_SCHEDULED_AT, 0L)
         var customProviders = emptyList<CustomProviderConfig>()
+        var observed: LoopEntity? = null
 
         return try {
             setForeground(getForegroundInfo())
@@ -43,7 +45,10 @@ class LoopWorker(
             customProviders = container.settingsRepository.providers.customProviders.value
             // A model-level Failure is a completed attempt: LoopManager counts it and schedules
             // the next cycle. Retrying it here could append a duplicate turn to the conversation.
-            when (val outcome = container.loopManager.executeByConversationId(conversationId, scheduledAt)) {
+            val outcome = container.loopManager.executeByConversationId(conversationId, scheduledAt) {
+                observed = it
+            }
+            when (outcome) {
                 is com.newoether.agora.automation.LoopManager.ExecutionResult.NotDue -> {
                     // An alarm should not normally fire early, but wall-clock changes can make it
                     // happen. The old one-shot has been consumed, so force a fresh arm.
@@ -64,12 +69,14 @@ class LoopWorker(
             if (shouldRetry(runAttemptCount)) {
                 Result.retry()
             } else {
-                runCatching {
-                    val container = (applicationContext as AgoraApplication).awaitContainer()
-                        ?: return@runCatching
-                    customProviders = container.settingsRepository.providers.customProviders.value
-                    container.loopManager.deferAfterInfrastructureFailure(conversationId)
-                }.onFailure { repairError ->
+                try {
+                    (applicationContext as AgoraApplication).awaitContainer()?.let { container ->
+                        customProviders = container.settingsRepository.providers.customProviders.value
+                        container.loopManager.deferAfterInfrastructureFailure(conversationId, scheduledAt, observed)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (repairError: Exception) {
                     DebugLog.e("LoopWorker", "Failed to defer loop=$conversationId", repairError)
                 }
                 Result.failure(

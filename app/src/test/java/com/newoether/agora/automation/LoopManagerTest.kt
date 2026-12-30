@@ -36,6 +36,15 @@ class LoopManagerTest {
         coEvery { taskRepository.upsertLoop(any()) } coAnswers {
             stored.value = firstArg()
         }
+        coEvery { taskRepository.updateLoopTimerIfCurrent(any(), any(), any(), any(), any()) } coAnswers {
+            val expected = firstArg<LoopEntity>()
+            stored.compareAndSet(expected, expected.copy(
+                active = secondArg(),
+                revision = thirdArg(),
+                maxCycles = arg<Int?>(3),
+                nextFireAt = arg<Long?>(4) ?: expected.nextFireAt,
+            ))
+        }
         coEvery { taskRepository.deleteLoop(any()) } coAnswers {
             stored.value = null
         }
@@ -241,7 +250,7 @@ class LoopManagerTest {
         stored.value = loop(nextFireAt = now - 1L, maxCycles = 3)
         val manager = manager()
 
-        assertTrue(manager.deferAfterInfrastructureFailure("conversation"))
+        assertTrue(manager.deferAfterInfrastructureFailure("conversation", now - 1L, stored.value))
 
         assertEquals(now + LoopPolicy.MIN_INTERVAL_MS, stored.value!!.nextFireAt)
         assertTrue(stored.value!!.active)
