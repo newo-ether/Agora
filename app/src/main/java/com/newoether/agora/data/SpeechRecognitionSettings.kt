@@ -46,8 +46,9 @@ object SpeechProtocols {
     const val ELEVENLABS = "elevenlabs"
     const val DEEPGRAM = "deepgram"
     const val DEEPSEEK = "deepseek"
+    const val VERCEL = "vercel"
 
-    val all = setOf(OPENAI, GEMINI, DASHSCOPE, ELEVENLABS, DEEPGRAM, DEEPSEEK)
+    val all = setOf(OPENAI, GEMINI, DASHSCOPE, ELEVENLABS, DEEPGRAM, DEEPSEEK, VERCEL)
 }
 
 /**

@@ -97,6 +97,20 @@ internal object SpeechCloudPresets {
             models = listOf("nova-3"),
         ),
         SpeechCloudPreset(
+            id = "vercel",
+            displayName = "Vercel AI Gateway",
+            protocol = SpeechProtocols.VERCEL,
+            baseUrl = "https://ai-gateway.vercel.sh",
+            // The gateway catalogue changes without an app release, so this list is only a
+            // shortcut: the model field stays editable for any current model id.
+            models = listOf(
+                "openai/gpt-transcribe",
+                "elevenlabs/scribe-v2",
+                "google/gemini-3.5-transcribe",
+                "microsoft/mai-transcribe-2",
+            ),
+        ),
+        SpeechCloudPreset(
             id = CUSTOM_ID,
             displayName = "",
             protocol = SpeechProtocols.OPENAI,

@@ -54,6 +54,7 @@ internal object CloudSpeechProtocol {
             SpeechProtocols.ELEVENLABS -> elevenLabsRequest(base, key, model, language, terms, wav)
             SpeechProtocols.DEEPGRAM -> deepgramRequest(base, key, model, config.language.trim(), terms, wav)
             SpeechProtocols.DEEPSEEK -> deepSeekRequest(base, key, wav)
+            SpeechProtocols.VERCEL -> vercelRequest(base, key, model, wav, base64)
             else -> openAiRequest(base, key, model, language, terms, wav)
         }
     }
@@ -81,6 +82,33 @@ internal object CloudSpeechProtocol {
         }
         return Request.Builder().url("$base/audio/transcriptions").post(body.build())
             .apply { if (key.isNotEmpty()) header("Authorization", "Bearer $key") }
+            .build()
+    }
+
+    /**
+     * Vercel AI Gateway batch transcription: base64 audio in a JSON body with the model in a
+     * header. The gateway rejects multipart uploads, so this cannot ride the OpenAI branch.
+     * Language and vocabulary hints live in per-family providerOptions and are not sent here.
+     */
+    private fun vercelRequest(
+        base: String,
+        key: String,
+        model: String,
+        wav: ByteArray,
+        base64: (ByteArray) -> String,
+    ): Request {
+        // Accept both the gateway root and a pasted full endpoint URL.
+        val path = "/v4/ai/transcription-model"
+        val url = if (base.endsWith(path)) base else "$base$path"
+        val payload = buildJsonObject {
+            put("audio", base64(wav))
+            put("mediaType", "audio/wav")
+        }
+        return Request.Builder().url(url).post(payload.toString().toRequestBody(jsonType))
+            .header("Authorization", "Bearer $key")
+            .header("ai-gateway-protocol-version", "0.0.1")
+            .header("ai-transcription-model-specification-version", "4")
+            .header("ai-model-id", model)
             .build()
     }
 
