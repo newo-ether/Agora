@@ -4,7 +4,7 @@
 
 ## 內置服務商 { #built-in-providers }
 
-Agora 包含 OpenAI、Anthropic、Google Gemini、DeepSeek、DashScope/通義千問、OpenRouter、OpenCode Go、Groq、Ollama 和本機模型。服務商的模型目錄和端點行為可能獨立變化。
+Agora 包含 OpenAI、Anthropic、Google Gemini、DeepSeek、DashScope/通義千問、OpenRouter、OpenCode Go、Command Code、Groq、Ollama 和本機模型。服務商的模型目錄和端點行為可能獨立變化。
 
 對於遠端服務商，未儲存覆蓋值時，Base URL 輸入框會顯示目前生效的內置預設值。沒有內置端點的服務商可能只顯示占位提示；留空時會在存在預設值的情況下回到服務商預設位址。Base URL 編輯會在停止輸入 500 ms 後自動儲存，沒有單獨的儲存操作。
 

@@ -127,7 +127,8 @@ data class ProviderConfig(
     val presencePenalty: Float? = null,
     /** Stable per-conversation prompt cache key for supported providers. */
     val promptCacheKey: String? = null,
-    /** ChatGPT Account sends session-id. OpenCode Go sends x-opencode-session. */
+    /** ChatGPT Account sends session-id. OpenCode Go sends x-opencode-session.
+     *  Command Code sends CommandCode-Session-Id. */
     val sessionId: String? = null,
     /** Resolves ordinary-generation prompt variables and rollout immediately before dispatch. */
     val requestResolver: ProviderRequestResolver? = null,

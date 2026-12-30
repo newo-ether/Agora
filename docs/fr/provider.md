@@ -4,7 +4,7 @@ Ouvrez **Paramètres → Fournisseurs**, puis sélectionnez un fournisseur pour 
 
 ## Fournisseurs intégrés { #built-in-providers }
 
-Agora Inclut les configurations pour OpenAI, Anthropic, Google Gemini, DeepSeek, DashScope/Qwen, OpenRouter, OpenCode Go, Groq, Ollama et locaux. Les catalogues de fournisseurs et le comportement des terminaux peuvent changer indépendamment de l'application.
+Agora Inclut les configurations pour OpenAI, Anthropic, Google Gemini, DeepSeek, DashScope/Qwen, OpenRouter, OpenCode Go, Command Code, Groq, Ollama et locaux. Les catalogues de fournisseurs et le comportement des terminaux peuvent changer indépendamment de l'application.
 
 Pour un fournisseur distant, le champ URL de base affiche sa valeur par défaut intégrée lorsqu'aucune annulation n'est stockée. Les fournisseurs sans point de terminaison intégré peuvent afficher un espace réservé. Un remplacement vide revient à la valeur par défaut du fournisseur là où il en existe une. Les modifications d'URL de base sont enregistrées automatiquement après une pause de 500 ms ; Il n'y a pas d'action de sauvegarde distincte.
 
