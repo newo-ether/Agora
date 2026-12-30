@@ -82,7 +82,11 @@ internal fun MarkdownHtmlPreviewCard(
         if (visualization != null) {
             state = HtmlFileLoadState.Loading
             state = try {
-                val file = visualization.fetch()
+                // Recomposition of the same owner and revision is not a new playback request.
+                // Keep the previous preview across LazyColumn disposal, unless evicted or retried.
+                val mounted = visualization.cached
+                val file = if (loadTrigger == 0 && mounted != null && withContext(Dispatchers.IO) { mounted.isFile })
+                    mounted else visualization.fetch()
                 withContext(Dispatchers.IO) {
                     val document = HtmlPreviewDocument(file.readText(), visualization = true)
                     HtmlFileLoadState.Ready(document.html, document)
