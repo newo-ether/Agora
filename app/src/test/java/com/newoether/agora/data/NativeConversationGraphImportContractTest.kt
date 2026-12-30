@@ -52,6 +52,10 @@ import org.robolectric.annotation.GraphicsMode
 class NativeConversationGraphImportTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
+            // Robolectric 4.16 keys shared sandboxes by explicit classes but omits
+            // package exclusions. Keep a key distinct from ordinary Android 16 tests
+            // so both the ZIP reader and writer use our declared Commons Compress.
+            .doNotAcquireClass(ZipArchiveOutputStream::class.java)
             .doNotAcquirePackage("org.apache.commons.compress.")
             .build()
 }
