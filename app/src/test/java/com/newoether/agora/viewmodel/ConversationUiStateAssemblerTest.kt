@@ -172,7 +172,7 @@ class ConversationUiStateAssemblerTest {
         assertEquals(CONVERSATION_ID, assembler.loadedMessagesConversationId.value)
         assertEquals(mapOf<String?, String>(null to "root"), assembler.renderStore.selectedChildren)
         assertTrue(assembler.isLoading.value)
-        assertNull(assembler.generatingInConversationId.value)
+        assertFalse(assembler.generationSnapshot.value.isGenerating)
         coVerifyOrder {
             conversations.recoverConversationRuntime(CONVERSATION_ID, any())
             conversations.getConversation(CONVERSATION_ID)
@@ -182,7 +182,7 @@ class ConversationUiStateAssemblerTest {
         runCurrent()
         assertNull(assembler.loadedMessagesConversationId.value)
         assertFalse(assembler.isLoading.value)
-        assertNull(assembler.generatingInConversationId.value)
+        assertFalse(assembler.generationSnapshot.value.isGenerating)
         assertEquals(emptyList<ChatMessage>(), assembler.renderStore.allMessages)
     }
 
@@ -281,12 +281,13 @@ class ConversationUiStateAssemblerTest {
 
         assembler.markActive("other")
         assertFalse(assembler.isLoading.value)
-        assertNull(assembler.generatingInConversationId.value)
+        assertFalse(assembler.generationSnapshot.value.isGenerating)
 
         assembler.markActive(CONVERSATION_ID)
         assembler.markIdle("other")
         assertTrue(assembler.isLoading.value)
-        assertEquals(CONVERSATION_ID, assembler.generatingInConversationId.value)
+        assembler.markIdle(CONVERSATION_ID)
+        assertFalse(assembler.isLoading.value)
     }
 
     @Test
@@ -329,7 +330,7 @@ class ConversationUiStateAssemblerTest {
             assertEquals(listOf(CONVERSATION_ID), failedIds)
             assertNull(assembler.loadedMessagesConversationId.value)
             assertFalse(assembler.isLoading.value)
-            assertNull(assembler.generatingInConversationId.value)
+            assertFalse(assembler.generationSnapshot.value.isGenerating)
             assertEquals(emptyList<ChatMessage>(), assembler.renderStore.allMessages)
             assertEquals(emptyMap<String?, String>(), assembler.renderStore.selectedChildren)
         } finally {

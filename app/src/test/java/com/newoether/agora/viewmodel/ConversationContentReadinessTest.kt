@@ -2,12 +2,10 @@ package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.ConversationTodoItem
 import com.newoether.agora.model.SubagentSummary
-import com.newoether.agora.ui.chat.interaction.UserInteraction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -33,7 +31,7 @@ class ConversationContentReadinessTest {
                 .stateIn(backgroundScope, SharingStarted.Eagerly, null to emptyList())
             val family = observeSelectedSubagentFamily(selected, { MutableStateFlow(null) }, { familyRows })
                 .stateIn(backgroundScope, SharingStarted.Eagerly, SubagentFamilySnapshot())
-            val requests = MutableStateFlow("root" to emptyList<UserInteraction>())
+            val requests = MutableStateFlow<String?>("root")
             val ready = observeConversationContentReadiness(selected, loaded, todo, family, requests)
                 .stateIn(backgroundScope, SharingStarted.Eagerly, null)
             runCurrent()
@@ -64,15 +62,15 @@ class ConversationContentReadinessTest {
         val loaded = MutableStateFlow<String?>(null)
         val todo = MutableStateFlow<Pair<String?, List<ConversationTodoItem>>>("root" to emptyList())
         val family = MutableStateFlow(SubagentFamilySnapshot("root"))
-        val requests = MutableSharedFlow<Pair<String?, List<UserInteraction>>>()
+        val requests = MutableSharedFlow<String?>()
         val ready = observeConversationContentReadiness(selected, loaded, todo, family, requests)
             .stateIn(backgroundScope, SharingStarted.Eagerly, null)
         runCurrent()
-        requests.emit("other" to emptyList())
+        requests.emit("other")
         loaded.value = "root"
         runCurrent()
         assertNull(ready.value)
-        requests.emit("root" to emptyList())
+        requests.emit("root")
         runCurrent()
         assertEquals("root", ready.value)
         loaded.value = null
@@ -91,7 +89,7 @@ class ConversationContentReadinessTest {
             rows.getOrPut(id) { MutableSharedFlow() }
         }.stateIn(backgroundScope, SharingStarted.Eagerly, null to emptyList())
         val family = MutableStateFlow(SubagentFamilySnapshot("root"))
-        val requests = selected.combine(MutableStateFlow(emptyList<UserInteraction>())) { id, values -> id to values }
+        val requests = selected
         val ready = observeConversationContentReadiness(selected, loaded, todo, family, requests)
             .stateIn(backgroundScope, SharingStarted.Eagerly, null)
         runCurrent()
@@ -142,7 +140,7 @@ class ConversationContentReadinessTest {
         val todo = observeSelectedConversationTodo(selected) { id ->
             rows.getOrPut(id) { MutableSharedFlow() }
         }.stateIn(backgroundScope, SharingStarted.Eagerly, null to emptyList())
-        val requests = selected.combine(MutableStateFlow(emptyList<UserInteraction>())) { id, values -> id to values }
+        val requests = selected
         val ready = observeConversationContentReadiness(selected, loaded, todo, family, requests)
             .stateIn(backgroundScope, SharingStarted.Eagerly, null)
         runCurrent()

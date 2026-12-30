@@ -2,7 +2,9 @@ package com.newoether.agora.ui.chat
 
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.ui.chat.interaction.InteractionKind
+import com.newoether.agora.viewmodel.DrawerInteraction
+import com.newoether.agora.viewmodel.drawerInteraction
+import com.newoether.agora.viewmodel.observeDrawerInteractions
 import com.newoether.agora.viewmodel.AskUserController
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import io.mockk.confirmVerified
@@ -27,7 +29,7 @@ class DrawerInteractionsTest {
         val repository = ConversationRepository(dao, null, scheduleMaintenance = {})
         val questions = AskUserController()
         val shell = ShellConfirmationController(MutableStateFlow(true)) {}
-        var latest = emptyMap<String?, InteractionKind>()
+        var latest = emptyMap<String?, DrawerInteraction>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             repository.observeDrawerInteractions(questions.requests, shell.pendingShellCommand).collect { latest = it }
         }
@@ -36,20 +38,20 @@ class DrawerInteractionsTest {
         confirmVerified(dao)
         val request = questions.open("child", "Choose", emptyList(), false, blocking = false)
         runCurrent()
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("parent"))
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("child"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("parent"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("child"))
         assertNull(latest.drawerInteraction("unrelated"))
         val approval = async { shell.confirm("device", "command", "child") }
         runCurrent()
-        assertEquals(InteractionKind.Approval, latest.drawerInteraction("parent"))
+        assertEquals(DrawerInteraction.Approval, latest.drawerInteraction("parent"))
         shell.resolve(requireNotNull(shell.pendingShellCommand.value).id, false)
         runCurrent()
         assertFalse(approval.await())
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("parent"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("parent"))
         parent.value = "replacement"
         runCurrent()
         assertNull(latest.drawerInteraction("parent"))
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("replacement"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("replacement"))
         questions.submit(request.id, emptyList(), "answer")
         runCurrent()
         assertTrue(latest.isEmpty())
@@ -62,19 +64,19 @@ class DrawerInteractionsTest {
         val repository = ConversationRepository(dao, null, scheduleMaintenance = {})
         val questions = AskUserController()
         val shell = ShellConfirmationController(MutableStateFlow(true)) {}
-        var latest = emptyMap<String?, InteractionKind>()
+        var latest = emptyMap<String?, DrawerInteraction>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             repository.observeDrawerInteractions(questions.requests, shell.pendingShellCommand).collect { latest = it }
         }
         val question = questions.open(null, "Choose", emptyList(), false, blocking = true)
         runCurrent()
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("any"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("any"))
         val approval = async { shell.confirm("device", "command") }
         runCurrent()
-        assertEquals(InteractionKind.Approval, latest.drawerInteraction("any"))
+        assertEquals(DrawerInteraction.Approval, latest.drawerInteraction("any"))
         approval.cancel()
         runCurrent()
-        assertEquals(InteractionKind.Question, latest.drawerInteraction("any"))
+        assertEquals(DrawerInteraction.Question, latest.drawerInteraction("any"))
         questions.awaitAnswers(listOf(question), 1)
         runCurrent()
         assertTrue(latest.isEmpty())
@@ -84,15 +86,15 @@ class DrawerInteractionsTest {
     @Test fun interactionPrecedesSpinnerAndUnreadForSelectedAndUnselectedRows() {
         for (selected in listOf(false, true)) {
             assertEquals(DrawerConversationIndicator.APPROVAL,
-                resolveDrawerConversationIndicator(true, selected, true, InteractionKind.Approval))
+                resolveDrawerConversationIndicator(true, selected, true, DrawerInteraction.Approval))
             assertEquals(DrawerConversationIndicator.QUESTION,
-                resolveDrawerConversationIndicator(false, selected, true, InteractionKind.Question))
+                resolveDrawerConversationIndicator(false, selected, true, DrawerInteraction.Question))
             assertEquals(DrawerConversationIndicator.GENERATING,
                 resolveDrawerConversationIndicator(true, selected, true))
         }
         assertEquals(DrawerConversationIndicator.UNREAD, resolveDrawerConversationIndicator(false, false, true))
         assertEquals(DrawerConversationIndicator.NONE, resolveDrawerConversationIndicator(false, true, true))
-        assertEquals(InteractionKind.Approval,
-            mapOf<String?, InteractionKind>(null to InteractionKind.Approval, "c" to InteractionKind.Question).drawerInteraction("c"))
+        assertEquals(DrawerInteraction.Approval,
+            mapOf<String?, DrawerInteraction>(null to DrawerInteraction.Approval, "c" to DrawerInteraction.Question).drawerInteraction("c"))
     }
 }

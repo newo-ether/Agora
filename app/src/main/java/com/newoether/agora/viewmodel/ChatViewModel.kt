@@ -17,7 +17,6 @@ import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.observeConversationPlan
 import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
-import com.newoether.agora.ui.chat.observeDrawerInteractions
 import com.newoether.agora.data.repository.observeSubagents
 import com.newoether.agora.data.repository.observeParentConversationId
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
@@ -295,14 +294,6 @@ class ChatViewModel(
         SharingStarted.Eagerly,
         SubagentFamilySnapshot(),
     )
-    val currentSubagents = combine(currentConversationId, currentSubagentFamily) { id, family ->
-        id to family.forSelection(id)?.agents.orEmpty()
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(0, replayExpirationMillis = 0),
-        null to emptyList(),
-    )
-
     private val subagentDeliveryOnOpen = viewModelScope.launch {
         currentConversationId.collect { id -> id?.let(chatRuntime.onConversationOpened) }
     }
@@ -310,11 +301,11 @@ class ChatViewModel(
     val currentPlan = observeSelectedPlan(
         currentConversationId, convRepo::observeConversationPlan, emptyPlan,
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyPlan)
-    private val currentInteractions = combine(
+    // Readiness requires both controllers to have emitted for the selected owner.
+    // Grouping questions and building the cards belong to the visible surface.
+    private val interactionOwner = combine(
         currentConversationId, askUser.requests, shellConfirmation.pendingShellCommand,
-    ) { id, questions, shell ->
-        id to com.newoether.agora.ui.chat.interaction.userInteractions(id, questions, shell)
-    }
+    ) { id, _, _ -> id }.distinctUntilChanged()
     val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot>
         get() = selectionController.selectedConversationGenerationSnapshot
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -423,7 +414,7 @@ class ChatViewModel(
         loadedMessagesConversationId = conversationUi.loadedMessagesConversationId,
         todo = currentPlan.map { (id, plan) -> id to plan.todos },
         family = currentSubagentFamily,
-        interactions = currentInteractions,
+        interactionOwner = interactionOwner,
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val providerModelSync = ProviderModelSyncController(
@@ -488,8 +479,6 @@ class ChatViewModel(
 
     val messages: StateFlow<List<ChatMessage>> = conversationUi.messages
     val isLoading: StateFlow<Boolean> = conversationUi.isLoading
-    val generatingInConversationId: StateFlow<String?> =
-        conversationUi.generatingInConversationId
     val generationSnapshot: StateFlow<ConversationGenerationSnapshot> =
         conversationUi.generationSnapshot
 
@@ -535,8 +524,6 @@ class ChatViewModel(
         failureMessage = { result -> compactFailureMessage(appContext, result) },
         onFailure = { message -> emitSnackbar(message) },
     )
-    fun setConversationSettings(convId: String?, value: ConversationSettings?) =
-        conversationWorkspaces.setConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, value)
     internal fun updateConversationSettings(convId: String?, update: (ConversationSettings) -> ConversationSettings) =
         conversationWorkspaces.updateConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, update)
     private val contextProjector by lazy {

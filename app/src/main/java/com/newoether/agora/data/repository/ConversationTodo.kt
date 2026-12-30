@@ -9,9 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-fun ConversationRepository.observeConversationTodo(id: String): Flow<List<ConversationTodoItem>> =
-    chatDao.observeConversationTodo(id).distinctUntilChanged().map { ConversationTodo.decode(it) }
-
 suspend fun ConversationRepository.readConversationTodo(id: String): List<ConversationTodoItem> =
     ConversationTodo.decode(chatDao.getConversationTodo(id))
 

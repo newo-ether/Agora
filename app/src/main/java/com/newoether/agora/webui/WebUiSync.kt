@@ -12,8 +12,8 @@ import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.observeDrawerGeneratingConversationIds
-import com.newoether.agora.ui.chat.observeDrawerInteractions
-import com.newoether.agora.ui.chat.drawerInteraction
+import com.newoether.agora.viewmodel.observeDrawerInteractions
+import com.newoether.agora.viewmodel.drawerInteraction
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant

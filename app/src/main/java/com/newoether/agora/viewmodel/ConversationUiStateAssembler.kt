@@ -7,7 +7,6 @@ import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.recoverOpenedConversationFamily
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.ConversationTodoItem
-import com.newoether.agora.ui.chat.interaction.UserInteraction
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,12 +57,12 @@ internal fun observeConversationContentReadiness(
     loadedMessagesConversationId: Flow<String?>,
     todo: Flow<Pair<String?, List<ConversationTodoItem>>>,
     family: Flow<SubagentFamilySnapshot>,
-    interactions: Flow<Pair<String?, List<UserInteraction>>>,
+    interactionOwner: Flow<String?>,
 ): Flow<String?> = combine(
-    selectedConversationId, loadedMessagesConversationId, todo, family, interactions,
+    selectedConversationId, loadedMessagesConversationId, todo, family, interactionOwner,
 ) { selected, loaded, todos, agents, requests ->
     selected?.takeIf {
-        loaded == it && todos.first == it && agents.forSelection(it) != null && requests.first == it
+        loaded == it && todos.first == it && agents.forSelection(it) != null && requests == it
     }
 }.distinctUntilChanged()
 
@@ -171,22 +170,16 @@ internal class ConversationUiStateAssembler(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _generatingInConversationId = MutableStateFlow<String?>(null)
-    val generatingInConversationId: StateFlow<String?> =
-        _generatingInConversationId.asStateFlow()
-
     private val _generationSnapshot = MutableStateFlow(ConversationGenerationSnapshot())
     val generationSnapshot: StateFlow<ConversationGenerationSnapshot> =
         _generationSnapshot.asStateFlow()
 
     private val generationMirror = ConversationGenerationMirror(
         currentConversationId = currentConversationId,
-        onSnapshot = { conversationId, snapshot ->
+        onSnapshot = { _, snapshot ->
             _generationSnapshot.value = snapshot
             renderStore.setStreamingMessage(snapshot.streamingMessage)
             _isLoading.value = snapshot.isLoading
-            _generatingInConversationId.value =
-                if (snapshot.isGenerating) conversationId else null
         },
     )
 
@@ -228,14 +221,12 @@ internal class ConversationUiStateAssembler(
     fun markActive(conversationId: String) {
         if (currentConversationId.value == conversationId) {
             _isLoading.value = true
-            _generatingInConversationId.value = conversationId
         }
     }
 
     fun markIdle(conversationId: String) {
         if (currentConversationId.value == conversationId) {
             _isLoading.value = false
-            _generatingInConversationId.value = null
         }
     }
 
@@ -258,7 +249,6 @@ internal class ConversationUiStateAssembler(
         clearConversationGraph()
         _generationSnapshot.value = ConversationGenerationSnapshot()
         _isLoading.value = false
-        _generatingInConversationId.value = null
     }
 
     private suspend fun collectConversation(owner: ConversationRenderOwner) = coroutineScope {
