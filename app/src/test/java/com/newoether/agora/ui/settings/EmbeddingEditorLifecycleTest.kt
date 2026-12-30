@@ -17,7 +17,8 @@ import androidx.compose.ui.test.performTextReplacement
 import com.newoether.agora.R
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.ui.common.LocalSnackbarMessage
+import androidx.compose.runtime.CompositionLocalProvider
 import com.newoether.agora.viewmodel.RagManager
 import com.newoether.agora.viewmodel.RemoteEmbeddingConnectionTester
 import io.mockk.every
@@ -57,7 +58,7 @@ class EmbeddingEditorLifecycleTest {
     @Test
     fun `each failed save emits one snackbar without inline error persistence or draft mutation`() {
         val context = RuntimeEnvironment.getApplication()
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
+        val messages = mutableListOf<String>()
         val ragManager = mockk<RagManager>(relaxed = true)
         val requests = mutableListOf<List<String>>()
         val tester = RemoteEmbeddingConnectionTester(
@@ -67,24 +68,24 @@ class EmbeddingEditorLifecycleTest {
             },
             ioDispatcher = Dispatchers.Unconfined,
         )
-        every { viewModel.ragManager } returns ragManager
         every { ragManager.resolveEmbeddingKeyForProviderExact(any()) } returns null
-        every { viewModel.remoteEmbeddingConnectionTester } returns tester
         var exits = 0
         val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.REMOTE)
         compose.setContent {
-            MaterialTheme {
-                EmbeddingModelEditor(
-                    initial = initial,
-                    isNew = true,
-                    viewModel = viewModel,
-                    cacheRow = null,
-                    onCache = {},
-                    onStopCache = {},
-                    onRecache = {},
-                    onBack = { exits++ },
-                    showDocFab = false,
-                )
+            CompositionLocalProvider(LocalSnackbarMessage provides { messages += it }) {
+                MaterialTheme {
+                    EmbeddingModelEditor(
+                        initial = initial,
+                        isNew = true,
+                        ragManager = ragManager, testEmbedding = tester::test,
+                        cacheRow = null,
+                        onCache = {},
+                        onStopCache = {},
+                        onRecache = {},
+                        onBack = { exits++ },
+                        showDocFab = false,
+                    )
+                }
             }
         }
         val model = "draft-embedding-model"
@@ -107,8 +108,7 @@ class EmbeddingEditorLifecycleTest {
         repeat(2) { attempt ->
             save.assertIsEnabled().performClick()
             compose.waitForIdle()
-            verify(exactly = attempt + 1) { viewModel.emitSnackbar(message, null, null) }
-            verify(exactly = attempt + 1) { viewModel.emitSnackbar(any(), any(), any()) }
+            assertEquals(List(attempt + 1) { message }, messages)
             compose.onNodeWithText(message, useUnmergedTree = true).assertDoesNotExist()
             draftField.assertTextEquals(model)
             save.assertIsEnabled()
@@ -127,7 +127,7 @@ class EmbeddingEditorLifecycleTest {
     @Test
     fun `discard suppresses a late failed probe while the editor remains composed`() {
         val context = RuntimeEnvironment.getApplication()
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
+        val messages = mutableListOf<String>()
         val ragManager = mockk<RagManager>(relaxed = true)
         val started = CompletableDeferred<Unit>()
         val completion = CompletableDeferred<FloatArray?>()
@@ -140,24 +140,24 @@ class EmbeddingEditorLifecycleTest {
             },
             ioDispatcher = Dispatchers.Unconfined,
         )
-        every { viewModel.ragManager } returns ragManager
         every { ragManager.resolveEmbeddingKeyForProviderExact(any()) } returns null
-        every { viewModel.remoteEmbeddingConnectionTester } returns tester
         var exits = 0
         val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.REMOTE)
         compose.setContent {
-            MaterialTheme {
-                EmbeddingModelEditor(
-                    initial = initial,
-                    isNew = true,
-                    viewModel = viewModel,
-                    cacheRow = null,
-                    onCache = {},
-                    onStopCache = {},
-                    onRecache = {},
-                    onBack = { exits++ },
-                    showDocFab = false,
-                )
+            CompositionLocalProvider(LocalSnackbarMessage provides { messages += it }) {
+                MaterialTheme {
+                    EmbeddingModelEditor(
+                        initial = initial,
+                        isNew = true,
+                        ragManager = ragManager, testEmbedding = tester::test,
+                        cacheRow = null,
+                        onCache = {},
+                        onStopCache = {},
+                        onRecache = {},
+                        onBack = { exits++ },
+                        showDocFab = false,
+                    )
+                }
             }
         }
         compose.onNode(hasSetTextAction() and SemanticsMatcher.expectValue(
@@ -179,7 +179,7 @@ class EmbeddingEditorLifecycleTest {
         compose.onNode(hasSetTextAction() and SemanticsMatcher.expectValue(
             SemanticsProperties.EditableText, AnnotatedString("discarded-model"),
         )).assertExists()
-        verify(exactly = 0) { viewModel.emitSnackbar(any(), any(), any()) }
+        assertEquals(emptyList<String>(), messages)
         verify(exactly = 0) { ragManager.addEmbeddingModel(any()) }
         verify(exactly = 0) { ragManager.updateEmbeddingModel(any(), any(), any(), any()) }
     }
@@ -381,7 +381,7 @@ class EmbeddingEditorLifecycleTest {
 
     @Test fun savedCredentialAndAddressStayTogetherWhenAnEditRacesTheProbe() {
         val context = RuntimeEnvironment.getApplication()
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
+        val messages = mutableListOf<String>()
         val ragManager = mockk<RagManager>(relaxed = true)
         val owner = embeddingProviderPresets().first().name
         val first = ProviderEndpoint(owner, null, "https://first.invalid/v1", "id", "first-key", null, true)
@@ -396,16 +396,16 @@ class EmbeddingEditorLifecycleTest {
             },
             ioDispatcher = Dispatchers.Unconfined,
         )
-        every { viewModel.ragManager } returns ragManager
         every { ragManager.resolveEmbeddingKeyForProviderExact(owner) } answers { current }
-        every { viewModel.remoteEmbeddingConnectionTester } returns tester
         val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.REMOTE)
         compose.setContent {
-            MaterialTheme {
-                EmbeddingModelEditor(
-                    initial = initial, isNew = true, viewModel = viewModel, cacheRow = null,
-                    onCache = {}, onStopCache = {}, onRecache = {}, onBack = {}, showDocFab = false,
-                )
+            CompositionLocalProvider(LocalSnackbarMessage provides { messages += it }) {
+                MaterialTheme {
+                    EmbeddingModelEditor(
+                        initial = initial, isNew = true, ragManager = ragManager, testEmbedding = tester::test, cacheRow = null,
+                        onCache = {}, onStopCache = {}, onRecache = {}, onBack = {}, showDocFab = false,
+                    )
+                }
             }
         }
         val save = compose.onNodeWithContentDescription(context.getString(R.string.save))

@@ -1,7 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import androidx.compose.runtime.rememberUpdatedState
-import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -17,8 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -27,11 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,29 +49,35 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.readSkillMarkdown
-import com.newoether.agora.ui.components.clearFocusOnTap
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
-import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.newoether.agora.data.repository.ToolsSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
+import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.components.sheetOptionClickable
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
+import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
+import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.CoroutineScope
-import androidx.compose.material3.SheetState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSkillsPage(
-    viewModel: ChatViewModel,
+internal fun SettingsSkillsPage(
+    tools: ToolsSettings,
+    skillManager: SkillManager,
+    documentation: StateFlow<Boolean>,
     onBack: () -> Unit,
 ) {
-    val accessSkills by viewModel.settings.tools.accessSkills.state.collectAsState()
-    val catalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
-    val showDocumentationFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val emitSnackbar = LocalSnackbarMessage.current
+    val accessSkills by tools.accessSkills.state.collectAsState()
+    val catalogRevision by skillManager.catalogRevision.collectAsState()
+    val showDocumentationFab by documentation.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val motionPolicy = LocalAgoraMotionPolicy.current
@@ -91,10 +96,10 @@ fun SettingsSkillsPage(
 
     val reportFailure by rememberUpdatedState<(String, Throwable) -> Unit> { action, error ->
         DebugLog.e("SettingsSkills", action, error)
-        viewModel.emitSnackbar(error.localizedMessage ?: unknownError)
+        emitSnackbar(error.localizedMessage ?: unknownError)
     }
-    val files = remember(viewModel.skillManager, scope) {
-        SkillFiles(viewModel.skillManager, scope) { action, error -> reportFailure(action, error) }
+    val files = remember(skillManager, scope) {
+        SkillFiles(skillManager, scope) { action, error -> reportFailure(action, error) }
     }
     val skillOperationInFlight = files.skillOperationInFlight
     LaunchedEffect(catalogRevision) { files.refresh() }
@@ -161,11 +166,11 @@ fun SettingsSkillsPage(
                             trailingContent = {
                                 Switch(
                                     checked = accessSkills,
-                                    onCheckedChange = viewModel.settings.tools.accessSkills::set,
+                                    onCheckedChange = tools.accessSkills::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.tools.accessSkills.set(!accessSkills)
+                                tools.accessSkills.set(!accessSkills)
                             },
                         )
                     },

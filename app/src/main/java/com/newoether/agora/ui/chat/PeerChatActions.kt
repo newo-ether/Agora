@@ -15,16 +15,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.lifecycle.viewModelScope
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.icons.SyncDesktopIcon
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.PeerChatCommands
 import com.newoether.agora.viewmodel.PeerNewChatScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun NewChatSyncItem(draft: PeerNewChatScope, editable: Boolean) {
@@ -65,7 +62,7 @@ internal fun ChatSyncItem(
 internal data class ExistingChatSync(val id: String, val device: String, val shared: Boolean, val toggle: () -> Unit)
 
 @Composable
-internal fun existingChatSync(viewModel: ChatViewModel, chat: ChatConversation?): ExistingChatSync? {
+internal fun existingChatSync(commands: PeerChatCommands, chat: ChatConversation?): ExistingChatSync? {
     if (chat == null || chat.origin != "user" || chat.parentConversationId != null || chat.taskId != null) return null
     val peer = rememberDrawerPeer(true) ?: return null
     if (!peer.state.collectAsState().value.paired) return null
@@ -74,30 +71,13 @@ internal fun existingChatSync(viewModel: ChatViewModel, chat: ChatConversation?)
     val shared = id in peer.chatSwitches.collectAsState().value
     val error = stringResource(R.string.peer_unsupported)
     return ExistingChatSync(id, peer.audience, shared) {
-        changeChatSync(viewModel, peer, id, shared, pair, error)
-    }
-}
-
-private fun changeChatSync(
-    viewModel: ChatViewModel,
-    peer: PeerSyncService,
-    id: String,
-    shared: Boolean,
-    audience: String?,
-    error: String,
-    stop: Boolean = false,
-) {
-    viewModel.viewModelScope.launch {
-        try {
-            if (stop) peer.unshare(id, audience) else peer.setChatSync(id, !shared, audience)
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { viewModel.emitSnackbar(error) }
+        commands.changeSync(peer, id, shared, pair, error)
     }
 }
 
 @Composable
 internal fun DrawerPeerActions(
-    viewModel: ChatViewModel,
+    commands: PeerChatCommands,
     peer: PeerSyncService,
     id: String,
     shared: Boolean,
@@ -111,7 +91,7 @@ internal fun DrawerPeerActions(
         text = { Text(stringResource(if (shared) R.string.peer_stop else R.string.peer_start)) },
         leadingIcon = { Icon(if (shared) Icons.Rounded.SyncDisabled else SyncDesktopIcon, null) },
         enabled = enabled,
-        onClick = { changeChatSync(viewModel, peer, id, shared, audience, error, stop = shared) },
+        onClick = { commands.changeSync(peer, id, shared, audience, error, stop = shared) },
     )
     if (shared) AgoraDropdownMenuItem(
         text = { Text(stringResource(R.string.peer_details)) },

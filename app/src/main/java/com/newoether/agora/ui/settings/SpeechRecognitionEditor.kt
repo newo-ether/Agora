@@ -4,9 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Translate
@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,21 +29,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.speechBase
-import com.newoether.agora.data.speechKey
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechRecognitionConfig
+import com.newoether.agora.data.repository.ProviderSettings
+import com.newoether.agora.data.speechBase
+import com.newoether.agora.data.speechKey
 import com.newoether.agora.speech.LocalSpeechModelStatus
 import com.newoether.agora.speech.LocalSpeechModels
-import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.SpeechCloudPresets
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechInputController
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.MutableState
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class SpeechDraft(
@@ -67,12 +68,13 @@ private data class SpeechDraft(
 internal fun SpeechRecognitionEditor(
     initial: SpeechRecognitionConfig,
     isNew: Boolean,
-    viewModel: ChatViewModel,
+    speechInput: SpeechInputController,
+    providers: ProviderSettings,
     onBack: () -> Unit,
 ) {
     val isCloud = initial.type == SpeechEngineType.CLOUD
     val isLocal = initial.type == SpeechEngineType.LOCAL
-    val connections by viewModel.settings.providers.connections.collectAsState()
+    val connections by providers.connections.collectAsState()
     val start = remember(initial.id) {
         val preset = SpeechCloudPresets.byId(initial.presetId)
         val saved = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, initial.baseUrl)
@@ -99,7 +101,7 @@ internal fun SpeechRecognitionEditor(
     val localModel = if (isLocal) LocalSpeechModels.byId(draft.presetId) ?: LocalSpeechModels.all.first() else null
     val showLanguage = localModel == null || localModel.languages.isNotEmpty()
     val showVocabulary = isCloud || localModel?.supportsVocabulary == true
-    val localStatuses by viewModel.speechInput.localModels.status.collectAsState()
+    val localStatuses by speechInput.localModels.status.collectAsState()
     val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
@@ -149,7 +151,7 @@ internal fun SpeechRecognitionEditor(
         saving = true
         val submitted = draft
         val config = buildConfig()
-        val operation = viewModel.speechInput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
+        val operation = speechInput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
         page.launch {
             val saved = operation.await()
             saving = false
@@ -173,7 +175,7 @@ internal fun SpeechRecognitionEditor(
         SettingsGroupColumn {
             if (localModel != null) {
                 LocalSpeechModelGroup(
-                    store = viewModel.speechInput.localModels,
+                    store = speechInput.localModels,
                     model = localModel,
                     source = ModelDownloadSource.fromId(draft.downloadSource),
                     onModelChange = { next ->
@@ -229,7 +231,7 @@ internal fun SpeechRecognitionEditor(
             }
             RecognitionOptions(draftState, initial.type, showLanguage, showVocabulary, defaultName) {
                 SttTestSettingsItem(
-                    viewModel = viewModel,
+                    speechInput = speechInput,
                     config = buildConfig(),
                     ownerId = "stt_editor_test_${initial.id}",
                     enabled = canSave,

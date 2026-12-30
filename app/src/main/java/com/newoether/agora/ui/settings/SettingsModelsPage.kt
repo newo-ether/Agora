@@ -4,17 +4,17 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
@@ -31,15 +31,19 @@ import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.modelApiDisplayName
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
+import com.newoether.agora.data.repository.GenerationSettings
+import com.newoether.agora.data.repository.ModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.ui.components.clearFocusOnTap
+import com.newoether.agora.ui.components.optionClickable
 import com.newoether.agora.ui.components.providerIcon
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.noOpBringIntoView
-import com.newoether.agora.viewmodel.ChatViewModel
-import com.newoether.agora.ui.components.optionClickable
-import androidx.compose.foundation.lazy.LazyListScope
+import com.newoether.agora.viewmodel.CustomModelConfigurationController
+import kotlinx.coroutines.flow.StateFlow
 
 // Shape constants matching SettingsGroup's per-position rounding (top / bottom corners by place).
 private val FullRounded   = RoundedCornerShape(24.dp)
@@ -52,18 +56,27 @@ internal val FiveBottom    = RoundedCornerShape(bottomStart = 5.dp, bottomEnd = 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsModelsPage(
+    models: ModelSettings,
+    providers: ProviderSettings,
+    generation: GenerationSettings,
+    customModelConfiguration: CustomModelConfigurationController,
+    syncState: StateFlow<Boolean>,
+    fetchAvailableModels: (onlyIfChanged: Boolean) -> Unit,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
-    val enabledModels by viewModel.settings.models.enabled.collectAsState()
-    val availableModels by viewModel.settings.models.available.collectAsState()
-    val customModels by viewModel.settings.models.custom.collectAsState()
-    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-    val modelAliases by viewModel.settings.models.aliases.collectAsState()
-    val modelContexts by viewModel.settings.models.contexts.collectAsState()
-    val globalContext by viewModel.settings.generation.maxContextWindow.state.collectAsState()
-    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
-    val selectedModel by viewModel.settings.models.selected.collectAsState()
-    val isSyncingModels by viewModel.isSyncingModels.collectAsState()
+    val enabledModels by models.enabled.collectAsState()
+    val availableModels by models.available.collectAsState()
+    val customModels by models.custom.collectAsState()
+    val customProviders by providers.customProviders.collectAsState()
+    val modelAliases by models.aliases.collectAsState()
+    val modelContexts by models.contexts.collectAsState()
+    val globalContext by generation.maxContextWindow.state.collectAsState()
+    val modelProviderNames by models.providerNames.collectAsState()
+    val selectedModel by models.selected.collectAsState()
+    val isSyncingModels by syncState.collectAsState()
     var showActiveModelDialog by remember { mutableStateOf(false) }
     var showModelAliasDialog by remember { mutableStateOf<String?>(null) }
     val draft = rememberManualModelDraft()
@@ -73,8 +86,8 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val expandedProviders = expansion.expandedProviders
     val modelBlockHeights = expansion.modelBlockHeights
 
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
-    val providerList by viewModel.settings.providers.providerList.collectAsState()
+    val showDocFab by documentation.collectAsState()
+    val providerList by providers.providerList.collectAsState()
     // Groups and choices follow the user's Provider list order; removed built-ins are hidden.
     val providerChoices = providerList
     val manualProviderOrder = remember(customProviders, providerList) {
@@ -132,7 +145,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // Auto-fetch models when entering the page if provider config has changed
     LaunchedEffect(Unit) {
-        viewModel.fetchAvailableModels(onlyIfChanged = true)
+        fetchAvailableModels(true)
     }
 
     CollapsingSettingsLazyScaffold(
@@ -146,15 +159,15 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             catalog, expansion, manualModelGroups, allowSpatialTransitions,
             onAdd = { draft.startNew(providerChoices) },
             onEdit = { draft.startEditing(it, catalog) },
-            onEnabledChange = viewModel.settings.models::setEnabled,
+            onEnabledChange = models::setEnabled,
         )
         fetchedModelSection(
             catalog, expansion, autoFetchedModelGroups, allowSpatialTransitions,
             modelSearchQuery, isSyncingModels,
             onSearch = { modelSearchQuery = it },
-            onSync = { viewModel.fetchAvailableModels() },
+            onSync = { fetchAvailableModels(false) },
             onAlias = { showModelAliasDialog = it },
-            onEnabledChange = viewModel.settings.models::setEnabled,
+            onEnabledChange = models::setEnabled,
         )
         if (showDocFab) {
             item(key = "doc_spacer") { Spacer(modifier = Modifier.height(80.dp)) }
@@ -163,11 +176,21 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     if (showActiveModelDialog) {
         ActiveModelDialog(catalog, selectedModel, { showActiveModelDialog = false }) {
-            viewModel.settings.models.selectDefault(it, selectedModel)
+            models.selectDefault(it, selectedModel)
         }
     }
-    draft.CustomModelDialog(viewModel, providerChoices, catalog)
-    draft.DeleteModelDialog(catalog) { viewModel.customModelConfiguration.deleteModel(it) }
+    draft.CustomModelDialog(
+        models = models,
+        stableReference = providers::stableReference,
+        customModels = customModels,
+        modelContexts = modelContexts,
+        globalContext = globalContext,
+        modelProviderNames = modelProviderNames,
+        customModelConfiguration = customModelConfiguration,
+        providerChoices = providerChoices,
+        catalog = catalog,
+    )
+    draft.DeleteModelDialog(catalog) { customModelConfiguration.deleteModel(it) }
 
     // ── Model Alias Dialog ──
     showModelAliasDialog?.let { model ->
@@ -205,7 +228,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(enabled = contextDraft.valid, onClick = {
                     val editedAlias = aliasState.text.toString()
-                    viewModel.settings.models.updateModelAlias(
+                    models.updateModelAlias(
                         model,
                         modelAliasToPersist(
                             rawAlias = rawAlias,

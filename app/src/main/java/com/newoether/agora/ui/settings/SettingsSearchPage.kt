@@ -4,18 +4,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
-import com.newoether.agora.ui.icons.ModelSearchIcon
-import androidx.compose.material.icons.rounded.Cached
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Api
+import androidx.compose.material.icons.rounded.Cached
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,20 +24,25 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
+import com.newoether.agora.data.repository.ApplicationSettings
+import com.newoether.agora.data.repository.SearchSettings
+import com.newoether.agora.data.repository.ToolsSettings
 import com.newoether.agora.data.settledSearchMethod
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.components.sheetOptionClickable
+import com.newoether.agora.ui.icons.LocalModelIcon
+import com.newoether.agora.ui.icons.ModelSearchIcon
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
 import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.EmbeddingCacheRowPhase
+import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
+import com.newoether.agora.viewmodel.RagManager
 import com.newoether.agora.viewmodel.rowPhase
 import kotlinx.coroutines.launch
-import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
 
 private data class SearchMethodOption(val key: String, @param:androidx.annotation.StringRes val labelRes: Int)
 
@@ -50,14 +53,21 @@ private val searchMethods = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val embeddings by viewModel.settings.search.embeddingCatalog.collectAsState()
+internal fun SettingsSearchPage(
+    search: SearchSettings,
+    tools: ToolsSettings,
+    application: ApplicationSettings,
+    ragManager: RagManager,
+    testEmbedding: suspend (model: String, baseUrl: String, apiKey: String) -> String?,
+    onBack: () -> Unit,
+) {
+    val embeddings by search.embeddingCatalog.collectAsState()
     val embeddingModels = embeddings.models
-    val cacheRows by viewModel.ragManager.cacheRows.collectAsState()
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val cacheRows by ragManager.cacheRows.collectAsState()
+    val showDocFab by application.showDocumentationFab.state.collectAsState()
     val embeddingModelIds = remember(embeddingModels) { embeddingModels.map(EmbeddingModelConfig::id) }
-    LaunchedEffect(viewModel.ragManager, embeddingModelIds) {
-        viewModel.ragManager.observeCachePresentation()
+    LaunchedEffect(ragManager, embeddingModelIds) {
+        ragManager.observeCachePresentation()
     }
 
     var editorRoute by remember { mutableStateOf<EmbeddingEditorRoute?>(null) }
@@ -108,10 +118,11 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 EmbeddingModelEditor(
                     initial = route.initial,
                     isNew = route.isNew,
-                    viewModel = viewModel,
+                    ragManager = ragManager,
+                    testEmbedding = testEmbedding,
                     cacheRow = cacheRows[modelId],
-                    onCache = { viewModel.ragManager.cacheMessagesForModel(route.initial) },
-                    onStopCache = { viewModel.ragManager.stopCache(route.initial) },
+                    onCache = { ragManager.cacheMessagesForModel(route.initial) },
+                    onStopCache = { ragManager.stopCache(route.initial) },
                     onRecache = { showRecacheConfirm = route.initial },
                     onBack = { editorRoute = null },
                     showDocFab = showDocFab,
@@ -119,18 +130,30 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             }
         } else {
             SearchSettingsList(
-                viewModel = viewModel,
+                search = search,
+                tools = tools,
+                application = application,
+                onAutoCacheChange = ragManager::setAutoCacheEnabled,
+                ragAvailable = embeddingModels.isNotEmpty(),
+                cacheCountFailed = cacheRows.values.any { it.countFailed && it.cached == null && !it.workActive },
                 showDocFab = showDocFab,
                 onBack = onBack,
-                onAddModel = {
-                    typeActionGeneration += 1
-                    typeActionInFlight = false
-                    showTypePicker = true
-                },
-                onEditModel = { editorRoute = EmbeddingEditorRoute(it, isNew = false) },
-                onDeleteModel = { showDeleteDialog = it },
-                onRecacheModel = { showRecacheConfirm = it },
-            )
+            ) {
+                EmbeddingModelsGroup(
+                    embeddingModels, embeddings.active?.id, cacheRows,
+                    onAddModel = {
+                        typeActionGeneration += 1
+                        typeActionInFlight = false
+                        showTypePicker = true
+                    },
+                    onEditModel = { editorRoute = EmbeddingEditorRoute(it, isNew = false) },
+                    onDeleteModel = { showDeleteDialog = it },
+                    onRecacheModel = { showRecacheConfirm = it },
+                    onSelect = { ragManager.setActiveEmbeddingModel(it) },
+                    onStop = { ragManager.stopCache(it) },
+                    onCache = { ragManager.cacheMessagesForModel(it) },
+                )
+            }
         }
     }
 
@@ -187,7 +210,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             text = { Text(stringResource(R.string.recache_confirm_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.ragManager.cacheMessagesForModel(model, recache = true)
+                    ragManager.cacheMessagesForModel(model, recache = true)
                     showRecacheConfirm = null
                 }) { Text(stringResource(R.string.recache_action)) }
             },
@@ -205,7 +228,7 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             text = { Text(stringResource(R.string.delete_model_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.ragManager.deleteEmbeddingModel(model)
+                    ragManager.deleteEmbeddingModel(model)
                     showDeleteDialog = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -218,28 +241,24 @@ fun SettingsSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun SearchSettingsList(
-    viewModel: ChatViewModel,
+    search: SearchSettings,
+    tools: ToolsSettings,
+    application: ApplicationSettings,
+    onAutoCacheChange: (Boolean) -> Unit,
+    ragAvailable: Boolean,
+    cacheCountFailed: Boolean,
     showDocFab: Boolean,
     onBack: () -> Unit,
-    onAddModel: () -> Unit,
-    onEditModel: (EmbeddingModelConfig) -> Unit,
-    onDeleteModel: (EmbeddingModelConfig) -> Unit,
-    onRecacheModel: (EmbeddingModelConfig) -> Unit,
+    embeddingModelsGroup: @Composable () -> Unit,
 ) {
-    val accessPastConversations by viewModel.settings.tools.accessPastConversations.state.collectAsState()
-    val autoCacheEnabled by viewModel.settings.application.autoCacheEnabled.state.collectAsState()
-    val showUncachedNotification by viewModel.settings.application.showUncachedNotification.state.collectAsState()
-    val modelSearchMethod by viewModel.settings.search.modelSearchMethod.state.collectAsState()
-    val manualSearchMethod by viewModel.settings.search.manualSearchMethod.state.collectAsState()
-    val embeddings by viewModel.settings.search.embeddingCatalog.collectAsState()
-    val embeddingModels = embeddings.models
-    val activeEmbeddingModelId = embeddings.active?.id
-    val cacheRows by viewModel.ragManager.cacheRows.collectAsState()
-    val searchContextWindow by viewModel.settings.search.searchContextWindow.state.collectAsState()
-    val searchMatchLimit by viewModel.settings.search.searchMatchLimit.state.collectAsState()
-    val ragThreshold by viewModel.settings.search.ragThreshold.state.collectAsState()
-    // Semantic retrieval cannot run without an embedding model; present keyword until one exists.
-    val ragAvailable = embeddingModels.isNotEmpty()
+    val accessPastConversations by tools.accessPastConversations.state.collectAsState()
+    val autoCacheEnabled by application.autoCacheEnabled.state.collectAsState()
+    val showUncachedNotification by application.showUncachedNotification.state.collectAsState()
+    val modelSearchMethod by search.modelSearchMethod.state.collectAsState()
+    val manualSearchMethod by search.manualSearchMethod.state.collectAsState()
+    val searchContextWindow by search.searchContextWindow.state.collectAsState()
+    val searchMatchLimit by search.searchMatchLimit.state.collectAsState()
+    val ragThreshold by search.ragThreshold.state.collectAsState()
 
     val searchContextGate = remember {
         PersistedSliderFeedbackGate(initialPersisted = searchContextWindow, toDisplay = Int::toFloat)
@@ -264,7 +283,7 @@ private fun SearchSettingsList(
         floatingActionButton = { if (showDocFab) DocumentationFab("search.md") }
     ) {
         SettingsGroupColumn {
-            if (cacheRows.values.any { it.countFailed && it.cached == null && !it.workActive }) {
+            if (cacheCountFailed) {
                 Text(
                     text = "${stringResource(R.string.search_title)}: ${stringResource(R.string.tool_state_failed)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -280,11 +299,11 @@ private fun SearchSettingsList(
                         trailingContent = {
                             Switch(
                                 checked = accessPastConversations,
-                                onCheckedChange = { viewModel.settings.tools.accessPastConversations.set(it) },
+                                onCheckedChange = { tools.accessPastConversations.set(it) },
                             )
                         },
                         modifier = Modifier.clickable {
-                            viewModel.settings.tools.accessPastConversations.set(!accessPastConversations)
+                            tools.accessPastConversations.set(!accessPastConversations)
                         }
                     )
                 }
@@ -301,10 +320,10 @@ private fun SearchSettingsList(
                             trailingContent = {
                                 Switch(
                                     checked = autoCacheEnabled,
-                                    onCheckedChange = { viewModel.ragManager.setAutoCacheEnabled(it) },
+                                    onCheckedChange = onAutoCacheChange,
                                 )
                             },
-                            modifier = Modifier.clickable { viewModel.ragManager.setAutoCacheEnabled(!autoCacheEnabled) }
+                            modifier = Modifier.clickable { onAutoCacheChange(!autoCacheEnabled) }
                         )
                     }
                     if (!autoCacheEnabled) {
@@ -318,11 +337,11 @@ private fun SearchSettingsList(
                                 trailingContent = {
                                     Switch(
                                         checked = showUncachedNotification,
-                                        onCheckedChange = viewModel.settings.application.showUncachedNotification::set,
+                                        onCheckedChange = application.showUncachedNotification::set,
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.application.showUncachedNotification.set(!showUncachedNotification)
+                                    application.showUncachedNotification.set(!showUncachedNotification)
                                 }
                             )
                         }
@@ -340,7 +359,7 @@ private fun SearchSettingsList(
                             icon = ModelSearchIcon,
                             selected = settledSearchMethod(modelSearchMethod, ragAvailable),
                             ragAvailable = ragAvailable,
-                            onSelect = viewModel.settings.search.modelSearchMethod::set,
+                            onSelect = search.modelSearchMethod::set,
                         )
                     },
                     {
@@ -350,19 +369,13 @@ private fun SearchSettingsList(
                             icon = Icons.Rounded.ManageSearch,
                             selected = settledSearchMethod(manualSearchMethod, ragAvailable),
                             ragAvailable = ragAvailable,
-                            onSelect = viewModel.settings.search.manualSearchMethod::set,
+                            onSelect = search.manualSearchMethod::set,
                         )
                     },
                 )
             )
 
-            EmbeddingModelsGroup(
-                embeddingModels, activeEmbeddingModelId, cacheRows,
-                onAddModel, onEditModel, onDeleteModel, onRecacheModel,
-                onSelect = { viewModel.ragManager.setActiveEmbeddingModel(it) },
-                onStop = { viewModel.ragManager.stopCache(it) },
-                onCache = { viewModel.ragManager.cacheMessagesForModel(it) },
-            )
+            embeddingModelsGroup()
 
             SearchAdvancedSettings(
                 searchContextWindow = searchContextWindow,
@@ -371,9 +384,9 @@ private fun SearchSettingsList(
                 searchContextGate = searchContextGate,
                 searchMatchGate = searchMatchGate,
                 ragThresholdGate = ragThresholdGate,
-                onSearchContextWindowChange = viewModel.settings.search.searchContextWindow::set,
-                onSearchMatchLimitChange = viewModel.settings.search.searchMatchLimit::set,
-                onRagThresholdChange = viewModel.settings.search.ragThreshold::set,
+                onSearchContextWindowChange = search.searchContextWindow::set,
+                onSearchMatchLimitChange = search.searchMatchLimit::set,
+                onRagThresholdChange = search.ragThreshold::set,
             )
         }
         if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }

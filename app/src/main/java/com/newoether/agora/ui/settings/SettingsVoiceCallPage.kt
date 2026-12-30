@@ -51,34 +51,40 @@ import com.newoether.agora.data.VoiceEndOfTurnDelay
 import com.newoether.agora.speech.LatencyFillerAudio
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechInputController
+import com.newoether.agora.viewmodel.SpeechOutputController
+import com.newoether.agora.viewmodel.VoiceChatController
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Voice Call tuning. When Speech to Text or Text to Speech is not ready, a requirements group at
  * the top lists what is missing and links straight to that page.
  */
 @Composable
-fun SettingsVoiceCallPage(
-    viewModel: ChatViewModel,
+internal fun SettingsVoiceCallPage(
+    speechInput: SpeechInputController,
+    speechOutput: SpeechOutputController,
+    voiceChat: VoiceChatController,
+    language: StateFlow<String>,
     onBack: () -> Unit,
     onOpenStt: () -> Unit,
     onOpenTts: () -> Unit,
 ) {
-    val prefs = viewModel.voiceChat.callPreferences
+    val prefs = voiceChat.callPreferences
     val settings by prefs.settings.collectAsState()
-    val sttSettings by viewModel.speechInput.settings.collectAsState()
-    val ttsSettings by viewModel.speechOutput.settings.collectAsState()
-    val appLanguage by viewModel.settings.application.appLanguage.collectAsState()
-    val sttReady = viewModel.speechInput.isReady(sttSettings)
-    val ttsReady = viewModel.speechOutput.isReady(ttsSettings)
+    val sttSettings by speechInput.settings.collectAsState()
+    val ttsSettings by speechOutput.settings.collectAsState()
+    val appLanguage by language.collectAsState()
+    val sttReady = speechInput.isReady(sttSettings)
+    val ttsReady = speechOutput.isReady(ttsSettings)
     // Same resolution the live call uses, so pre-generated lines carry the signature it looks up.
     val fillerLanguageTag = prefs.waitingLineLanguageTag(sttSettings.active?.language, appLanguage)
     val fillerConfig = ttsSettings.active?.takeIf { it.type != SpeechEngineType.SYSTEM }
     val fillerAudioItems: List<@Composable () -> Unit> = fillerConfig?.let { config ->
         listOf<@Composable () -> Unit>({
             FillerAudioItem(
-                audio = viewModel.speechOutput.fillerAudio,
+                audio = speechOutput.fillerAudio,
                 config = config,
                 languageTag = fillerLanguageTag,
             )

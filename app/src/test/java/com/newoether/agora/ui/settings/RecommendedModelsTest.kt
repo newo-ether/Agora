@@ -81,11 +81,14 @@ class RecommendedModelsTest {
     }
 
     @Test fun returningFromEmbeddingCatalogPreservesDraft() {
-        val vm = mockk<ChatViewModel>(relaxed = true)
+        val ragManager = mockk<com.newoether.agora.viewmodel.RagManager>(relaxed = true)
         val initial = EmbeddingModelConfig(name = "", type = EmbeddingModelType.LOCAL)
         compose.setContent {
             MaterialTheme {
-                EmbeddingModelEditor(initial, true, vm, null, {}, {}, {}, { fail("Exited editor") }, false)
+                EmbeddingModelEditor(
+                    initial, true, ragManager, { _, _, _ -> error("Unexpected connection test") },
+                    null, {}, {}, {}, { fail("Exited editor") }, false,
+                )
             }
         }
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Draft")

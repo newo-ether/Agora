@@ -42,8 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.components.CircularBackButton
-import com.newoether.agora.ui.settings.datacontrol.SettingsDataControlPage
-import com.newoether.agora.viewmodel.ChatViewModel
 
 internal val SettingsTwoPaneMinWidth = 840.dp
 private val SettingsNavigationPaneWidth = 400.dp
@@ -54,7 +52,7 @@ private val SettingsNavigationPaneShape = RoundedCornerShape(
 
 @Composable
 internal fun SettingsTwoPaneScreen(
-    viewModel: ChatViewModel,
+    destination: @Composable (String) -> Unit,
     settingsGroups: List<SettingsGroupData>,
     navigationListState: LazyListState,
     selectedCategory: String,
@@ -103,11 +101,7 @@ internal fun SettingsTwoPaneScreen(
                             LocalSettingsScrollPath provides (parentScrollPath + category),
                             LocalSettingsScrollRetentionActive provides (retainScroll && category == selectedCategory),
                         ) {
-                            SettingsDestination(
-                                category = category,
-                                viewModel = viewModel,
-                                onBack = onBack,
-                            )
+                            destination(category)
                         }
                     }
                 }
@@ -359,46 +353,5 @@ internal fun SettingsCategoryHome(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
-    }
-}
-
-@Composable
-internal fun SettingsDestination(
-    category: String,
-    viewModel: ChatViewModel,
-    onBack: () -> Unit,
-) {
-    when (category) {
-        "provider" -> SettingsProviderPage(viewModel, onBack)
-        "prompts" -> SettingsPromptsPage(viewModel, onBack)
-        "models" -> SettingsModelsPage(viewModel, onBack)
-        "generation" -> SettingsGenerationPage(viewModel, onBack)
-        "context" -> SettingsContextPage(viewModel, onBack)
-        "websearch" -> SettingsWebSearchPage(viewModel, onBack)
-        "imagegen" -> SettingsImageGenPage(viewModel, onBack)
-        "voice", "speechrecognition" -> SettingsVoicePage(viewModel, onBack)
-        "phoneuse" -> SettingsPhoneUsePage(viewModel, onBack)
-        "shell" -> SettingsShellPage(viewModel, onBack)
-        "interaction" -> SettingsInteractionPage(viewModel, onBack)
-        "todo" -> SettingsTodoPage(viewModel, onBack)
-        "subagents" -> SettingsSubagentPage(viewModel, onBack)
-        "mcp" -> SettingsMcpPage(viewModel, onBack)
-        "automation" -> SettingsAutomationPage(viewModel, onBack)
-        "proxy" -> SettingsProxyPage(viewModel, onBack)
-        "webui" -> SettingsWebUiPage(viewModel, onBack)
-        "sync" -> PeerSyncPage(viewModel, onBack)
-        "language" -> SettingsLanguagePage(viewModel, onBack)
-        "titlegen" -> SettingsTitleGenPage(viewModel, onBack)
-        "transcription" -> SettingsTranscriptionPage(viewModel, onBack)
-        "search" -> SettingsSearchPage(viewModel, onBack)
-        "memory" -> SettingsMemoryPage(viewModel, onBack)
-        "skills" -> SettingsSkillsPage(viewModel, onBack)
-        "datacontrol" -> SettingsDataControlPage(viewModel, onBack)
-        "usage" -> SettingsUsagePage(viewModel, onBack)
-        "appearance" -> SettingsAppearancePage(viewModel, onBack)
-        "notifications" -> SettingsNotificationsPage(viewModel, onBack)
-        "developer" -> SettingsDeveloperPage(viewModel, onBack, onDisabled = onBack)
-        "about" -> SettingsAboutPage(viewModel, onBack)
-        else -> SettingsProviderPage(viewModel, onBack)
     }
 }

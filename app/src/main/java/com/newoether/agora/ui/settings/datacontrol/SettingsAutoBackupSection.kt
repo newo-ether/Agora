@@ -14,25 +14,27 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.BackupSettingsSnapshot
 import com.newoether.agora.data.SettingsBackupPreferenceStore
-import com.newoether.agora.ui.settings.SettingsGroup
-import com.newoether.agora.ui.settings.SettingsItem
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.ui.settings.SettingsGroup
+import com.newoether.agora.ui.settings.SettingsItem
+import com.newoether.agora.viewmodel.AutoBackupSettings
+import kotlinx.coroutines.flow.StateFlow
 
 private fun categoryLabelRes(key: String): Int = when (key) {
     "conversations" -> R.string.export_category_conversations
@@ -63,9 +65,11 @@ private fun resolveDisplayPath(uri: String): String {
 }
 
 @Composable
-internal fun AutoBackupSection(viewModel: ChatViewModel) {
-    val config by viewModel.settings.backup.collectAsState()
-    val backup = viewModel.dataControl.backup
+internal fun AutoBackupSection(
+    preferences: StateFlow<BackupSettingsSnapshot>,
+    backup: AutoBackupSettings,
+) {
+    val config by preferences.collectAsState()
 
     SettingsGroup(title = stringResource(R.string.auto_backup_title), items = buildList {
         // Toggle

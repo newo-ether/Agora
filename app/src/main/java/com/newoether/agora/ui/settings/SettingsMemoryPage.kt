@@ -4,39 +4,45 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
-import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.ui.components.clearFocusOnTap
-import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.newoether.agora.data.MemoryManager
+import com.newoether.agora.data.repository.ToolsSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.data.MemoryManager
+import com.newoether.agora.ui.components.clearFocusOnTap
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
+import com.newoether.agora.util.DebugLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val accessSavedMemories by viewModel.settings.tools.accessSavedMemories.state.collectAsState()
-    val accessActiveMemory by viewModel.settings.tools.accessActiveMemory.state.collectAsState()
-    val catalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
-    val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
+internal fun SettingsMemoryPage(
+    tools: ToolsSettings,
+    memoryManager: MemoryManager,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val emitSnackbar = LocalSnackbarMessage.current
+    val catalogRevision by memoryManager.catalogRevision.collectAsState()
+    val activeMemoryRevision by memoryManager.activeMemoryRevision.collectAsState()
     val scope = rememberCoroutineScope()
     val unknownError = stringResource(R.string.unknown_error)
     var activeMemoryContent by remember { mutableStateOf("") }
@@ -51,7 +57,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     fun reportMemoryFailure(action: String, error: Throwable) {
         DebugLog.e("SettingsMemory", action, error)
-        viewModel.emitSnackbar(error.localizedMessage ?: unknownError)
+        emitSnackbar(error.localizedMessage ?: unknownError)
     }
 
     fun <T> execute(action: String, operation: MemoryManager.() -> T, success: (T) -> Unit) {
@@ -59,7 +65,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         memoryOperationInFlight = true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { runCatching { viewModel.memoryManager.operation() } }
+                withContext(Dispatchers.IO) { runCatching { memoryManager.operation() } }
                     .onSuccess(success)
                     .onFailure { reportMemoryFailure(action, it) }
             } finally {
@@ -77,7 +83,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     LaunchedEffect(catalogRevision, activeMemoryRevision) {
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
-                viewModel.memoryManager.getActiveMemory() to viewModel.memoryManager.listFiles()
+                memoryManager.getActiveMemory() to memoryManager.listFiles()
             }
         }
         loaded.onSuccess { (active, files) ->
@@ -88,7 +94,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         }
         memoryLoaded = true
     }
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.memory_title),
@@ -96,34 +102,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         floatingActionButton = { if (showDocFab) DocumentationFab("memory.md") }
     ) {
             SettingsGroupColumn {
-                SettingsGroup(
-                    title = stringResource(R.string.memory_access_title),
-                    items = listOf(
-                        {
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.memory_access_saved)) },
-                                supportingContent = { Text(stringResource(R.string.memory_access_saved_desc)) },
-                                leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary) },
-                                trailingContent = {
-                                    Switch(checked = accessSavedMemories, onCheckedChange = { viewModel.settings.tools.accessSavedMemories.set(it) })
-                                },
-                                modifier = Modifier.clickable { viewModel.settings.tools.accessSavedMemories.set(!accessSavedMemories) }
-                            )
-                        },
-                        {
-                            SettingsItem(
-                                headlineContent = { Text(stringResource(R.string.memory_access_active)) },
-                                supportingContent = { Text(stringResource(R.string.memory_access_active_desc)) },
-                                leadingContent = { Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary) },
-                                trailingContent = {
-                                    Switch(checked = accessActiveMemory, onCheckedChange = { viewModel.settings.tools.accessActiveMemory.set(it) })
-                                },
-                                modifier = Modifier.clickable { viewModel.settings.tools.accessActiveMemory.set(!accessActiveMemory) }
-                            )
-                        }
-                    )
-                )
-
+                MemoryAccessGroup(tools)
                 SettingsGroup(
                     title = stringResource(R.string.memory_active_title),
                     items = listOf(
@@ -481,4 +460,37 @@ private fun NewMemoryDialog(
             }
         )
     }
+}
+
+@Composable
+private fun MemoryAccessGroup(tools: ToolsSettings) {
+    val accessSavedMemories by tools.accessSavedMemories.state.collectAsState()
+    val accessActiveMemory by tools.accessActiveMemory.state.collectAsState()
+    SettingsGroup(
+        title = stringResource(R.string.memory_access_title),
+        items = listOf(
+            {
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.memory_access_saved)) },
+                    supportingContent = { Text(stringResource(R.string.memory_access_saved_desc)) },
+                    leadingContent = { Icon(Icons.Rounded.Description, null, tint = MaterialTheme.colorScheme.primary) },
+                    trailingContent = {
+                        Switch(checked = accessSavedMemories, onCheckedChange = { tools.accessSavedMemories.set(it) })
+                    },
+                    modifier = Modifier.clickable { tools.accessSavedMemories.set(!accessSavedMemories) }
+                )
+            },
+            {
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.memory_access_active)) },
+                    supportingContent = { Text(stringResource(R.string.memory_access_active_desc)) },
+                    leadingContent = { Icon(Icons.Rounded.Memory, null, tint = MaterialTheme.colorScheme.primary) },
+                    trailingContent = {
+                        Switch(checked = accessActiveMemory, onCheckedChange = { tools.accessActiveMemory.set(it) })
+                    },
+                    modifier = Modifier.clickable { tools.accessActiveMemory.set(!accessActiveMemory) }
+                )
+            }
+        )
+    )
 }

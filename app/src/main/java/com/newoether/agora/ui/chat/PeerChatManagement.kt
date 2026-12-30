@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewModelScope
 import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
@@ -32,12 +31,14 @@ import com.newoether.agora.sync.canRetrySync
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.ui.settings.peerChatStatus
 import com.newoether.agora.ui.settings.peerTint
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.PeerChatCommands
+import com.newoether.agora.viewmodel.managementActions
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal data class DeleteTarget(val peer: PeerSyncService?, val audience: String?, val record: PeerRecord?) {
@@ -72,39 +73,40 @@ internal fun rememberDeleteTarget(id: String?, failed: () -> Unit): DeleteTarget
 /** Resolve the durable binding for both top-bar and drawer deletion. Status labels may be stale. */
 @Composable
 internal fun ConversationDeleteDialog(
-    viewModel: ChatViewModel,
+    commands: PeerChatCommands,
     id: String,
     phase: ChatDeleteDialogPhase,
+    deletionTarget: suspend (String) -> ConversationDeletionTarget?,
     onConfirm: (ConversationDeletionTarget) -> Unit,
     onTrashed: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val unavailable = stringResource(R.string.peer_storage)
     val target = rememberDeleteTarget(id) {
-        viewModel.emitSnackbar(unavailable)
+        commands.reportError(unavailable)
         onDismiss()
     } ?: return
     if (target.peer == null || target.record == null) {
         val local by key(id) {
             produceState<ConversationDeletionTarget?>(null) {
                 try {
-                    value = checkNotNull(viewModel.deletionTarget(id))
+                    value = checkNotNull(deletionTarget(id))
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
-                    viewModel.emitSnackbar(unavailable)
+                    commands.reportError(unavailable)
                     onDismiss()
                 }
             }
         }
         local?.let { confirmed -> ChatDeleteConfirmDialog(phase, { onConfirm(confirmed) }, onDismiss) }
     } else {
-        PeerConfirmation(viewModel, target.peer, target.audience, target.record, "trash", onDismiss, onTrashed)
+        PeerConfirmation(commands, target.peer, target.audience, target.record, "trash", onDismiss, onTrashed)
     }
 }
 
 @Composable
 internal fun PeerChatDetails(
-    viewModel: ChatViewModel,
+    commands: PeerChatCommands,
     peer: PeerSyncService,
     id: String,
     dismiss: () -> Unit,
@@ -117,53 +119,16 @@ internal fun PeerChatDetails(
             check(peer.pairId == audience)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) {
-            viewModel.emitSnackbar(error)
+            commands.reportError(error)
             dismiss()
         }
     }
-    record?.let { PeerRecordSheet(viewModel, peer, it, audience, dismiss) }
-}
-
-internal fun PeerRecord.managementActions(): List<String> = when {
-    purged -> emptyList()
-    recovery -> listOf("recover")
-    deleted > 0 && conversationId == null -> emptyList()
-    deleted > 0 -> listOf("restore", "purge")
-    removed -> listOf("reopen")
-    conversationId == null -> emptyList()
-    else -> buildList {
-        if (other != null) {
-            add("keep")
-            add("alternate")
-        }
-        add(if (paused) "resume" else "pause")
-        add("copy")
-        add("remove")
-        add("trash")
-    }
-}
-
-private fun PeerRecord.isAvailableFor(action: String, latest: PeerRecord): Boolean =
-    conversationId == latest.conversationId && action in latest.managementActions() &&
-        (action !in listOf("keep", "alternate") || title == latest.title && other == latest.other)
-
-private suspend fun applyAction(
-    viewModel: ChatViewModel,
-    peer: PeerSyncService,
-    audience: String?,
-    record: PeerRecord,
-    action: String,
-) {
-    check(audience != null && peer.pairId == audience)
-    val current = peer.managedChats().single { it.root == record.root }
-    check(record.isAvailableFor(action, current))
-    record.conversationId?.let { check(!viewModel.isConversationDeleteLocked(it)) }
-    peer.manage(record.root, action, audience)
+    record?.let { PeerRecordSheet(commands, peer, it, audience, dismiss) }
 }
 
 @Composable
 private fun PeerConfirmation(
-    viewModel: ChatViewModel,
+    commands: PeerChatCommands,
     peer: PeerSyncService,
     audience: String?,
     record: PeerRecord,
@@ -171,8 +136,9 @@ private fun PeerConfirmation(
     dismiss: () -> Unit,
     complete: () -> Unit,
 ) {
-    var phase by remember { mutableStateOf(ChatDeleteDialogPhase.CONFIRM) }
-    val devices = remember { DeleteTarget(peer, audience, record).devices }
+    val observer = key(peer, audience, record.root, record.conversationId, action) { rememberCoroutineScope() }
+    var phase by remember(observer) { mutableStateOf(ChatDeleteDialogPhase.CONFIRM) }
+    val devices = remember(observer) { DeleteTarget(peer, audience, record).devices }
     val (title, message, button) = when (action) {
         "trash" -> Triple(R.string.peer_trash_question, R.string.peer_trash_desc, R.string.peer_trash_action)
         "purge" -> Triple(R.string.peer_purge_question, R.string.peer_purge_desc, R.string.peer_purge)
@@ -189,12 +155,14 @@ private fun PeerConfirmation(
         onConfirm = {
             if (phase != ChatDeleteDialogPhase.PENDING) {
                 phase = ChatDeleteDialogPhase.PENDING
-                viewModel.viewModelScope.launch {
+                val pending = commands.manage(peer, audience, record, action)
+                observer.launch {
                     try {
-                        applyAction(viewModel, peer, audience, record, action)
+                        pending.await()
+                        ensureActive()
                         complete()
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { phase = ChatDeleteDialogPhase.FAILED }
+                    catch (_: Exception) { ensureActive(); phase = ChatDeleteDialogPhase.FAILED }
                 }
             }
         },
@@ -204,12 +172,13 @@ private fun PeerConfirmation(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PeerRecordSheet(
-    viewModel: ChatViewModel,
+    commands: PeerChatCommands,
     peer: PeerSyncService,
     record: PeerRecord,
     audience: String?,
     dismiss: () -> Unit,
 ) {
+    val observer = key(peer, record.root, record.conversationId, audience) { rememberCoroutineScope() }
     var confirm by remember(record.root, audience) { mutableStateOf<String?>(null) }
     var busy by remember(record.root, audience) { mutableStateOf(false) }
     val state by peer.state.collectAsState()
@@ -241,18 +210,20 @@ internal fun PeerRecordSheet(
             if (destructive) confirm = action
             else if (!busy) {
                 busy = true
-                viewModel.viewModelScope.launch {
+                val pending = commands.manage(peer, audience, record, action)
+                observer.launch {
                     try {
-                        applyAction(viewModel, peer, audience, record, action)
+                        pending.await()
+                        ensureActive()
                         dismiss()
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { viewModel.emitSnackbar(error); dismiss() }
+                    catch (_: Exception) { ensureActive(); commands.reportError(error); dismiss() }
                 }
             }
         }
     }
     confirm?.let { action ->
-        PeerConfirmation(viewModel, peer, audience, record, action, { confirm = null }) {
+        PeerConfirmation(commands, peer, audience, record, action, { confirm = null }) {
             haptics.destructiveConfirmed()
             dismiss()
         }

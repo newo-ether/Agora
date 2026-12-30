@@ -5,11 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Terminal
@@ -27,31 +27,45 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ShellDeviceConfig
+import com.newoether.agora.data.repository.ShellDeviceSettings
+import com.newoether.agora.data.repository.ToolsSettings
+import com.newoether.agora.sandbox.SandboxManager
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.viewmodel.ChatViewModel
+import kotlinx.coroutines.flow.StateFlow
 
 /** A fresh route owns an immutable opening snapshot, independently of persisted list emissions. */
 internal class ShellDeviceEditorRoute(val initial: ShellDeviceConfig, val isNew: Boolean)
 
 @Composable
-fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val shellEnabled by viewModel.settings.tools.shellEnabled.state.collectAsState()
-    val shellConfirmEnabled by viewModel.settings.tools.shellConfirmEnabled.state.collectAsState()
-    val shellDevices by viewModel.settings.shell.devices.collectAsState()
-    val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
-    val sandboxSharedStorageEnabled by viewModel.settings.tools.sharedStorage.state.collectAsState()
-    val sandboxMirror by viewModel.settings.tools.mirror.state.collectAsState()
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+internal fun SettingsShellPage(
+    tools: ToolsSettings,
+    shell: ShellDeviceSettings,
+    isSandboxFlavor: Boolean,
+    loadSandbox: () -> SandboxManager?,
+    onConfirmChange: (Boolean) -> Unit,
+    verifyHostKey: suspend (ShellDeviceConfig) -> Result<Pair<String, String>>,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val emitSnackbar = LocalSnackbarMessage.current
+    val shellEnabled by tools.shellEnabled.state.collectAsState()
+    val shellConfirmEnabled by tools.shellConfirmEnabled.state.collectAsState()
+    val shellDevices by shell.devices.collectAsState()
+    val sandboxEnabled by tools.sandboxEnabled.state.collectAsState()
+    val sandboxSharedStorageEnabled by tools.sharedStorage.state.collectAsState()
+    val sandboxMirror by tools.mirror.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
     var editorRoute by remember { mutableStateOf<ShellDeviceEditorRoute?>(null) }
     var deleteTarget by remember { mutableStateOf<ShellDeviceConfig?>(null) }
     var showSandboxMgmt by remember { mutableStateOf(false) }
@@ -69,18 +83,19 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     BackHandler(enabled = pageActive && showSandboxMgmt) { showSandboxMgmt = false }
 
     GuardedAnimatedContent(targetState = showSandboxMgmt, forward = showSandboxMgmt) { isMgmt ->
-        if (isMgmt && viewModel.sandboxManager != null) {
+        val sandbox = if (isMgmt) loadSandbox() else null
+        if (sandbox != null) {
             SettingsSecondaryPane {
                 key(sandboxEntryCount) {
                     SettingsSandboxPage(
-                        sandboxManager = viewModel.sandboxManager!!,
+                        sandboxManager = sandbox,
                         onBack = { showSandboxMgmt = false },
                         showDocFab = showDocFab,
                         sharedStorageEnabled = sandboxSharedStorageEnabled,
-                        onSharedStorageEnabledChange = viewModel.settings.tools.sharedStorage::set,
+                        onSharedStorageEnabledChange = tools.sharedStorage::set,
                         mirror = sandboxMirror,
-                        onMirrorChange = { viewModel.settings.tools.mirror.set(it) },
-                        onSnackbar = { viewModel.emitSnackbar(it) },
+                        onMirrorChange = { tools.mirror.set(it) },
+                        onSnackbar = emitSnackbar,
                     )
                 }
             }
@@ -95,7 +110,8 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         SettingsShellDeviceEditor(
                             initial = route.initial,
                             isNew = route.isNew,
-                            viewModel = viewModel,
+                            shell = shell,
+                            verifyHostKey = verifyHostKey,
                             existingDevices = shellDevices,
                             showDocFab = showDocFab,
                             isCurrent = { pageActive && !showSandboxMgmt && editorRoute === route },
@@ -119,9 +135,9 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 Icon(Icons.Rounded.Terminal, null, tint = MaterialTheme.colorScheme.primary)
                                             },
                                             trailingContent = {
-                                                Switch(shellEnabled, onCheckedChange = viewModel.settings.tools.shellEnabled::set)
+                                                Switch(shellEnabled, onCheckedChange = tools.shellEnabled::set)
                                             },
-                                            modifier = Modifier.clickable { viewModel.settings.tools.shellEnabled.set(!shellEnabled) },
+                                            modifier = Modifier.clickable { tools.shellEnabled.set(!shellEnabled) },
                                         )
                                     }
                                     if (shellEnabled) {
@@ -133,10 +149,10 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                     Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary)
                                                 },
                                                 trailingContent = {
-                                                    Switch(shellConfirmEnabled, onCheckedChange = { viewModel.shellConfirmation.setEnabled(it) })
+                                                    Switch(shellConfirmEnabled, onCheckedChange = { onConfirmChange(it) })
                                                 },
                                                 modifier = Modifier.clickable {
-                                                    viewModel.shellConfirmation.setEnabled(!shellConfirmEnabled)
+                                                    onConfirmChange(!shellConfirmEnabled)
                                                 },
                                             )
                                         }
@@ -144,8 +160,8 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 },
                             )
                             if (shellEnabled) {
-                                if (viewModel.isSandboxFlavor) {
-                                    SandboxSection(viewModel, sandboxEnabled) {
+                                if (isSandboxFlavor) {
+                                    SandboxSection(tools, sandboxEnabled) {
                                         sandboxEntryCount++
                                         showSandboxMgmt = true
                                     }
@@ -176,8 +192,8 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         active = ownsDeviceList(),
                                                         onEnabledChange = { value ->
                                                             if (ownsDeviceList()) {
-                                                                viewModel.settings.shell.setEnabled(device, value) {
-                                                                    if (!it) viewModel.emitSnackbar(saveFailure)
+                                                                shell.setEnabled(device, value) {
+                                                                    if (!it) emitSnackbar(saveFailure)
                                                                 }
                                                             }
                                                         },
@@ -212,30 +228,33 @@ fun SettingsShellPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     }
     deleteTarget?.let { target ->
         if (ownsDeviceList()) {
-            AlertDialog(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                onDismissRequest = { deleteTarget = null },
-                title = { Text(stringResource(R.string.shell_delete_confirm_title), fontWeight = FontWeight.Bold) },
-                text = { Text(stringResource(R.string.shell_delete_confirm_message, target.name)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            if (pageActive && deleteTarget === target) {
-                                viewModel.settings.shell.remove(target) {
-                                    if (!it) viewModel.emitSnackbar(saveFailure)
-                                }
-                                deleteTarget = null
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text(stringResource(R.string.delete)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) }
-                },
-            )
+            DeviceDeleteDialog(target, onDismiss = { deleteTarget = null }) {
+                if (pageActive && deleteTarget === target) {
+                    shell.remove(target) { if (!it) emitSnackbar(saveFailure) }
+                    deleteTarget = null
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun DeviceDeleteDialog(target: ShellDeviceConfig, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.shell_delete_confirm_title), fontWeight = FontWeight.Bold) },
+        text = { Text(stringResource(R.string.shell_delete_confirm_message, target.name)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -331,7 +350,7 @@ private fun ShellDeviceRow(
 }
 
 @Composable
-private fun SandboxSection(viewModel: ChatViewModel, sandboxEnabled: Boolean, onManage: () -> Unit) {
+private fun SandboxSection(tools: ToolsSettings, sandboxEnabled: Boolean, onManage: () -> Unit) {
     SettingsGroup(title = stringResource(R.string.sandbox_title), items = buildList {
         add {
             SettingsItem(
@@ -339,9 +358,9 @@ private fun SandboxSection(viewModel: ChatViewModel, sandboxEnabled: Boolean, on
                 supportingContent = { Text(stringResource(R.string.sandbox_enable_desc)) },
                 leadingContent = { Icon(Icons.Rounded.Terminal, null, tint = MaterialTheme.colorScheme.primary) },
                 trailingContent = {
-                    Switch(checked = sandboxEnabled, onCheckedChange = viewModel.settings.tools.sandboxEnabled::set)
+                    Switch(checked = sandboxEnabled, onCheckedChange = tools.sandboxEnabled::set)
                 },
-                modifier = Modifier.clickable { viewModel.settings.tools.sandboxEnabled.set(!sandboxEnabled) },
+                modifier = Modifier.clickable { tools.sandboxEnabled.set(!sandboxEnabled) },
             )
         }
         if (sandboxEnabled) {

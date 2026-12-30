@@ -265,10 +265,9 @@ class ChatViewModel internal constructor(
     val firstMessageCommitted = phoneClient.firstMessageCommitted
     internal val content: ConversationMessageState get() = conversationUi
 
-    private val providerModelSyncUi by lazy {
+    internal val providerModelSyncUi by lazy {
         models.discovery(appContext, viewModelScope) { _snackbarMessage.emit(it) }
     }
-    val isSyncingModels: StateFlow<Boolean> get() = providerModelSyncUi.isSyncing
 
     // replay=0: with replay=1 an Activity recreation (rotation) re-collected the flow and
     // re-showed the last snackbar. The 1-slot buffer keeps tryEmit lossless for slow collectors;
@@ -456,10 +455,7 @@ class ChatViewModel internal constructor(
     suspend fun semanticSearch(query: String, limit: Int = 20) =
         semanticSearchService.search(query, limit)
     suspend fun searchMessages(query: String, limit: Int = 20) = convRepo.searchMessages(query, limit)
-    internal val sshHostKeyVerifier = SshHostKeyVerifier()
-    internal val remoteEmbeddingConnectionTester by lazy {
-        RemoteEmbeddingConnectionTester()
-    }
+    internal val peerCommands = PeerChatCommands(viewModelScope, ::isConversationDeleteLocked) { emitSnackbar(it) }
 
     fun createNewChat() = selectionController.createNewChat()
 
@@ -495,5 +491,4 @@ class ChatViewModel internal constructor(
 
     suspend fun fetchModelsForProvider(name: String): List<String> = providerRegistry.fetchModelsForProvider(name)
 
-    fun fetchAvailableModels(onlyIfChanged: Boolean = false) = providerModelSyncUi.fetchAvailableModels(onlyIfChanged)
 }

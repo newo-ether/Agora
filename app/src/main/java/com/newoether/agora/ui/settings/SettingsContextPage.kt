@@ -5,16 +5,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,24 +23,34 @@ import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.modelDisplayName
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
-import com.newoether.agora.model.ModelId
+import com.newoether.agora.data.repository.CompactionSettings
+import com.newoether.agora.data.repository.GenerationSettings
+import com.newoether.agora.data.repository.ModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.model.ContextBudget
+import com.newoether.agora.model.ModelId
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.components.optionClickable
-import com.newoether.agora.viewmodel.ChatViewModel
-import com.newoether.agora.data.repository.SettingsRepository
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val window by viewModel.settings.generation.maxContextWindow.state.collectAsState()
-    val visualize by viewModel.settings.generation.visualizeContextRollout.state.collectAsState()
-    val compactModel by viewModel.settings.compaction.contextCompactModel.state.collectAsState()
-    val compactPrompt by viewModel.settings.compaction.contextCompactPrompt.state.collectAsState()
-    val enabledModels by viewModel.settings.models.enabled.collectAsState()
-    val aliases by viewModel.settings.models.aliases.collectAsState()
-    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+internal fun SettingsContextPage(
+    generation: GenerationSettings,
+    compaction: CompactionSettings,
+    models: ModelSettings,
+    providers: ProviderSettings,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val window by generation.maxContextWindow.state.collectAsState()
+    val visualize by generation.visualizeContextRollout.state.collectAsState()
+    val compactModel by compaction.contextCompactModel.state.collectAsState()
+    val compactPrompt by compaction.contextCompactPrompt.state.collectAsState()
+    val enabledModels by models.enabled.collectAsState()
+    val aliases by models.aliases.collectAsState()
+    val customProviders by providers.customProviders.collectAsState()
+    val showDocFab by documentation.collectAsState()
     var modelDialog by remember { mutableStateOf(false) }
     var promptDialog by remember { mutableStateOf(false) }
 
@@ -81,7 +91,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             onValueChangeFinished = {
                                 if (draft != window) {
                                     sliderGate.expectPersisted(draft, draftIndex)
-                                    viewModel.settings.generation.maxContextWindow.set(draft)
+                                    generation.maxContextWindow.set(draft)
                                 } else {
                                     sliderGate.settleWithoutWrite(window, draftIndex)
                                 }
@@ -102,18 +112,18 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             trailingContent = {
                                 Switch(
                                     checked = visualize,
-                                    onCheckedChange = viewModel.settings.generation.visualizeContextRollout::set,
+                                    onCheckedChange = generation.visualizeContextRollout::set,
                                 )
                             },
                             modifier = Modifier.clickable {
-                                viewModel.settings.generation.visualizeContextRollout.set(!visualize)
+                                generation.visualizeContextRollout.set(!visualize)
                             },
                         )
                     },
                 ),
             )
             ContextCompactionGroup(
-                viewModel.settings, compactModel, compactPrompt,
+                compaction, models, compactModel, compactPrompt,
                 ModelCatalog(enabledModels, aliases, customProviders),
                 onChooseModel = { modelDialog = true },
                 onEditPrompt = { promptDialog = true },
@@ -140,7 +150,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             provider = null,
                             selected = compactModel == null,
                             onClick = {
-                                viewModel.settings.compaction.contextCompactModel.set(null)
+                                compaction.contextCompactModel.set(null)
                                 modelDialog = false
                             },
                         )
@@ -156,7 +166,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             provider = providerDisplayName(parsed.providerName, customProviders),
                             selected = compactModel == model,
                             onClick = {
-                                viewModel.settings.compaction.contextCompactModel.set(model)
+                                compaction.contextCompactModel.set(model)
                                 modelDialog = false
                             },
                         )
@@ -175,7 +185,7 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = stringResource(R.string.context_compact_prompt),
             initialPrompt = compactPrompt,
             onDismiss = { promptDialog = false },
-            onSave = viewModel.settings.compaction.contextCompactPrompt::set,
+            onSave = compaction.contextCompactPrompt::set,
         )
     }
 }
@@ -273,7 +283,8 @@ private fun ContextSliderItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContextCompactionGroup(
-    settings: SettingsRepository,
+    compaction: CompactionSettings,
+    models: ModelSettings,
     compactModel: String?,
     compactPrompt: String,
     catalog: ModelCatalog,
@@ -281,12 +292,12 @@ private fun ContextCompactionGroup(
     onEditPrompt: () -> Unit,
 ) {
     val (_, aliases, customProviders) = catalog
-    val compact by settings.compaction.contextCompactEnabled.state.collectAsState()
+    val compact by compaction.contextCompactEnabled.state.collectAsState()
     val thresholdPercent by
-        settings.compaction.contextCompactThresholdPercent.state.collectAsState()
-    val preserveSystemPrompt by settings.compaction.contextCompactPreserveSystemPrompt.state.collectAsState()
-    val retainCount by settings.compaction.contextCompactRetainCount.state.collectAsState()
-    val modelProviderNames by settings.models.providerNames.collectAsState()
+        compaction.contextCompactThresholdPercent.state.collectAsState()
+    val preserveSystemPrompt by compaction.contextCompactPreserveSystemPrompt.state.collectAsState()
+    val retainCount by compaction.contextCompactRetainCount.state.collectAsState()
+    val modelProviderNames by models.providerNames.collectAsState()
     SettingsGroup(
         title = stringResource(R.string.context_compact),
         items = buildList {
@@ -336,11 +347,11 @@ private fun ContextCompactionGroup(
                     trailingContent = {
                         Switch(
                             checked = compact,
-                            onCheckedChange = settings.compaction.contextCompactEnabled::set,
+                            onCheckedChange = compaction.contextCompactEnabled::set,
                         )
                     },
                     modifier = Modifier.clickable {
-                        settings.compaction.contextCompactEnabled.set(!compact)
+                        compaction.contextCompactEnabled.set(!compact)
                     },
                 )
             }
@@ -374,8 +385,7 @@ private fun ContextCompactionGroup(
                                     committed,
                                     committed.toFloat(),
                                 )
-                                settings
-                                    .compaction.contextCompactThresholdPercent.set(committed)
+                                compaction.contextCompactThresholdPercent.set(committed)
                             } else {
                                 sliderGate.settleWithoutWrite(
                                     thresholdPercent,
@@ -408,7 +418,7 @@ private fun ContextCompactionGroup(
                         val committed = draft.toInt()
                         if (committed != retainCount) {
                             sliderGate.expectPersisted(committed, committed.toFloat())
-                            settings.compaction.contextCompactRetainCount.set(committed)
+                            compaction.contextCompactRetainCount.set(committed)
                         } else {
                             sliderGate.settleWithoutWrite(retainCount, committed.toFloat())
                         }
@@ -433,12 +443,11 @@ private fun ContextCompactionGroup(
                     trailingContent = {
                         Switch(
                             checked = preserveSystemPrompt,
-                            onCheckedChange = settings.compaction.contextCompactPreserveSystemPrompt::set,
+                            onCheckedChange = compaction.contextCompactPreserveSystemPrompt::set,
                         )
                     },
                     modifier = Modifier.clickable {
-                        settings
-                            .compaction.contextCompactPreserveSystemPrompt.set(!preserveSystemPrompt)
+                        compaction.contextCompactPreserveSystemPrompt.set(!preserveSystemPrompt)
                     },
                 )
             }

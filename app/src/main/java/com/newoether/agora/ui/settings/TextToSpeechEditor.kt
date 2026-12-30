@@ -2,9 +2,9 @@ package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,13 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.data.speechBase
-import com.newoether.agora.data.speechKey
+import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
 import com.newoether.agora.data.TtsProtocols
+import com.newoether.agora.data.repository.ProviderSettings
+import com.newoether.agora.data.speechBase
+import com.newoether.agora.data.speechKey
 import com.newoether.agora.speech.LocalSpeechModelStatus
-import com.newoether.agora.data.ModelDownloadSource
 import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.speech.SystemTtsVoiceOption
@@ -38,9 +40,8 @@ import com.newoether.agora.speech.TtsCloudPresets
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechOutputController
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.MutableState
 
 /** Everything editable on the page; compared with its start value to guard back navigation. */
 private data class TtsDraft(
@@ -65,13 +66,14 @@ private data class TtsDraft(
 internal fun TextToSpeechEditor(
     initial: TextToSpeechConfig,
     isNew: Boolean,
-    viewModel: ChatViewModel,
+    speechOutput: SpeechOutputController,
+    providers: ProviderSettings,
     onBack: () -> Unit,
 ) {
     val isCloud = initial.type == SpeechEngineType.CLOUD
     val isLocal = initial.type == SpeechEngineType.LOCAL
     val isSystem = initial.type == SpeechEngineType.SYSTEM
-    val connections by viewModel.settings.providers.connections.collectAsState()
+    val connections by providers.connections.collectAsState()
     val start = remember(initial.id) {
         val preset = TtsCloudPresets.byId(initial.presetId)
         val saved = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, initial.baseUrl)
@@ -94,7 +96,7 @@ internal fun TextToSpeechEditor(
     var systemVoices by remember(initial.id) { mutableStateOf<List<SystemTtsVoiceOption>>(emptyList()) }
     if (isSystem) {
         LaunchedEffect(initial.id) {
-            systemVoices = viewModel.speechOutput.listSystemVoices()
+            systemVoices = speechOutput.listSystemVoices()
         }
     }
 
@@ -102,7 +104,7 @@ internal fun TextToSpeechEditor(
     val localModel = if (isLocal) LocalTtsModels.byId(draft.presetId) ?: LocalTtsModels.all.first() else null
     val showLanguage = isSystem || (isCloud && preset.supportsLanguageHint) || (localModel?.languages?.isNotEmpty() == true)
     val showSpeed = !isCloud || preset.protocol == TtsProtocols.OPENAI || preset.protocol == TtsProtocols.ELEVENLABS
-    val localStatuses by viewModel.speechOutput.localModels.status.collectAsState()
+    val localStatuses by speechOutput.localModels.status.collectAsState()
     val localInstalled = localModel != null && localStatuses[localModel.id] == LocalSpeechModelStatus.Installed
     val savedKey = connections.speechKey(preset.savedKeyProvider, preset.baseUrl, draft.baseUrl)
     val usingSavedKey = savedKey != null && draft.useSavedKey
@@ -152,7 +154,7 @@ internal fun TextToSpeechEditor(
         saving = true
         val submitted = draft
         val config = buildConfig()
-        val operation = viewModel.speechOutput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
+        val operation = speechOutput.profiles.save(expected, config, savedKey.takeIf { usingSavedKey })
         page.launch {
             val saved = operation.await()
             saving = false
@@ -176,7 +178,7 @@ internal fun TextToSpeechEditor(
         SettingsGroupColumn {
             if (localModel != null) {
                 LocalTtsModelGroup(
-                    store = viewModel.speechOutput.localModels,
+                    store = speechOutput.localModels,
                     model = localModel,
                     source = ModelDownloadSource.fromId(draft.downloadSource),
                     onModelChange = { next ->
@@ -234,7 +236,7 @@ internal fun TextToSpeechEditor(
             }
             TtsOptions(draftState, initial.type, showLanguage, showSpeed, defaultName, systemVoices) {
                 TtsTestSettingsItem(
-                    viewModel = viewModel,
+                    speechOutput = speechOutput,
                     config = buildConfig(),
                     previewId = "tts_editor_test_${initial.id}",
                     enabled = canSave,

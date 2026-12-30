@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.AgoraMicFilledIcon
-import com.newoether.agora.ui.icons.AgoraMicIcon
-import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -45,15 +42,19 @@ import com.newoether.agora.R
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.SpeechInputDevices
 import com.newoether.agora.data.SpeechRecognitionConfig
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.speech.LocalSpeechModels
 import com.newoether.agora.speech.SpeechCloudPresets
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.components.sheetOptionClickable
+import com.newoether.agora.ui.icons.AgoraMicFilledIcon
+import com.newoether.agora.ui.icons.AgoraMicIcon
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechInputController
 import kotlinx.coroutines.launch
 
 /** Which recognizer the editor shows; a null route is the list page itself. */
@@ -61,7 +62,11 @@ internal data class SpeechEditorRoute(val initial: SpeechRecognitionConfig, val 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSpeechRecognitionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsSpeechRecognitionPage(
+    speechInput: SpeechInputController,
+    providers: ProviderSettings,
+    onBack: () -> Unit,
+) {
     var editorRoute by remember { mutableStateOf<SpeechEditorRoute?>(null) }
     var pendingDelete by remember { mutableStateOf<SpeechRecognitionConfig?>(null) }
     var showTypePicker by remember { mutableStateOf(false) }
@@ -108,13 +113,14 @@ fun SettingsSpeechRecognitionPage(viewModel: ChatViewModel, onBack: () -> Unit) 
                 SpeechRecognitionEditor(
                     initial = route.initial,
                     isNew = route.isNew,
-                    viewModel = viewModel,
+                    speechInput = speechInput,
+                    providers = providers,
                     onBack = { if (editorRoute === route) editorRoute = null },
                 )
             }
         } else {
             SpeechRecognitionList(
-                viewModel = viewModel,
+                speechInput = speechInput,
                 onBack = onBack,
                 onAdd = {
                     typeActionGeneration += 1
@@ -177,7 +183,7 @@ fun SettingsSpeechRecognitionPage(viewModel: ChatViewModel, onBack: () -> Unit) 
             text = { Text(stringResource(R.string.speech_delete_confirm, config.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.speechInput.profiles.delete(config)
+                    speechInput.profiles.delete(config)
                     pendingDelete = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -215,13 +221,13 @@ internal fun speechTypeIcon(type: SpeechEngineType) = when (type) {
 
 @Composable
 private fun SpeechRecognitionList(
-    viewModel: ChatViewModel,
+    speechInput: SpeechInputController,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (SpeechRecognitionConfig) -> Unit,
     onDelete: (SpeechRecognitionConfig) -> Unit,
 ) {
-    val settings by viewModel.speechInput.settings.collectAsState()
+    val settings by speechInput.settings.collectAsState()
     var menuFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(settings.configs.size) { menuFor = null }
     val activeId = settings.active?.id
@@ -240,9 +246,9 @@ private fun SpeechRecognitionList(
                             supportingContent = { Text(stringResource(R.string.speech_enable_desc)) },
                             leadingContent = { Icon(AgoraMicFilledIcon, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
-                                Switch(checked = settings.enabled, onCheckedChange = viewModel.speechInput::setEnabled)
+                                Switch(checked = settings.enabled, onCheckedChange = speechInput::setEnabled)
                             },
-                            modifier = Modifier.clickable { viewModel.speechInput.setEnabled(!settings.enabled) },
+                            modifier = Modifier.clickable { speechInput.setEnabled(!settings.enabled) },
                         )
                     },
                     {
@@ -260,12 +266,12 @@ private fun SpeechRecognitionList(
                             selectedLabel = selectedLabel,
                             options = deviceOptions,
                             selectedKey = settings.inputDevice,
-                            onSelect = viewModel.speechInput::setInputDevice,
+                            onSelect = speechInput::setInputDevice,
                         )
                     },
                     {
                         SttTestSettingsItem(
-                            viewModel = viewModel,
+                            speechInput = speechInput,
                             config = settings.active,
                             ownerId = "stt_settings_test",
                         )
@@ -303,7 +309,7 @@ private fun SpeechRecognitionList(
                                 leadingContent = {
                                     RadioButton(
                                         selected = config.id == activeId,
-                                        onClick = { viewModel.speechInput.profiles.select(config) },
+                                        onClick = { speechInput.profiles.select(config) },
                                     )
                                 },
                                 trailingContent = {
@@ -340,7 +346,7 @@ private fun SpeechRecognitionList(
                                         }
                                     }
                                 },
-                                modifier = Modifier.clickable { viewModel.speechInput.profiles.select(config) },
+                                modifier = Modifier.clickable { speechInput.profiles.select(config) },
                             )
                         }
                     }

@@ -173,7 +173,8 @@ internal fun ChatAppDialogHost(
         }
         ConversationDeleteDialog(
             id = id,
-            viewModel = viewModel,
+            commands = viewModel.peerCommands,
+            deletionTarget = viewModel::deletionTarget,
             onTrashed = {
                 state.completeDelete(id)
                 haptics.destructiveConfirmed()

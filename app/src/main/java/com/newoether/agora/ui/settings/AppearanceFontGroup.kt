@@ -18,6 +18,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.repository.AppearanceSettings
+import com.newoether.agora.data.repository.FontScaleSettings
+import com.newoether.agora.ui.components.AgoraDropdownMenu
+import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.theme.ColorSchemePreset
 import com.newoether.agora.ui.theme.colorSchemeForPreset
 import com.newoether.agora.util.readFontName
@@ -25,20 +29,18 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.newoether.agora.ui.components.AgoraDropdownMenu
-import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.data.repository.SettingsRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppearanceFontGroup(
-    settings: SettingsRepository,
+    appearance: AppearanceSettings,
+    fontScales: FontScaleSettings,
     onInvalidFont: (String) -> Unit,
 ) {
-    val codeBlockFontSizeSp by settings.fontScales.codeBlockFontSizeSp.collectAsState()
-    val fontPreference by settings.appearance.fontPreference.state.collectAsState()
-    val customFontPath by settings.appearance.customFontPath.state.collectAsState()
-    val customFontName by settings.appearance.customFontName.state.collectAsState()
+    val codeBlockFontSizeSp by fontScales.codeBlockFontSizeSp.collectAsState()
+    val fontPreference by appearance.fontPreference.state.collectAsState()
+    val customFontPath by appearance.customFontPath.state.collectAsState()
+    val customFontName by appearance.customFontName.state.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val invalidFontMessage = stringResource(R.string.font_invalid_file)
@@ -47,8 +49,8 @@ internal fun AppearanceFontGroup(
     LaunchedEffect(fontPreference) {
         if (fontPreference != "custom" && customFontPath.isNotBlank()) {
             withContext(Dispatchers.IO) { File(customFontPath).delete() }
-            settings.appearance.customFontPath.set("")
-            settings.appearance.customFontName.set("")
+            appearance.customFontPath.set("")
+            appearance.customFontName.set("")
         }
     }
 
@@ -81,8 +83,8 @@ internal fun AppearanceFontGroup(
                     }
                     val fontName = readFontName(dest)
                     withContext(Dispatchers.Main) {
-                        settings.appearance.customFontPath.set(dest.absolutePath)
-                        settings.appearance.customFontName.set(fontName)
+                        appearance.customFontPath.set(dest.absolutePath)
+                        appearance.customFontName.set(fontName)
                     }
                 } catch (_: Exception) {}
             }
@@ -92,13 +94,13 @@ internal fun AppearanceFontGroup(
     SettingsGroup(
         title = stringResource(R.string.font_title),
         items = buildList {
-            add { UiFontSizeSlider(settings) }
-            add { ChatFontSizeSlider(settings) }
+            add { UiFontSizeSlider(fontScales) }
+            add { ChatFontSizeSlider(fontScales) }
             add {
                 CodeBlockFontSizeSlider(
                     value = codeBlockFontSizeSp,
-                    readCurrent = settings.fontScales::currentCodeBlockFontSizeSp,
-                    onValueChange = settings.fontScales::setCodeBlockFontSizeSp,
+                    readCurrent = fontScales::currentCodeBlockFontSizeSp,
+                    onValueChange = fontScales::setCodeBlockFontSizeSp,
                 )
             }
             add {
@@ -147,7 +149,7 @@ internal fun AppearanceFontGroup(
                                         leadingIcon = {
                                             if (fontPreference == value) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                                         },
-                                        onClick = { settings.appearance.fontPreference.set(value); expanded = false }
+                                        onClick = { appearance.fontPreference.set(value); expanded = false }
                                     )
                                 }
                             }

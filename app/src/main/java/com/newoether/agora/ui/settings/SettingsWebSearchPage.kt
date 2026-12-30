@@ -2,50 +2,54 @@ package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.VpnKey
-import com.newoether.agora.data.WebSearchKeyEditor
-import com.newoether.agora.util.Constants
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.WebSearchKeyEditor
+import com.newoether.agora.data.repository.WebSearchSettings
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
-import com.newoether.agora.util.noOpBringIntoView
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlinx.coroutines.delay
-import com.newoether.agora.ui.components.optionClickable
 import com.newoether.agora.ui.components.SecretVisibilityToggle
+import com.newoether.agora.ui.components.optionClickable
 import com.newoether.agora.ui.components.rememberSecretVisible
 import com.newoether.agora.ui.components.secretVisualTransformation
-import com.newoether.agora.data.repository.WebSearchSettings
+import com.newoether.agora.util.Constants
+import com.newoether.agora.util.noOpBringIntoView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val webSearchEnabled by viewModel.settings.webSearch.webSearchEnabled.state.collectAsState()
-    val webSearchProvider by viewModel.settings.webSearch.webSearchProvider.state.collectAsState()
-    val keys by viewModel.settings.webSearch.keyEditor.collectAsState(WebSearchKeyEditor())
-    val webSearchBaseUrl by viewModel.settings.webSearch.baseUrl.collectAsState()
+internal fun SettingsWebSearchPage(
+    webSearch: WebSearchSettings,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val webSearchEnabled by webSearch.webSearchEnabled.state.collectAsState()
+    val webSearchProvider by webSearch.webSearchProvider.state.collectAsState()
+    val keys by webSearch.keyEditor.collectAsState(WebSearchKeyEditor())
+    val webSearchBaseUrl by webSearch.baseUrl.collectAsState()
     var showProviderDialog by remember { mutableStateOf(false) }
     var editedKey by remember(webSearchProvider) { mutableStateOf<String?>(null) }
     val apiKeyText = editedKey ?: keys.separate[webSearchProvider].orEmpty()
 
     // No-op bring-into-view to prevent auto-scrolling on text field focus
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.web_search_title),
@@ -60,9 +64,9 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             supportingContent = { Text(stringResource(R.string.web_search_enable_desc)) },
                             leadingContent = { Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
-                                Switch(checked = webSearchEnabled, onCheckedChange = { viewModel.settings.webSearch.webSearchEnabled.set(it) })
+                                Switch(checked = webSearchEnabled, onCheckedChange = { webSearch.webSearchEnabled.set(it) })
                             },
-                            modifier = Modifier.clickable { viewModel.settings.webSearch.webSearchEnabled.set(!webSearchEnabled) }
+                            modifier = Modifier.clickable { webSearch.webSearchEnabled.set(!webSearchEnabled) }
                         )
                     }
 
@@ -92,7 +96,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         if (webSearchProvider == "deepseek") {
                             add {
                                 DeepSeekSearchKeyRow(keys.useDeepSeek, keys.hasDeepSeek) {
-                                    viewModel.settings.webSearch.setUseDeepSeekSearchKey(it)
+                                    webSearch.setUseDeepSeekSearchKey(it)
                                 }
                             }
                         }
@@ -127,7 +131,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 OutlinedTextField(
                                                     value = apiKeyText,
                                                     enabled = keys.readable,
-                                                    onValueChange = { editedKey = it; viewModel.settings.webSearch.setWebSearchApiKey(webSearchProvider, it) },
+                                                    onValueChange = { editedKey = it; webSearch.setWebSearchApiKey(webSearchProvider, it) },
                                                     placeholder = {
                                                         Text(
                                                             stringResource(
@@ -166,7 +170,7 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                         Spacer(modifier = Modifier.width(16.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(stringResource(R.string.web_search_searxng_url), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
-                                            val search = viewModel.settings.webSearch
+                                            val search = webSearch
                                             val address = remember(search) { WebSearchAddressDraft(webSearchBaseUrl) }
                                             LaunchedEffect(webSearchBaseUrl) { address.accept(webSearchBaseUrl) }
                                             LaunchedEffect(address.input.text) {
@@ -199,14 +203,14 @@ fun SettingsWebSearchPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     }
                 })
 
-                WebResultCountGroup(webSearchEnabled, viewModel.settings.webSearch)
+                WebResultCountGroup(webSearchEnabled, webSearch)
             }
 
             if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }
     }
 
     if (showProviderDialog) {
-        SearchProviderDialog(webSearchProvider, viewModel.settings.webSearch.webSearchProvider::set) {
+        SearchProviderDialog(webSearchProvider, webSearch.webSearchProvider::set) {
             showProviderDialog = false
         }
     }

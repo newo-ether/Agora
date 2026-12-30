@@ -10,14 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tag
-import com.newoether.agora.ui.icons.LocalModelIcon
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.AlertDialog
@@ -28,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,17 +46,18 @@ import com.newoether.agora.R
 import com.newoether.agora.api.ProviderDefaults
 import com.newoether.agora.data.EmbeddingModelConfig
 import com.newoether.agora.data.EmbeddingModelType
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.EmbeddingCacheRowSnapshot
+import com.newoether.agora.viewmodel.RagManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import androidx.compose.runtime.MutableState
 
 /** A preset (provider name, base URL, known model ids) for the remote embedding editor. */
 internal data class EmbeddingProviderPreset(
@@ -147,7 +148,8 @@ private fun initialDraft(initial: EmbeddingModelConfig, isNew: Boolean, preset: 
 internal fun EmbeddingModelEditor(
     initial: EmbeddingModelConfig,
     isNew: Boolean,
-    viewModel: ChatViewModel,
+    ragManager: RagManager,
+    testEmbedding: suspend (model: String, baseUrl: String, apiKey: String) -> String?,
     cacheRow: EmbeddingCacheRowSnapshot?,
     onCache: () -> Unit,
     onStopCache: () -> Unit,
@@ -155,6 +157,7 @@ internal fun EmbeddingModelEditor(
     onBack: () -> Unit,
     showDocFab: Boolean,
 ) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val presets = remember { embeddingProviderPresets() }
     val isRemote = initial.type == EmbeddingModelType.REMOTE
     val start = remember(initial.id) { initialDraft(initial, isNew, presets[0]) }
@@ -176,7 +179,7 @@ internal fun EmbeddingModelEditor(
     var keyRevision by remember(initial.id) { mutableStateOf(0) }
     val savedKey = remember(initial.id, draft.providerIndex, keyRevision) {
         if (isRemote && isNew && preset.needsKey && !preset.custom) {
-            viewModel.ragManager.resolveEmbeddingKeyForProviderExact(preset.name)
+            ragManager.resolveEmbeddingKeyForProviderExact(preset.name)
         } else {
             null
         }
@@ -212,12 +215,12 @@ internal fun EmbeddingModelEditor(
         if (!isNew) {
             val keyChanged = isRemote && effectiveKey != initial.remoteApiKey
             if (!keyChanged) {
-                viewModel.ragManager.updateEmbeddingModel(initial, finalName, batch)
+                ragManager.updateEmbeddingModel(initial, finalName, batch)
                 leave()
                 return
             }
         } else if (!isRemote) {
-            viewModel.ragManager.addEmbeddingModel(
+            ragManager.addEmbeddingModel(
                 EmbeddingModelConfig(
                     name = finalName,
                     type = EmbeddingModelType.LOCAL,
@@ -233,28 +236,28 @@ internal fun EmbeddingModelEditor(
         val model = if (isNew) draft.modelName.trim() else initial.remoteModelName
         val url = effectiveUrl
         fun staleKey(): Boolean {
-            if (!usingSavedKey || savedKey == viewModel.ragManager.resolveEmbeddingKeyForProviderExact(preset.name)) {
+            if (!usingSavedKey || savedKey == ragManager.resolveEmbeddingKeyForProviderExact(preset.name)) {
                 return false
             }
             keyRevision++
-            viewModel.emitSnackbar(resources.getString(R.string.embedding_test_failed, resources.getString(R.string.embedding_api_key)))
+            emitSnackbar(resources.getString(R.string.embedding_test_failed, resources.getString(R.string.embedding_api_key)))
             return true
         }
         if (staleKey()) return
         isTesting = true
         lifecycle.testConnection(
             scope = scope,
-            test = { viewModel.remoteEmbeddingConnectionTester.test(model, url, effectiveKey) },
+            test = { testEmbedding(model, url, effectiveKey) },
         ) { result ->
             if (lifecycle.closed) return@testConnection
             isTesting = false
             if (staleKey()) return@testConnection
             if (result == null || !result.startsWith("OK")) {
-                viewModel.emitSnackbar(resources.getString(R.string.embedding_test_failed, result ?: "Failed"))
+                emitSnackbar(resources.getString(R.string.embedding_test_failed, result ?: "Failed"))
                 return@testConnection
             }
             if (isNew) {
-                viewModel.ragManager.addEmbeddingModel(
+                ragManager.addEmbeddingModel(
                     EmbeddingModelConfig(
                         name = finalName,
                         type = EmbeddingModelType.REMOTE,
@@ -265,7 +268,7 @@ internal fun EmbeddingModelEditor(
                     ),
                 )
             } else {
-                viewModel.ragManager.updateEmbeddingModel(initial, finalName, batch, effectiveKey)
+                ragManager.updateEmbeddingModel(initial, finalName, batch, effectiveKey)
             }
             leave()
         }

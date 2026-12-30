@@ -2,14 +2,13 @@ package com.newoether.agora.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Visibility
@@ -23,31 +22,23 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.LocalModelResult
-import kotlinx.coroutines.launch
-import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.data.repository.LocalModelSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.ui.icons.LocalModelIcon
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
-/** Provider detail route: the Local model page, or the explicit-save remote Provider editor. */
+/** Local provider navigation. Remote providers use ProviderRemoteEditor directly. */
 @Composable
-fun SettingsProviderDetailPage(
-    providerName: String,
-    viewModel: ChatViewModel,
+internal fun SettingsProviderDetailPage(
+    localModels: LocalModelSettings,
+    documentation: StateFlow<Boolean>,
     onBack: () -> Unit,
-    onSaved: () -> Unit = onBack,
 ) {
-    if (providerName != Constants.PROVIDER_LOCAL) {
-        ProviderRemoteEditor(
-            providerName = providerName,
-            viewModel = viewModel,
-            onBack = onBack,
-            onSaved = onSaved,
-        )
-        return
-    }
-    var editorRoute by remember(providerName) { mutableStateOf<LocalChatEditorRoute?>(null) }
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    var editorRoute by remember { mutableStateOf<LocalChatEditorRoute?>(null) }
+    val showDocFab by documentation.collectAsState()
     BackHandler(enabled = editorRoute != null) { editorRoute = null }
     GuardedAnimatedContent(
         targetState = editorRoute,
@@ -58,14 +49,15 @@ fun SettingsProviderDetailPage(
             SettingsSecondaryPane {
                 LocalChatModelEditor(
                     initial = route.initial,
-                    viewModel = viewModel,
+                    localModels = localModels,
                     onBack = { editorRoute = null },
                     showDocFab = showDocFab,
                 )
             }
         } else {
             LocalProviderSettingsList(
-                viewModel = viewModel,
+                localModels = localModels,
+                showDocFab = showDocFab,
                 onBack = onBack,
                 onAddModel = { editorRoute = LocalChatEditorRoute(null) },
                 onEditModel = { editorRoute = LocalChatEditorRoute(it) },
@@ -78,21 +70,22 @@ private data class LocalChatEditorRoute(val initial: LocalChatModelConfig?)
 
 @Composable
 private fun LocalProviderSettingsList(
-    viewModel: ChatViewModel,
+    localModels: LocalModelSettings,
+    showDocFab: Boolean,
     onBack: () -> Unit,
     onAddModel: () -> Unit,
     onEditModel: (LocalChatModelConfig) -> Unit,
 ) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(R.string.provider_save_failed)
-    val localChatModels by viewModel.settings.localModels.models.collectAsState()
+    val localChatModels by localModels.models.collectAsState()
     val localModelIdleRetentionMinutes by
-        viewModel.settings.localModels.idleRetention.state.collectAsState()
+        localModels.idleRetention.state.collectAsState()
     val localLowContextModeEnabled by
-        viewModel.settings.localModels.lowContextMode.state.collectAsState()
-    val localInferenceThreads by viewModel.settings.localModels.inferenceThreads.state.collectAsState()
-    val localKvCacheType by viewModel.settings.localModels.kvCacheType.state.collectAsState()
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+        localModels.lowContextMode.state.collectAsState()
+    val localInferenceThreads by localModels.inferenceThreads.state.collectAsState()
+    val localKvCacheType by localModels.kvCacheType.state.collectAsState()
 
     var showDeleteModelConfirm by remember { mutableStateOf<LocalChatModelConfig?>(null) }
 
@@ -200,7 +193,7 @@ private fun LocalProviderSettingsList(
                                 modifier = Modifier.toggleable(
                                     value = localLowContextModeEnabled,
                                     onValueChange =
-                                        { viewModel.settings.localModels.lowContextMode.set(it) },
+                                        { localModels.lowContextMode.set(it) },
                                 ),
                                 headlineContent = {
                                     Text(stringResource(R.string.low_context_mode))
@@ -227,19 +220,19 @@ private fun LocalProviderSettingsList(
                             LocalModelIdleRetentionSlider(
                                 value = localModelIdleRetentionMinutes,
                                 onValueChange =
-                                    { viewModel.settings.localModels.idleRetention.set(it) },
+                                    { localModels.idleRetention.set(it) },
                             )
                         },
                         {
                             LocalInferenceThreadsSlider(
                                 value = localInferenceThreads,
-                                onValueChange = { viewModel.settings.localModels.inferenceThreads.set(it) },
+                                onValueChange = { localModels.inferenceThreads.set(it) },
                             )
                         },
                         {
                             LocalKvCacheTypeItem(
                                 value = localKvCacheType,
-                                onValueChange = { viewModel.settings.localModels.kvCacheType.set(it) },
+                                onValueChange = { localModels.kvCacheType.set(it) },
                             )
                         },
                     ),
@@ -259,8 +252,8 @@ private fun LocalProviderSettingsList(
                     onClick = {
                         showDeleteModelConfirm = null
                         scope.launch {
-                            val result = viewModel.settings.localModels.catalog.remove(model)
-                            if (result != LocalModelResult.SAVED) viewModel.emitSnackbar(saveFailed)
+                            val result = localModels.catalog.remove(model)
+                            if (result != LocalModelResult.SAVED) emitSnackbar(saveFailed)
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),

@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,15 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.newoether.agora.AgoraApplication
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.newoether.agora.ui.common.LocalSnackbarMessage
+import com.newoether.agora.auth.OAuthAccount
 import com.newoether.agora.R
+import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.data.ApiKeyEntry
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
 import com.newoether.agora.data.CustomEndpointProtocol
@@ -55,7 +55,9 @@ import com.newoether.agora.data.anthropicCacheTtlForProvider
 import com.newoether.agora.data.isAnthropicProtocolProvider
 import com.newoether.agora.data.isPromptCacheSettingEnabledForProvider
 import com.newoether.agora.data.newProviderEditorDraft
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.data.supportsPromptCacheSetting
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.CustomEndpointProtocolSelector
@@ -66,9 +68,9 @@ import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.ui.components.secretVisualTransformation
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.noOpBringIntoView
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.CustomModelConfigurationController
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.MutableState
 
 private val CACHE_TTLS = listOf("5m", "1h")
 
@@ -89,12 +91,18 @@ private val CACHE_TTLS = listOf("5m", "1h")
 @Composable
 internal fun ProviderRemoteEditor(
     providerName: String,
-    viewModel: ChatViewModel,
+    providers: ProviderSettings,
+    customModelConfiguration: CustomModelConfigurationController,
+    getProviderInstanceOrNull: (String) -> LlmProvider?,
+    documentation: StateFlow<Boolean>,
+    oauthAccount: OAuthAccount?,
+    onSignInChange: (Boolean) -> Unit,
+    onCancelAccount: () -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit = onBack,
     creating: Boolean = false,
 ) {
-    val connections by viewModel.settings.providers.connections.collectAsState()
+    val connections by providers.connections.collectAsState()
     val credentials = connections.credentials
     val apiKeys = credentials.keys
     val activeApiKeyIds = credentials.activeIds
@@ -103,7 +111,7 @@ internal fun ProviderRemoteEditor(
     val openAiResponsesApiEnabled = connections.defaults.responsesApi
     val anthropicCacheEnabled = connections.defaults.promptCache
     val anthropicCacheTtl = connections.defaults.cacheTtl
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
 
     val customConfig = customProviders.firstOrNull { it.name == providerName }
     // Identity is fixed when the page opens. A successful rename removes the old name from the
@@ -112,13 +120,7 @@ internal fun ProviderRemoteEditor(
     val isCustomEditor = creating || remember(providerName) { customConfig != null }
     val isBuiltIn = !creating && providerName in BUILT_IN_REMOTE_PROVIDERS
     // Nullable: after deleting a custom Provider this page can recompose once before it pops.
-    val providerInstance = if (creating) null else viewModel.getProviderInstanceOrNull(providerName)
-    // Account Providers sign in through the browser: no URL, Responses switch or API keys.
-    val context = LocalContext.current
-    val container = remember { (context.applicationContext as AgoraApplication).requireContainer() }
-    val oauthAccount = remember(providerName) {
-        if (creating || !isBuiltIn) null else container.oauthAccount(providerName)
-    }
+    val providerInstance = if (creating) null else getProviderInstanceOrNull(providerName)
     val defaultUrl = providerInstance?.defaultBaseUrl.orEmpty()
     val storedUrl = providerBaseUrls[providerName].orEmpty()
 
@@ -182,9 +184,9 @@ internal fun ProviderRemoteEditor(
         scope.launch {
             val result = try {
                 if (creating) {
-                    viewModel.customModelConfiguration.createProviderFromEditor(submitted)
+                    customModelConfiguration.createProviderFromEditor(submitted)
                 } else {
-                    viewModel.customModelConfiguration.commitProviderEditor(expected, submitted)
+                    customModelConfiguration.commitProviderEditor(expected, submitted)
                 }
             } finally {
                 saving = false
@@ -229,11 +231,11 @@ internal fun ProviderRemoteEditor(
                     onSignIn = {
                         // Signing in is the explicit choice for an account Provider; it joins
                         // the list without waiting for Save, like a key Provider's Save does.
-                        viewModel.settings.providers.addBuiltIn(providerName)
-                        container.launchAccountAction(providerName, signIn = true)
+                        providers.addBuiltIn(providerName)
+                        onSignInChange(true)
                     },
-                    onSignOut = { container.launchAccountAction(providerName, signIn = false) },
-                    onCancel = { container.cancelAccountAction(providerName) },
+                    onSignOut = { onSignInChange(false) },
+                    onCancel = onCancelAccount,
                 )
             } else {
                 ProviderConnectionGroup(

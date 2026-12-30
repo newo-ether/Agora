@@ -1,6 +1,7 @@
 package com.newoether.agora.ui.settings.datacontrol
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -10,49 +11,69 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import com.newoether.agora.R
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.newoether.agora.data.BackupSettingsSnapshot
+import com.newoether.agora.data.ConversationDeletionTarget
+import com.newoether.agora.data.DataExporter
 import com.newoether.agora.ui.settings.CollapsingSettingsScaffold
-import com.newoether.agora.ui.settings.GuardedAnimatedContent
-import com.newoether.agora.ui.settings.SettingsSecondaryPane
 import com.newoether.agora.ui.settings.DocumentationFab
+import com.newoether.agora.ui.settings.GuardedAnimatedContent
 import com.newoether.agora.ui.settings.SettingsGroup
 import com.newoether.agora.ui.settings.SettingsGroupColumn
 import com.newoether.agora.ui.settings.SettingsItem
-import com.newoether.agora.data.DataExporter
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.ui.settings.SettingsSecondaryPane
+import com.newoether.agora.viewmodel.DataControlController
 import com.newoether.agora.viewmodel.ImportExportManager
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsDataControlPage(
+    dataControl: DataControlController,
+    importExport: ImportExportManager,
+    preferences: StateFlow<BackupSettingsSnapshot>,
+    deleteConversation: (ConversationDeletionTarget, (Boolean) -> Unit) -> Boolean,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
     var showStorage by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showStorage) { showStorage = false }
     GuardedAnimatedContent(targetState = showStorage, forward = showStorage) { storage ->
         if (storage) {
             SettingsSecondaryPane {
-                SettingsStoragePage(viewModel = viewModel, onBack = { showStorage = false })
+                SettingsStoragePage(dataControl, deleteConversation, onBack = { showStorage = false })
             }
         } else {
-            DataControlRootPage(viewModel = viewModel, onBack = onBack, onOpenStorage = { showStorage = true })
+            DataControlRootPage(
+                dataControl, importExport, preferences, documentation,
+                onBack = onBack,
+                onOpenStorage = { showStorage = true },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, onOpenStorage: () -> Unit) {
-    val conversationCount by viewModel.dataControl.conversationCount.collectAsState()
-    val memoryCount by viewModel.dataControl.memoryCount.collectAsState()
-    val promptCount by viewModel.dataControl.systemPromptCount.collectAsState()
-    val importManifest by viewModel.importExport.importManifest.collectAsState()
-    val importPreview by viewModel.importExport.importPreview.collectAsState()
+private fun DataControlRootPage(
+    dataControl: DataControlController,
+    importExport: ImportExportManager,
+    preferences: StateFlow<BackupSettingsSnapshot>,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+    onOpenStorage: () -> Unit,
+) {
+    val conversationCount by dataControl.conversationCount.collectAsState()
+    val memoryCount by dataControl.memoryCount.collectAsState()
+    val promptCount by dataControl.systemPromptCount.collectAsState()
+    val importManifest by importExport.importManifest.collectAsState()
+    val importPreview by importExport.importPreview.collectAsState()
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportPreviewDialog by remember { mutableStateOf(false) }
     var importUri by remember { mutableStateOf<Uri?>(null) }
@@ -61,7 +82,7 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
     val claude = remember { ExternalImportDraft() }
     val gpt = remember { ExternalImportDraft() }
 
-    LaunchedEffect(Unit) { viewModel.dataControl.refreshCounts() }
+    LaunchedEffect(Unit) { dataControl.refreshCounts() }
 
     // Capture export selections so they survive the SAF picker flow
     var pendingExportCategories by remember { mutableStateOf<Set<DataExporter.ExportCategory>>(emptySet()) }
@@ -72,7 +93,7 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         if (uri != null && pendingExportCategories.isNotEmpty()) {
-            viewModel.importExport.exportData(uri, pendingExportCategories, pendingExportIncludeApiKeys)
+            importExport.exportData(uri, pendingExportCategories, pendingExportIncludeApiKeys)
             pendingExportCategories = emptySet()
             pendingExportIncludeApiKeys = false
         }
@@ -83,7 +104,7 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
     ) { uri ->
         if (uri != null) {
             importUri = uri
-            viewModel.importExport.previewImport(uri)
+            importExport.previewImport(uri)
         }
     }
 
@@ -91,17 +112,17 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
     val claudeChatLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             claude.uri = uri
-            viewModel.importExport.previewClaudeChat(uri)
+            importExport.previewClaudeChat(uri)
         }
     }
     val gptChatLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             gpt.uri = uri
-            viewModel.importExport.previewGptChat(uri)
+            importExport.previewGptChat(uri)
         }
     }
 
-    val importPreviewLoading by viewModel.importExport.importPreviewLoading.collectAsState()
+    val importPreviewLoading by importExport.importPreviewLoading.collectAsState()
     // Show import preview dialog when preview is loaded
     LaunchedEffect(importPreview, importPreviewLoading) {
         if (importPreview != null && !importPreviewLoading) {
@@ -109,7 +130,7 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
         }
     }
 
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
     Box(modifier = Modifier.fillMaxSize()) {
         DataControlSections(
             onBack, onOpenStorage, showDocFab,
@@ -117,9 +138,9 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
             onExport = { showExportDialog = true },
             onClaude = { claudeChatLauncher.launch(arrayOf("application/zip", "*/*")) },
             onGpt = { gptChatLauncher.launch(arrayOf("application/zip", "*/*")) },
-            backup = { AutoBackupSection(viewModel) },
+            backup = { AutoBackupSection(preferences, dataControl.backup) },
         )
-        TransferProgress(viewModel.importExport)
+        TransferProgress(importExport)
     }
     // Export dialog
     if (showExportDialog) {
@@ -160,16 +181,16 @@ private fun DataControlRootPage(viewModel: ChatViewModel, onBack: () -> Unit, on
             preview = importPreview!!,
             onDismiss = {
                 showImportPreviewDialog = false
-                viewModel.importExport.clearImportState()
+                importExport.clearImportState()
             },
             onImport = { decisions ->
                 showImportPreviewDialog = false
-                importUri?.let { viewModel.importExport.importData(it, decisions) }
+                importUri?.let { importExport.importData(it, decisions) }
             }
         )
     }
 
-    ExternalImportDialogs(viewModel.importExport, claude, gpt)
+    ExternalImportDialogs(importExport, claude, gpt)
 }
 
 @Composable

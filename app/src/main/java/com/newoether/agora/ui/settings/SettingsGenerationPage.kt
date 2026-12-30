@@ -4,38 +4,48 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.repository.AttachmentSettings
+import com.newoether.agora.data.repository.GenerationSettings
+import com.newoether.agora.data.repository.ToolsSettings
 import com.newoether.agora.ui.common.OpenAiServiceTierControlPanel
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.common.ThinkingControlPanel
 import com.newoether.agora.ui.common.openAiServiceTierShortLabel
 import com.newoether.agora.ui.common.thinkingControlShortLabel
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlin.math.roundToInt
 import java.util.Locale
-import com.newoether.agora.data.repository.GenerationSettings
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val replayReasoningInHistory by viewModel.settings.generation.replayReasoningInHistory.state.collectAsState()
-    val imageQuality by viewModel.settings.attachments.quality.collectAsState()
-    val modes by viewModel.settings.attachments.modes.collectAsState()
-    val sandboxEnabled by viewModel.settings.tools.sandboxEnabled.state.collectAsState()
-    val installing = viewModel.sandboxManager?.isInstallingRootfs?.collectAsState()?.value
+internal fun SettingsGenerationPage(
+    generation: GenerationSettings,
+    attachments: AttachmentSettings,
+    tools: ToolsSettings,
+    installingRootfs: StateFlow<Boolean>?,
+    sandboxReady: () -> Boolean,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val replayReasoningInHistory by generation.replayReasoningInHistory.state.collectAsState()
+    val imageQuality by attachments.quality.collectAsState()
+    val modes by attachments.modes.collectAsState()
+    val sandboxEnabled by tools.sandboxEnabled.state.collectAsState()
+    val installing = installingRootfs?.collectAsState()?.value
     val available by produceState(false, sandboxEnabled, installing) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { viewModel.sandboxAttachmentReady }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sandboxReady() }
     }
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.generation_title),
@@ -43,20 +53,20 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         floatingActionButton = { if (showDocFab) DocumentationFab("generation.md") }
     ) {
             SettingsGroupColumn {
-                ThinkingAndServiceDefaults(viewModel.settings.generation)
-                GenerationParameterDefaults(viewModel.settings.generation)
-                val retries by viewModel.settings.generation.retries.collectAsState()
-                GenerationRetryGroup(retries) { change -> viewModel.settings.generation.updateRetries(change) }
+                ThinkingAndServiceDefaults(generation)
+                GenerationParameterDefaults(generation)
+                val retries by generation.retries.collectAsState()
+                GenerationRetryGroup(retries) { change -> generation.updateRetries(change) }
 
                 AttachmentDefaultsGroup(
                     modes, sandboxEnabled, sandboxEnabled && available,
-                ) { type, link -> viewModel.settings.attachments.setMode(type, link) }
+                ) { type, link -> attachments.setMode(type, link) }
 
                 SettingsImageQualityGroup(
                     quality = imageQuality,
-                    onModeChange = { viewModel.settings.attachments.updateQuality(mode = it) },
-                    onMaxLongEdgeChange = { viewModel.settings.attachments.updateQuality(customMaxLongEdge = it) },
-                    onJpegQualityChange = { viewModel.settings.attachments.updateQuality(customJpegQuality = it) },
+                    onModeChange = { attachments.updateQuality(mode = it) },
+                    onMaxLongEdgeChange = { attachments.updateQuality(customMaxLongEdge = it) },
+                    onJpegQualityChange = { attachments.updateQuality(customJpegQuality = it) },
                 )
 
                 SettingsGroup(
@@ -80,11 +90,11 @@ fun SettingsGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 trailingContent = {
                                     Switch(
                                         checked = replayReasoningInHistory,
-                                        onCheckedChange = { viewModel.settings.generation.replayReasoningInHistory.set(it) }
+                                        onCheckedChange = { generation.replayReasoningInHistory.set(it) }
                                     )
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.settings.generation.replayReasoningInHistory.set(!replayReasoningInHistory)
+                                    generation.replayReasoningInHistory.set(!replayReasoningInHistory)
                                 }
                             )
                         }

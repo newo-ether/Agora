@@ -1,10 +1,8 @@
 package com.newoether.agora.ui.settings
 
 import android.app.ActivityOptions
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.LocalActivity
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,16 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.newoether.agora.R
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.data.repository.ApplicationSettings
+import kotlinx.coroutines.launch
 
 private data class LanguageOption(val code: String, val label: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val appLanguage by viewModel.settings.application.appLanguage.collectAsState()
+internal fun SettingsLanguagePage(
+    application: ApplicationSettings,
+    restartPrompt: (String, String, () -> Unit) -> Unit,
+    onBack: () -> Unit,
+) {
+    val appLanguage by application.appLanguage.collectAsState()
     val activity = LocalActivity.current
     val lifetime = LocalLifecycleOwner.current.lifecycleScope
 
@@ -51,13 +55,12 @@ fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     )
 
     fun changeLanguage(code: String) {
-        val application = viewModel.settings.application
         if (code == application.selectedLanguage()) return
         val write = application.setAppLanguage(code)
         lifetime.launch {
             write.join()
             if (write.isCancelled || application.selectedLanguage() != code) return@launch
-            viewModel.emitSnackbar(message = restartMessage, actionLabel = restartAction) {
+            restartPrompt(restartMessage, restartAction) {
                 if (activity != null && !activity.isFinishing && !activity.isDestroyed &&
                     application.selectedLanguage() == code) {
                     val fade = ActivityOptions.makeCustomAnimation(

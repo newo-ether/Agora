@@ -9,10 +9,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
-import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -42,53 +41,63 @@ import com.newoether.agora.data.SUBAGENT_MAX_TOTAL_RANGE
 import com.newoether.agora.data.SubagentCapsuleDisplayModes
 import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.providerDisplayName
+import com.newoether.agora.data.repository.AppearanceSettings
+import com.newoether.agora.data.repository.AutomationSettings
+import com.newoether.agora.data.repository.ModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.optionClickable
 import com.newoether.agora.ui.components.providerIcon
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
 
 @Composable
-fun SettingsSubagentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val subagentToolsEnabled by viewModel.settings.automation.subagentToolsEnabled.state.collectAsState()
-    val subagentDeleteEnabled by viewModel.settings.automation.subagentDeleteEnabled.state.collectAsState()
-    val subagentMaxTotal by viewModel.settings.automation.subagentMaxTotal.state.collectAsState()
-    val subagentMaxConcurrent by viewModel.settings.automation.subagentMaxConcurrent.state.collectAsState()
-    val subagentEnabledModels by viewModel.settings.models.subagentEnabled.collectAsState()
-    val subagentRecommendedModel by viewModel.settings.models.subagentRecommended.collectAsState()
-    val capsuleDisplayMode by viewModel.settings.appearance.subagentCapsuleDisplayMode.state.collectAsState()
-    val enabledModels by viewModel.settings.models.enabled.collectAsState()
-    val modelAliases by viewModel.settings.models.aliases.collectAsState()
-    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
+internal fun SettingsSubagentPage(
+    automation: AutomationSettings,
+    models: ModelSettings,
+    providers: ProviderSettings,
+    appearance: AppearanceSettings,
+    onBack: () -> Unit,
+) {
+    val subagentToolsEnabled by automation.subagentToolsEnabled.state.collectAsState()
+    val subagentDeleteEnabled by automation.subagentDeleteEnabled.state.collectAsState()
+    val subagentMaxTotal by automation.subagentMaxTotal.state.collectAsState()
+    val subagentMaxConcurrent by automation.subagentMaxConcurrent.state.collectAsState()
+    val subagentEnabledModels by models.subagentEnabled.collectAsState()
+    val subagentRecommendedModel by models.subagentRecommended.collectAsState()
+    val capsuleDisplayMode by appearance.subagentCapsuleDisplayMode.state.collectAsState()
+    val enabledModels by models.enabled.collectAsState()
+    val modelAliases by models.aliases.collectAsState()
+    val customProviders by providers.customProviders.collectAsState()
 
     SettingsSubagentContent(
         subagentToolsEnabled = subagentToolsEnabled,
         models = SubagentModelSelection(
             subagentEnabledModels = subagentEnabledModels,
             subagentRecommendedModel = subagentRecommendedModel,
-            onAddModels = viewModel.settings.models::addSubagentModels,
-            onRemoveModel = viewModel.settings.models::removeSubagentModel,
-            onRecommendedModelChange = viewModel.settings.models::setSubagentRecommendedModel,
+            onAddModels = models::addSubagentModels,
+            onRemoveModel = models::removeSubagentModel,
+            onRecommendedModelChange = models::setSubagentRecommendedModel,
         ),
         catalog = ModelCatalog(
             enabledModels = enabledModels,
             modelAliases = modelAliases,
             customProviders = customProviders,
         ),
-        onSubagentToolsEnabledChange = viewModel.settings.automation.subagentToolsEnabled::set,
+        onSubagentToolsEnabledChange = automation.subagentToolsEnabled::set,
         onBack = onBack,
         capsuleDisplayMode = capsuleDisplayMode,
-        onCapsuleDisplayModeChange = viewModel.settings.appearance.subagentCapsuleDisplayMode::set,
+        onCapsuleDisplayModeChange = appearance.subagentCapsuleDisplayMode::set,
         limits = SubagentLimits(
             subagentMaxTotal = subagentMaxTotal,
             subagentMaxConcurrent = subagentMaxConcurrent,
-            onSubagentMaxTotalChange = viewModel.settings.automation.subagentMaxTotal::set,
-            onSubagentMaxConcurrentChange = viewModel.settings.automation.subagentMaxConcurrent::set,
+            onSubagentMaxTotalChange = automation.subagentMaxTotal::set,
+            onSubagentMaxConcurrentChange = automation.subagentMaxConcurrent::set,
         ),
         subagentDeleteEnabled = subagentDeleteEnabled,
-        onSubagentDeleteEnabledChange = viewModel.settings.automation.subagentDeleteEnabled::set,
+        onSubagentDeleteEnabledChange = automation.subagentDeleteEnabled::set,
     )
 }
 

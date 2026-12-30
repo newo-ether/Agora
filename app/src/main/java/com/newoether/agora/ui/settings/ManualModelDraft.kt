@@ -1,9 +1,9 @@
 package com.newoether.agora.ui.settings
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.*
@@ -18,10 +18,11 @@ import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.providerNameShownByDefault
+import com.newoether.agora.data.repository.ModelSettings
 import com.newoether.agora.model.ModelId
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.util.noOpBringIntoView
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.CustomModelConfigurationController
 
 internal class ManualModelDraft(
     provider: MutableState<String>,
@@ -84,15 +85,17 @@ internal fun rememberManualModelDraft(): ManualModelDraft {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ManualModelDraft.CustomModelDialog(
-    viewModel: ChatViewModel,
+    models: ModelSettings,
+    stableReference: (String) -> String,
+    customModels: Set<String>,
+    modelContexts: Map<String, Int>,
+    globalContext: Int,
+    modelProviderNames: Map<String, Boolean>,
+    customModelConfiguration: CustomModelConfigurationController,
     providerChoices: List<String>,
     catalog: ModelCatalog,
 ) {
     val (_, modelAliases, customProviders) = catalog
-    val customModels by viewModel.settings.models.custom.collectAsState()
-    val modelContexts by viewModel.settings.models.contexts.collectAsState()
-    val globalContext by viewModel.settings.generation.maxContextWindow.state.collectAsState()
-    val modelProviderNames by viewModel.settings.models.providerNames.collectAsState()
     if (!showCustomModelDialog) return
     val originalModelId = editingCustomModel
     val normalizedProvider = customModelProvider.trim()
@@ -117,7 +120,7 @@ internal fun ManualModelDraft.CustomModelDialog(
         normalizedProvider.isNotEmpty() &&
         normalizedModelId.isNotEmpty()
     ) {
-        ModelId(viewModel.settings.providers.stableReference(normalizedProvider), normalizedModelId).prefixed
+        ModelId(stableReference(normalizedProvider), normalizedModelId).prefixed
     } else {
         ""
     }
@@ -232,7 +235,7 @@ internal fun ManualModelDraft.CustomModelDialog(
                     enabled = canSaveModel,
                     onClick = {
                         if (originalModelId == null) {
-                            viewModel.settings.models.addCustomModel(
+                            models.addCustomModel(
                                 provider = normalizedProvider,
                                 modelName = normalizedModelId,
                                 alias = aliasToPersist,
@@ -240,7 +243,7 @@ internal fun ManualModelDraft.CustomModelDialog(
                                 contextEdit = contextDraft.edit,
                             )
                         } else {
-                            viewModel.customModelConfiguration.updateModel(
+                            customModelConfiguration.updateModel(
                                 oldModelId = originalModelId,
                                 provider = normalizedProvider,
                                 modelId = normalizedModelId,

@@ -6,11 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
-import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -36,19 +35,22 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.LocalChatModelConfig
 import com.newoether.agora.data.LocalModelResult
+import com.newoether.agora.data.repository.LocalModelSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun LocalChatModelEditor(
     initial: LocalChatModelConfig?,
-    viewModel: ChatViewModel,
+    localModels: LocalModelSettings,
     onBack: () -> Unit,
     showDocFab: Boolean,
 ) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val start = remember(initial?.id) { LocalChatModelDraft.from(initial) }
     var draft by remember(initial?.id) { mutableStateOf(start) }
     val imports = remember(initial?.id) { LocalChatModelImports() }
@@ -123,11 +125,11 @@ internal fun LocalChatModelEditor(
     fun save() {
         if (closed || busy) return
         error = draft.validate { id ->
-            viewModel.settings.localModels.idTaken(id, excludeId = initial?.id)
+            localModels.idTaken(id, excludeId = initial?.id)
         }
         if (error != null) return
         val config = draft.toConfig(initial)
-        val catalog = viewModel.settings.localModels.catalog
+        val catalog = localModels.catalog
         saving = true
         scope.launch {
             try {
@@ -138,7 +140,7 @@ internal fun LocalChatModelEditor(
                 when (result) {
                     LocalModelResult.SAVED -> leave()
                     LocalModelResult.DUPLICATE -> error = LocalChatModelDraftError.ID_TAKEN
-                    else -> viewModel.emitSnackbar(context.getString(R.string.provider_save_failed))
+                    else -> emitSnackbar(context.getString(R.string.provider_save_failed))
                 }
             } finally {
                 if (!closed) saving = false

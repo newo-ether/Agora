@@ -157,7 +157,7 @@ internal fun ChatTopBar(
         onNewChat = onNewChat,
         peerDraft = if (isNewChatMode) viewModel.conversationComposer.peerDraft else null,
         peerDraftEditable = com.newoether.agora.viewmodel.NEW_CHAT_WORKSPACE_ID !in submittingOwnerIds,
-        existingSync = { existingChatSync(viewModel, currentConversation) },
+        existingSync = { existingChatSync(viewModel.peerCommands, currentConversation) },
         voiceAudioControl = if (voiceCallActive) {
             {
                 VoiceAudioDeviceControl(

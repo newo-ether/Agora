@@ -38,7 +38,7 @@ import com.newoether.agora.R
 import com.newoether.agora.data.CODE_BLOCK_FONT_SIZE_PRESETS
 import com.newoether.agora.data.FONT_SCALE_PERCENT_PRESETS
 import com.newoether.agora.data.normalizeCodeBlockFontSizeSp
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.FontScaleSettings
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.util.DebugLog
 import java.io.IOException
@@ -49,9 +49,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 
 @Composable
-internal fun UiFontSizeSlider(settings: SettingsRepository) {
-    val value by settings.fontScales.uiFontScalePercent.collectAsState()
-    UiFontSizeSlider(value, settings.fontScales::currentUiFontScalePercent, settings.fontScales::setUiFontScalePercent)
+internal fun UiFontSizeSlider(fontScales: FontScaleSettings) {
+    val value by fontScales.uiFontScalePercent.collectAsState()
+    UiFontSizeSlider(value, fontScales::currentUiFontScalePercent, fontScales::setUiFontScalePercent)
 }
 
 @Composable
@@ -69,12 +69,12 @@ internal fun UiFontSizeSlider(value: Int, readCurrent: suspend () -> Int, onValu
 }
 
 @Composable
-internal fun ChatFontSizeSlider(settings: SettingsRepository) {
-    val value by settings.fontScales.chatFontScalePercent.collectAsState()
+internal fun ChatFontSizeSlider(fontScales: FontScaleSettings) {
+    val value by fontScales.chatFontScalePercent.collectAsState()
     FontSizeSlider(
         persistedValue = value,
-        readCurrent = settings.fontScales::currentChatFontScalePercent,
-        onValueChange = settings.fontScales::setChatFontScalePercent,
+        readCurrent = fontScales::currentChatFontScalePercent,
+        onValueChange = fontScales::setChatFontScalePercent,
         presets = FONT_SCALE_PERCENT_PRESETS,
         icon = Icons.Rounded.Chat,
         title = stringResource(R.string.chat_font_size),

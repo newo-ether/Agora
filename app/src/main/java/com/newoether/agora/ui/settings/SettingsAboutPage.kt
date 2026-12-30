@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -20,15 +19,24 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.repository.ApplicationSettings
 import com.newoether.agora.ui.common.LocalAgoraHaptics
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.ui.common.LocalSnackbarMessage
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
+import com.newoether.agora.util.UpdateInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsAboutPage(
+    application: ApplicationSettings,
+    checkForUpdates: suspend () -> UpdateInfo?,
+    showUpdateDialog: (UpdateInfo) -> Unit,
+    onBack: () -> Unit,
+) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val context = LocalContext.current
     val packageInfo = remember {
         try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
@@ -40,14 +48,14 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         else it.versionCode.toLong()
     } ?: 0L
     val upToDateStatus = stringResource(R.string.about_up_to_date, versionName)
-    val developerOptionsEnabled by viewModel.settings.application.developerOptionsEnabled.state.collectAsState()
+    val developerOptionsEnabled by application.developerOptionsEnabled.state.collectAsState()
     var developerTapCount by rememberSaveable { mutableIntStateOf(0) }
     val haptics = LocalAgoraHaptics.current
     val developerTapsRemainingFormat = stringResource(R.string.developer_options_taps_remaining)
     val developerEnabledMessage = stringResource(R.string.developer_options_enabled_message)
     val developerAlreadyEnabledMessage = stringResource(R.string.developer_options_already_enabled_message)
 
-    val autoUpdateCheck by viewModel.settings.application.autoUpdateCheck.state.collectAsState()
+    val autoUpdateCheck by application.autoUpdateCheck.state.collectAsState()
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var isChecking by remember { mutableStateOf(false) }
     var showLicenseDialog by remember { mutableStateOf(false) }
@@ -69,18 +77,18 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             DeveloperUnlockFeedback.NONE -> haptics.selection()
             DeveloperUnlockFeedback.REMAINING_TAPS -> {
                 haptics.selection()
-                viewModel.emitSnackbar(
+                emitSnackbar(
                     String.format(developerTapsRemainingFormat, result.remainingTaps),
                 )
             }
             DeveloperUnlockFeedback.ENABLED -> {
                 haptics.confirm()
-                viewModel.settings.application.developerOptionsEnabled.set(true)
-                viewModel.emitSnackbar(developerEnabledMessage)
+                application.developerOptionsEnabled.set(true)
+                emitSnackbar(developerEnabledMessage)
             }
             DeveloperUnlockFeedback.ALREADY_ENABLED -> {
                 haptics.selection()
-                viewModel.emitSnackbar(developerAlreadyEnabledMessage)
+                emitSnackbar(developerAlreadyEnabledMessage)
             }
         }
     }
@@ -154,9 +162,9 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         modifier = Modifier.clickable(enabled = !isChecking) {
                             isChecking = true
                             scope.launch {
-                                val info = withContext(Dispatchers.IO) { viewModel.checkForUpdates() }
+                                val info = withContext(Dispatchers.IO) { checkForUpdates() }
                                 if (info != null) {
-                                    viewModel.showUpdateDialog(info)
+                                    showUpdateDialog(info)
                                 } else {
                                     updateStatus = upToDateStatus
                                 }
@@ -171,24 +179,24 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         supportingContent = { Text(stringResource(R.string.about_auto_update_desc)) },
                         leadingContent = { Icon(Icons.Rounded.Sync, null, tint = MaterialTheme.colorScheme.primary) },
                         trailingContent = {
-                            Switch(checked = autoUpdateCheck, onCheckedChange = { viewModel.settings.application.autoUpdateCheck.set(it) })
+                            Switch(checked = autoUpdateCheck, onCheckedChange = { application.autoUpdateCheck.set(it) })
                         },
-                        modifier = Modifier.clickable { viewModel.settings.application.autoUpdateCheck.set(!autoUpdateCheck) }
+                        modifier = Modifier.clickable { application.autoUpdateCheck.set(!autoUpdateCheck) }
                     )
                 }
             })
 
             // -- Documentation --
-            val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+            val showDocFab by application.showDocumentationFab.state.collectAsState()
             SettingsGroup(title = stringResource(R.string.documentation), items = listOf({
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.show_documentation_links)) },
                     supportingContent = { Text(stringResource(R.string.show_documentation_links_desc)) },
                     leadingContent = { Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary) },
                     trailingContent = {
-                        Switch(checked = showDocFab, onCheckedChange = { viewModel.settings.application.showDocumentationFab.set(it) })
+                        Switch(checked = showDocFab, onCheckedChange = { application.showDocumentationFab.set(it) })
                     },
-                    modifier = Modifier.clickable { viewModel.settings.application.showDocumentationFab.set(!showDocFab) }
+                    modifier = Modifier.clickable { application.showDocumentationFab.set(!showDocFab) }
                 )
             }))
 

@@ -16,11 +16,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.ToolsSettings
 import com.newoether.agora.sandbox.SandboxMirror
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.viewmodel.ChatViewModel
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -38,8 +37,7 @@ import org.robolectric.annotation.Config
 class SettingsShellGuideNavigationTest {
     @get:Rule val compose = createComposeRule()
     private val shell = mockk<com.newoether.agora.data.repository.ShellDeviceSettings>()
-    private val settings = mockk<SettingsRepository>().also { every { it.shell } returns shell }
-    private val viewModel = mockk<ChatViewModel>()
+    private val tools = mockk<ToolsSettings>()
     private val devices = MutableStateFlow<List<ShellDeviceConfig>>(emptyList())
     private val additions = mutableListOf<ShellDeviceConfig>()
     private val results = mutableListOf<(Boolean) -> Unit>()
@@ -50,15 +48,13 @@ class SettingsShellGuideNavigationTest {
 
     private fun show(existing: List<ShellDeviceConfig> = emptyList()) {
         devices.value = existing
-        every { viewModel.settings } returns settings
-        every { viewModel.isSandboxFlavor } returns false
-        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
-        every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
+        every { tools.shellEnabled.state } returns MutableStateFlow(true)
+        every { tools.shellConfirmEnabled.state } returns MutableStateFlow(true)
         every { shell.devices } returns devices
-        every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
-        every { settings.tools.sharedStorage.state } returns MutableStateFlow(false)
-        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
-        every { settings.application.showDocumentationFab.state } returns MutableStateFlow(true)
+        every { tools.sandboxEnabled.state } returns MutableStateFlow(false)
+        every { tools.sharedStorage.state } returns MutableStateFlow(false)
+        every { tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
+        val documentation = MutableStateFlow(true)
         every { shell.add(any(), any(), any()) } answers {
             additions += firstArg<ShellDeviceConfig>()
             results += secondArg<(Boolean) -> Unit>()
@@ -77,7 +73,7 @@ class SettingsShellGuideNavigationTest {
             ) {
                 MaterialTheme {
                     Box(Modifier.size(400.dp, 600.dp)) {
-                        SettingsShellPage(viewModel) { backs++ }
+                        SettingsShellPage(tools, shell, false, { null }, {}, { error("Unexpected verification") }, documentation) { backs++ }
                     }
                 }
             }

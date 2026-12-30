@@ -5,11 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Api
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,25 +21,35 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
 import com.newoether.agora.data.providerDisplayName
+import com.newoether.agora.data.repository.ImagesSettings
+import com.newoether.agora.data.repository.ModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
-import com.newoether.agora.ui.components.providerIcon
-import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.optionClickable
+import com.newoether.agora.ui.components.providerIcon
+import com.newoether.agora.ui.icons.LocalModelIcon
+import com.newoether.agora.util.Constants
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val imageTranscriptionEnabled by viewModel.settings.images.imageTranscriptionEnabled.state.collectAsState()
-    val transcriptionEnabledModels by viewModel.settings.images.imageTranscriptionEnabledModels.collectAsState()
-    val transcriptionModel by viewModel.settings.images.imageTranscriptionModel.state.collectAsState()
-    val batchSize by viewModel.settings.images.imageTranscriptionBatchSize.state.collectAsState()
-    val transcriptionPrompt by viewModel.settings.images.imageTranscriptionPrompt.state.collectAsState()
-    val modelAliases by viewModel.settings.models.aliases.collectAsState()
-    val enabledModels by viewModel.settings.models.enabled.collectAsState()
-    val customProviders by viewModel.settings.providers.customProviders.collectAsState()
+internal fun SettingsTranscriptionPage(
+    images: ImagesSettings,
+    models: ModelSettings,
+    providers: ProviderSettings,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val imageTranscriptionEnabled by images.imageTranscriptionEnabled.state.collectAsState()
+    val transcriptionEnabledModels by images.imageTranscriptionEnabledModels.collectAsState()
+    val transcriptionModel by images.imageTranscriptionModel.state.collectAsState()
+    val batchSize by images.imageTranscriptionBatchSize.state.collectAsState()
+    val transcriptionPrompt by images.imageTranscriptionPrompt.state.collectAsState()
+    val modelAliases by models.aliases.collectAsState()
+    val enabledModels by models.enabled.collectAsState()
+    val customProviders by providers.customProviders.collectAsState()
     var showModelDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showPromptDialog by remember { mutableStateOf(false) }
@@ -53,7 +62,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         )
     }
     LaunchedEffect(batchSize) { batchSizeGate.reconcile(batchSize) }
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
 
     val availableToAdd = remember(enabledModels, transcriptionEnabledModels) {
         enabledModels.filter { it !in transcriptionEnabledModels }.sortedBy { it }
@@ -86,11 +95,11 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             Switch(
                                 checked = imageTranscriptionEnabled,
                                 onCheckedChange =
-                                    viewModel.settings.images.imageTranscriptionEnabled::set,
+                                    images.imageTranscriptionEnabled::set,
                             )
                         },
                         modifier = Modifier.clickable {
-                            viewModel.settings.images.imageTranscriptionEnabled.set(
+                            images.imageTranscriptionEnabled.set(
                                 !imageTranscriptionEnabled
                             )
                         },
@@ -104,7 +113,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     showMenuForModel, onMenu = { showMenuForModel = it },
                     onChoose = { showModelDialog = true },
                     onAdd = { showAddDialog = true },
-                    onRemove = { viewModel.settings.images.removeImageTranscriptionModel(it) },
+                    onRemove = { images.removeImageTranscriptionModel(it) },
                 )
                 SettingsGroup(
                     title = stringResource(R.string.advanced_title),
@@ -171,8 +180,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                         committed,
                                                         committed.toFloat(),
                                                     )
-                                                    viewModel.settings
-                                                        .images.imageTranscriptionBatchSize.set(committed)
+                                                    images.imageTranscriptionBatchSize.set(committed)
                                                 }
                                             },
                                             valueRange = 1f..10f,
@@ -191,13 +199,13 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     }
 
     if (showModelDialog) {
-        ChooseTranscriptionModel(catalog, transcriptionModel, viewModel.settings.images.imageTranscriptionModel::set) {
+        ChooseTranscriptionModel(catalog, transcriptionModel, images.imageTranscriptionModel::set) {
             showModelDialog = false
         }
     }
 
     if (showAddDialog) {
-        AddTranscriptionModels(catalog, availableToAdd, { viewModel.settings.images.addImageTranscriptionModels(it) }) {
+        AddTranscriptionModels(catalog, availableToAdd, { images.addImageTranscriptionModels(it) }) {
             showAddDialog = false
         }
     }
@@ -207,7 +215,7 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             title = stringResource(R.string.transcription_prompt),
             initialPrompt = transcriptionPrompt,
             onDismiss = { showPromptDialog = false },
-            onSave = { viewModel.settings.images.imageTranscriptionPrompt.set(it) }
+            onSave = { images.imageTranscriptionPrompt.set(it) }
         )
     }
 }

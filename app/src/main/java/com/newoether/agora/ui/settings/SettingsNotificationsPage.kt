@@ -32,11 +32,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.newoether.agora.R
 import com.newoether.agora.data.NotificationCategory
 import com.newoether.agora.data.NotificationOptions
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.data.repository.NotificationSettings
 
 @Composable
-internal fun SettingsNotificationsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val options by viewModel.settings.notifications.options.collectAsState()
+internal fun SettingsNotificationsPage(notifications: NotificationSettings, onBack: () -> Unit) {
+    val options by notifications.options.collectAsState()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun allowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -49,7 +49,7 @@ internal fun SettingsNotificationsPage(viewModel: ChatViewModel, onBack: () -> U
         onDispose { lifecycle.removeObserver(observer) }
     }
     SettingsNotificationsContent(
-        options, granted, { category, value -> viewModel.settings.notifications.set(category, value) },
+        options, granted, { category, value -> notifications.set(category, value) },
         openSystem = {
             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))

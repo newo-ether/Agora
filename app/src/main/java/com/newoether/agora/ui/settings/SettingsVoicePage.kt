@@ -16,9 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
 import com.newoether.agora.ui.icons.VoiceWaveformIcon
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechInputController
+import com.newoether.agora.viewmodel.SpeechOutputController
+import com.newoether.agora.viewmodel.VoiceChatController
+import kotlinx.coroutines.flow.StateFlow
 
 private enum class VoiceSection { STT, TTS, CALL }
 
@@ -27,7 +31,14 @@ private enum class VoiceSection { STT, TTS, CALL }
  * with live status summaries and leaves room for upcoming Voice Chat controls.
  */
 @Composable
-fun SettingsVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsVoicePage(
+    speechInput: SpeechInputController,
+    speechOutput: SpeechOutputController,
+    voiceChat: VoiceChatController,
+    providers: ProviderSettings,
+    language: StateFlow<String>,
+    onBack: () -> Unit,
+) {
     var activeSection by remember { mutableStateOf<VoiceSection?>(null) }
     // STT/TTS opened from the Voice Call requirements list return to Voice Call, not the overview.
     var openedFromCall by remember { mutableStateOf(false) }
@@ -52,21 +63,26 @@ fun SettingsVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     ) { section ->
         when (section) {
             VoiceSection.STT -> SettingsSecondaryPane {
-                SettingsSpeechRecognitionPage(viewModel = viewModel, onBack = back)
+                SettingsSpeechRecognitionPage(speechInput, providers, back)
             }
             VoiceSection.TTS -> SettingsSecondaryPane {
-                SettingsTextToSpeechPage(viewModel = viewModel, onBack = back)
+                SettingsTextToSpeechPage(speechOutput, providers, back)
             }
             VoiceSection.CALL -> SettingsSecondaryPane {
                 SettingsVoiceCallPage(
-                    viewModel = viewModel,
+                    speechInput = speechInput,
+                    speechOutput = speechOutput,
+                    voiceChat = voiceChat,
+                    language = language,
                     onBack = back,
                     onOpenStt = { open(VoiceSection.STT) },
                     onOpenTts = { open(VoiceSection.TTS) },
                 )
             }
             null -> VoiceOverview(
-                viewModel = viewModel,
+                speechInput = speechInput,
+                speechOutput = speechOutput,
+                voiceChat = voiceChat,
                 onBack = onBack,
                 onOpenStt = { open(VoiceSection.STT) },
                 onOpenTts = { open(VoiceSection.TTS) },
@@ -78,15 +94,17 @@ fun SettingsVoicePage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun VoiceOverview(
-    viewModel: ChatViewModel,
+    speechInput: SpeechInputController,
+    speechOutput: SpeechOutputController,
+    voiceChat: VoiceChatController,
     onBack: () -> Unit,
     onOpenStt: () -> Unit,
     onOpenTts: () -> Unit,
     onOpenCall: () -> Unit,
 ) {
-    val sttSettings by viewModel.speechInput.settings.collectAsState()
-    val ttsSettings by viewModel.speechOutput.settings.collectAsState()
-    val callAvailable by viewModel.voiceChat.isAvailable.collectAsState()
+    val sttSettings by speechInput.settings.collectAsState()
+    val ttsSettings by speechOutput.settings.collectAsState()
+    val callAvailable by voiceChat.isAvailable.collectAsState()
 
     val sttStatus = voiceStatusSummary(
         enabled = sttSettings.enabled,

@@ -53,8 +53,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.R
+import com.newoether.agora.data.ConversationDeletionTarget
 import com.newoether.agora.data.ConversationStorage
 import com.newoether.agora.data.StorageBreakdown
 import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
@@ -72,7 +72,7 @@ import com.newoether.agora.ui.settings.StatsPlaceholder
 import com.newoether.agora.ui.settings.settingsGroupRowShape
 import com.newoether.agora.ui.settings.statsSegmentColors
 import com.newoether.agora.ui.settings.statsStaleAlpha
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.DataControlController
 import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -86,12 +86,15 @@ private enum class StorageSort { SIZE, MESSAGES }
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsStoragePage(
+    dataControl: DataControlController,
+    deleteConversation: (ConversationDeletionTarget, (Boolean) -> Unit) -> Boolean,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val report by viewModel.dataControl.storageReport.collectAsState()
-    val refreshing by viewModel.dataControl.storageRefreshing.collectAsState()
-    val counting = refreshing
+    val report = dataControl.storageReport.collectAsState().value
+    val counting = dataControl.storageRefreshing.collectAsState().value
 
     // A fresh report must never silently retarget a selection or a retry.
     var selected by remember { mutableStateOf<Map<String, ConversationDeletionTarget>>(emptyMap()) }
@@ -107,13 +110,12 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val selecting = selected.isNotEmpty()
     val pending = deletePhase == ChatDeleteDialogPhase.PENDING
 
-    LaunchedEffect(Unit) { viewModel.dataControl.refreshStorage() }
+    LaunchedEffect(Unit) { dataControl.refreshStorage() }
     BackHandler(enabled = selecting) { selected = emptyMap() }
 
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
 
-    val current = report
-    val staleAlpha = statsStaleAlpha(counting && current != null)
+    val staleAlpha = statsStaleAlpha(counting && report != null)
 
     CollapsingSettingsLazyScaffold(
         title = if (selecting) {
@@ -141,12 +143,12 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         },
     ) {
         item(key = "storage_total") {
-            TotalGroup(current?.breakdown, counting, staleAlpha, ::size)
+            TotalGroup(report?.breakdown, counting, staleAlpha, ::size)
         }
         item(key = "storage_conversations_title") {
             SettingsGroupLabel(stringResource(R.string.storage_conversations))
         }
-        val conversations = current?.conversations
+        val conversations = report?.conversations
         // The report arrives sorted by size; the message order re-sorts the same rows.
         val ordered = when (sort) {
             StorageSort.SIZE -> conversations
@@ -249,7 +251,7 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     val failed = ArrayList<ConversationDeletionTarget>()
                     for (target in deletions) {
                         val id = target.id
-                        if (viewModel.deleteConversationAwait(target)) {
+                        if (deleteConversationAwait(target, deleteConversation)) {
                             deletedCount++
                             selected = selected - id
                             expanded = expanded - id
@@ -258,7 +260,7 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         }
                         deletions = deletions - target
                     }
-                    viewModel.dataControl.refreshStorage()
+                    dataControl.refreshStorage()
                     if (failed.isEmpty()) {
                         deletePhase = null
                         deletions = emptyList()
@@ -280,7 +282,10 @@ internal fun SettingsStoragePage(viewModel: ChatViewModel, onBack: () -> Unit) {
 }
 
 /** Runs the UI's conversation delete and suspends until it reports its result. */
-private suspend fun ChatViewModel.deleteConversationAwait(target: ConversationDeletionTarget): Boolean =
+internal suspend fun deleteConversationAwait(
+    target: ConversationDeletionTarget,
+    deleteConversation: (ConversationDeletionTarget, (Boolean) -> Unit) -> Boolean,
+): Boolean =
     suspendCancellableCoroutine { continuation ->
         val accepted = deleteConversation(target) { ok ->
             if (continuation.isActive) continuation.resume(ok)

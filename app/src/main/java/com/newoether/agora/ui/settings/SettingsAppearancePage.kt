@@ -2,10 +2,10 @@ package com.newoether.agora.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.WrapText
@@ -34,21 +34,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
-import com.newoether.agora.model.ToolCallDisplayModes
+import com.newoether.agora.data.repository.AppearanceSettings
+import com.newoether.agora.data.repository.FontScaleSettings
 import com.newoether.agora.model.ThinkingSegmentDisplayModes
+import com.newoether.agora.model.ToolCallDisplayModes
+import com.newoether.agora.ui.common.LocalSnackbarMessage
+import com.newoether.agora.ui.components.AgoraDropdownMenu
+import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.theme.ColorSchemePreset
 import com.newoether.agora.ui.theme.SchemeStyle
 import com.newoether.agora.ui.theme.colorSchemeForPreset
-import com.newoether.agora.viewmodel.ChatViewModel
-import com.newoether.agora.ui.components.AgoraDropdownMenu
-import com.newoether.agora.ui.components.AgoraDropdownMenuItem
-import com.newoether.agora.data.repository.SettingsRepository
-import com.newoether.agora.data.repository.AppearanceSettings
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+internal fun SettingsAppearancePage(
+    appearance: AppearanceSettings,
+    fontScales: FontScaleSettings,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val showDocFab by documentation.collectAsState()
     CollapsingSettingsScaffold(
         title = stringResource(R.string.appearance_title),
         onBack = onBack,
@@ -56,11 +62,11 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     ) {
 
         SettingsGroupColumn {
-            ThemeAndColorGroup(viewModel.settings)
-            SidebarWidthSettingsGroup(viewModel.settings)
-            MotionAndFeedbackGroup(viewModel.settings.appearance)
-            ChatDisplayGroup(viewModel.settings)
-            AppearanceFontGroup(viewModel.settings) { viewModel.emitSnackbar(it) }
+            ThemeAndColorGroup(appearance)
+            SidebarWidthSettingsGroup(appearance)
+            MotionAndFeedbackGroup(appearance)
+            ChatDisplayGroup(appearance)
+            AppearanceFontGroup(appearance, fontScales, LocalSnackbarMessage.current)
         }
         if (showDocFab) { Spacer(modifier = Modifier.height(80.dp)) }
     }
@@ -69,13 +75,13 @@ fun SettingsAppearancePage(viewModel: ChatViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeAndColorGroup(
-    settings: SettingsRepository,
+    appearance: AppearanceSettings,
 ) {
-    val themeMode by settings.appearance.themeMode.state.collectAsState()
-    val amoledEnabled by settings.appearance.amoledEnabled.state.collectAsState()
-    val colorSchemeName by settings.appearance.colorScheme.state.collectAsState()
-    val schemeStyleName by settings.appearance.schemeStyle.state.collectAsState()
-    val dynamicColor by settings.appearance.dynamicColor.state.collectAsState()
+    val themeMode by appearance.themeMode.state.collectAsState()
+    val amoledEnabled by appearance.amoledEnabled.state.collectAsState()
+    val colorSchemeName by appearance.colorScheme.state.collectAsState()
+    val schemeStyleName by appearance.schemeStyle.state.collectAsState()
+    val dynamicColor by appearance.dynamicColor.state.collectAsState()
     val isDynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val currentPreset = try { ColorSchemePreset.valueOf(colorSchemeName) } catch (_: Exception) { ColorSchemePreset.FOREST }
     val currentStyle = try { SchemeStyle.valueOf(schemeStyleName) } catch (_: Exception) { SchemeStyle.TONAL_SPOT }
@@ -90,7 +96,7 @@ private fun ThemeAndColorGroup(
     SettingsGroup(
         title = stringResource(R.string.appearance_theme_color),
         items = buildList {
-            add { ThemeModeItem(themeMode, settings.appearance.themeMode::set) }
+            add { ThemeModeItem(themeMode, appearance.themeMode::set) }
             add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.amoled_mode)) },
@@ -107,7 +113,7 @@ private fun ThemeAndColorGroup(
                     modifier = Modifier.toggleable(
                         value = amoledEnabled,
                         role = Role.Switch,
-                        onValueChange = settings.appearance.amoledEnabled::set,
+                        onValueChange = appearance.amoledEnabled::set,
                     ),
                 )
             }
@@ -127,11 +133,11 @@ private fun ThemeAndColorGroup(
                         trailingContent = {
                             Switch(
                                 checked = dynamicColor,
-                                onCheckedChange = { settings.appearance.dynamicColor.set(it) },
+                                onCheckedChange = { appearance.dynamicColor.set(it) },
                             )
                         },
                         modifier = Modifier.clickable {
-                            settings.appearance.dynamicColor.set(!dynamicColor)
+                            appearance.dynamicColor.set(!dynamicColor)
                         },
                     )
                 }
@@ -182,7 +188,7 @@ private fun ThemeAndColorGroup(
                                         trailingIcon = {
                                             Box(modifier = Modifier.size(20.dp).clip(CircleShape).background(presetPrimary))
                                         },
-                                        onClick = { settings.appearance.colorScheme.set(preset.name); expanded = false }
+                                        onClick = { appearance.colorScheme.set(preset.name); expanded = false }
                                     )
                                 }
                             }
@@ -228,7 +234,7 @@ private fun ThemeAndColorGroup(
                                         leadingIcon = {
                                             if (style == currentStyle) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                                         },
-                                        onClick = { settings.appearance.schemeStyle.set(style.name); expanded = false }
+                                        onClick = { appearance.schemeStyle.set(style.name); expanded = false }
                                     )
                                 }
                             }
@@ -372,15 +378,15 @@ private fun MotionAndFeedbackGroup(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatDisplayGroup(
-    settings: SettingsRepository,
+    appearance: AppearanceSettings,
 ) {
-    val blurEffectsEnabled by settings.appearance.blurEffectsEnabled.state.collectAsState()
-    val stickToBottom by settings.appearance.stickToBottom.state.collectAsState()
-    val parseInlineDollarMath by settings.appearance.parseInlineDollarMath.state.collectAsState()
-    val autoWrapCodeBlocks by settings.appearance.autoWrapCodeBlocks.state.collectAsState()
-    val toolCallDisplayMode by settings.appearance.toolCallDisplayMode.state.collectAsState()
-    val thinkingSegmentDisplayMode by settings.appearance.thinkingSegmentDisplayMode.state.collectAsState()
-    val autoExpandActiveGroup by settings.appearance.autoExpandActiveGroup.state.collectAsState()
+    val blurEffectsEnabled by appearance.blurEffectsEnabled.state.collectAsState()
+    val stickToBottom by appearance.stickToBottom.state.collectAsState()
+    val parseInlineDollarMath by appearance.parseInlineDollarMath.state.collectAsState()
+    val autoWrapCodeBlocks by appearance.autoWrapCodeBlocks.state.collectAsState()
+    val toolCallDisplayMode by appearance.toolCallDisplayMode.state.collectAsState()
+    val thinkingSegmentDisplayMode by appearance.thinkingSegmentDisplayMode.state.collectAsState()
+    val autoExpandActiveGroup by appearance.autoExpandActiveGroup.state.collectAsState()
     val normalizedToolCallDisplayMode = ToolCallDisplayModes.normalize(toolCallDisplayMode)
     val normalizedThinkingSegmentDisplayMode =
         ThinkingSegmentDisplayModes.normalize(thinkingSegmentDisplayMode)
@@ -402,15 +408,15 @@ private fun ChatDisplayGroup(
                     trailingContent = {
                         Switch(
                             checked = stickToBottom,
-                            onCheckedChange = settings.appearance.stickToBottom::set,
+                            onCheckedChange = appearance.stickToBottom::set,
                         )
                     },
                     modifier = Modifier.clickable {
-                        settings.appearance.stickToBottom.set(!stickToBottom)
+                        appearance.stickToBottom.set(!stickToBottom)
                     },
                 )
             }
-            add { MessageNavigationSetting(settings) }
+            add { MessageNavigationSetting(appearance) }
             add {
                 SettingsItem(
                     headlineContent = { Text(stringResource(R.string.blur_effects)) },
@@ -426,10 +432,10 @@ private fun ChatDisplayGroup(
                     trailingContent = {
                         Switch(
                             checked = blurEffectsEnabled,
-                            onCheckedChange = { settings.appearance.blurEffectsEnabled.set(it) }
+                            onCheckedChange = { appearance.blurEffectsEnabled.set(it) }
                         )
                     },
-                    modifier = Modifier.clickable { settings.appearance.blurEffectsEnabled.set(!blurEffectsEnabled) }
+                    modifier = Modifier.clickable { appearance.blurEffectsEnabled.set(!blurEffectsEnabled) }
                 )
             }
             add {
@@ -447,11 +453,11 @@ private fun ChatDisplayGroup(
                     trailingContent = {
                         Switch(
                             checked = parseInlineDollarMath,
-                            onCheckedChange = settings.appearance.parseInlineDollarMath::set,
+                            onCheckedChange = appearance.parseInlineDollarMath::set,
                         )
                     },
                     modifier = Modifier.clickable {
-                        settings.appearance.parseInlineDollarMath.set(!parseInlineDollarMath)
+                        appearance.parseInlineDollarMath.set(!parseInlineDollarMath)
                     },
                 )
             }
@@ -461,19 +467,19 @@ private fun ChatDisplayGroup(
                     supportingContent = { Text(stringResource(R.string.auto_wrap_code_blocks_desc)) },
                     leadingContent = { Icon(Icons.AutoMirrored.Rounded.WrapText, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) },
                     trailingContent = {
-                        Switch(checked = autoWrapCodeBlocks, onCheckedChange = settings.appearance.autoWrapCodeBlocks::set)
+                        Switch(checked = autoWrapCodeBlocks, onCheckedChange = appearance.autoWrapCodeBlocks::set)
                     },
-                    modifier = Modifier.clickable { settings.appearance.autoWrapCodeBlocks.set(!autoWrapCodeBlocks) },
+                    modifier = Modifier.clickable { appearance.autoWrapCodeBlocks.set(!autoWrapCodeBlocks) },
                 )
             }
-            add { ToolDisplayItem(normalizedToolCallDisplayMode, settings.appearance.toolCallDisplayMode::set) }
+            add { ToolDisplayItem(normalizedToolCallDisplayMode, appearance.toolCallDisplayMode::set) }
             if (
                 ThinkingSegmentDisplayModes.isAvailableFor(normalizedToolCallDisplayMode)
             ) {
                 add {
                     ThinkingDisplayItem(
                         normalizedThinkingSegmentDisplayMode,
-                        settings.appearance.thinkingSegmentDisplayMode::set,
+                        appearance.thinkingSegmentDisplayMode::set,
                     )
                 }
             }
@@ -509,12 +515,12 @@ private fun ChatDisplayGroup(
                             Switch(
                                 checked = autoExpandActiveGroup,
                                 onCheckedChange = {
-                                    settings.appearance.autoExpandActiveGroup.set(it)
+                                    appearance.autoExpandActiveGroup.set(it)
                                 },
                             )
                         },
                         modifier = Modifier.clickable {
-                            settings.appearance.autoExpandActiveGroup.set(
+                            appearance.autoExpandActiveGroup.set(
                                 !autoExpandActiveGroup
                             )
                         },

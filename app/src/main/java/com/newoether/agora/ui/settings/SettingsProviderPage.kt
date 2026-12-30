@@ -3,18 +3,16 @@ package com.newoether.agora.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Api
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,23 +20,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.auth.OAuthAccountState
 import com.newoether.agora.data.ApiKeyEntry
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.CustomProviderNamePolicy
 import com.newoether.agora.data.ProviderEditorCommitResult
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.launch
+import com.newoether.agora.data.repository.LocalModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.components.displayName
 import com.newoether.agora.ui.components.providerIcon
+import com.newoether.agora.ui.icons.LocalModelIcon
 import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.CustomModelConfigurationController
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /** 0 = no add flow, 1 = Provider picker, 2 = custom Provider form. */
 private const val ADD_NONE = 0
@@ -46,8 +51,16 @@ private const val ADD_PICKER = 1
 private const val ADD_CUSTOM = 2
 
 @Composable
-fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val providerList by viewModel.settings.providers.providerList.collectAsState()
+internal fun SettingsProviderPage(
+    providers: ProviderSettings,
+    localModels: LocalModelSettings,
+    customModelConfiguration: CustomModelConfigurationController,
+    accountState: (String) -> StateFlow<OAuthAccountState>?,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+    remoteEditor: @Composable (name: String?, close: () -> Unit, saved: () -> Unit) -> Unit,
+) {
+    val providerList by providers.providerList.collectAsState()
 
     var selectedProvider by rememberSaveable { mutableStateOf<String?>(null) }
     var addStage by rememberSaveable { mutableIntStateOf(ADD_NONE) }
@@ -92,20 +105,15 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 stage == ADD_CUSTOM -> SettingsSecondaryPane {
                     // The add route is the same full editor; Save creates the Provider instead of
                     // committing changes, so no field exists on only one of the two routes.
-                    ProviderRemoteEditor(
-                        providerName = "",
-                        viewModel = viewModel,
-                        creating = true,
-                        onBack = { addStage = ADD_PICKER },
-                        onSaved = { addStage = ADD_NONE },
-                    )
+                    remoteEditor(null, { addStage = ADD_PICKER }, { addStage = ADD_NONE })
                 }
                 stage == ADD_PICKER -> SettingsSecondaryPane {
-                    val connections by viewModel.settings.providers.connections.collectAsState()
+                    val connections by providers.connections.collectAsState()
                     val credentials = connections.credentials
                     val providerBaseUrls = connections.urls
                     ProviderAddPage(
                         listed = providerList,
+                        accountState = accountState,
                         apiKeys = credentials.keys,
                         baseUrls = providerBaseUrls,
                         onBack = { addStage = ADD_NONE },
@@ -118,20 +126,22 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 }
                 provider != null -> SettingsSecondaryPane {
-                    SettingsProviderDetailPage(
-                        providerName = provider,
-                        viewModel = viewModel,
-                        onBack = leaveDetail,
-                        onSaved = {
+                    if (provider == Constants.PROVIDER_LOCAL) {
+                        SettingsProviderDetailPage(localModels, documentation, leaveDetail)
+                    } else {
+                        remoteEditor(provider, leaveDetail) {
                             selectedProvider = null
                             pendingAdd = false
                             addStage = ADD_NONE
-                        },
-                    )
+                        }
+                    }
                 }
                 else -> ProviderListPage(
-                    viewModel = viewModel,
+                    providers = providers,
+                    localModels = localModels,
+                    customModelConfiguration = customModelConfiguration,
                     providerList = providerList,
+                    accountState = accountState,
                     scrollState = scrollState,
                     onBack = onBack,
                     onOpen = { selectedProvider = it },
@@ -154,15 +164,13 @@ internal fun providerStatus(
     isUrlConfigured: Boolean,
     apiKeys: List<ApiKeyEntry>,
     baseUrls: Map<String, String>,
+    accountState: (String) -> StateFlow<OAuthAccountState>?,
 ): ProviderStatus {
     val notConfigured = stringResource(R.string.not_configured)
     // Account Providers have no keys: signed in is configured, and the account names the summary.
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val account = androidx.compose.runtime.remember(name) {
-        (context.applicationContext as com.newoether.agora.AgoraApplication).requireContainer().oauthAccount(name)
-    }
+    val account = remember(name) { accountState(name) }
     if (account != null) {
-        val state by account.state.collectAsState()
+        val state by account.collectAsState()
         return if (state.signedIn) {
             ProviderStatus(true, state.account ?: stringResource(R.string.provider_account_signed_in))
         } else {
@@ -184,26 +192,28 @@ internal fun providerStatus(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProviderListPage(
-    viewModel: ChatViewModel,
+    providers: ProviderSettings,
+    localModels: LocalModelSettings,
+    customModelConfiguration: CustomModelConfigurationController,
     providerList: List<String>,
+    accountState: (String) -> StateFlow<OAuthAccountState>?,
     scrollState: androidx.compose.foundation.ScrollState,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    val connections by viewModel.settings.providers.connections.collectAsState()
+    val emitSnackbar = LocalSnackbarMessage.current
+    val connections by providers.connections.collectAsState()
     val credentials = connections.credentials
     val providerBaseUrls = connections.urls
     val customProviders = connections.custom
-    val localChatModels by viewModel.settings.localModels.models.collectAsState()
-    val trustCertificates by remember(viewModel.settings) {
-        viewModel.settings.providers.trustUserCertificates
-    }.collectAsState(false)
+    val localChatModels by localModels.models.collectAsState()
+    val trustCertificates by providers.trustUserCertificates.collectAsState(false)
 
     val scope = rememberCoroutineScope()
     val saveFailed = stringResource(R.string.provider_save_failed)
     fun report(save: Deferred<ProviderEditorCommitResult>) {
-        scope.launch { if (save.await() != ProviderEditorCommitResult.SAVED) viewModel.emitSnackbar(saveFailed) }
+        scope.launch { if (save.await() != ProviderEditorCommitResult.SAVED) emitSnackbar(saveFailed) }
     }
     var renameTarget by remember { mutableStateOf<CustomProviderConfig?>(null) }
     var deleteTarget by remember { mutableStateOf<CustomProviderConfig?>(null) }
@@ -241,12 +251,12 @@ private fun ProviderListPage(
                     title = stringResource(R.string.settings_provider),
                     items = providerList,
                     keyOf = { it },
-                    onMove = { viewModel.settings.providers.reorder(it) },
+                    onMove = { providers.reorder(it) },
                     footer = listOf(addItem),
                 ) { name, dragHandle ->
                     val custom = customProviders.firstOrNull { it.name == name }
                     val isBuiltIn = name in BUILT_IN_REMOTE_PROVIDERS
-                    val status = providerStatus(name, isUrlConfigured = custom != null, credentials.keys, providerBaseUrls)
+                    val status = providerStatus(name, isUrlConfigured = custom != null, credentials.keys, providerBaseUrls, accountState)
                     val configured = status.configured
                     var menuExpanded by remember { mutableStateOf(false) }
                     Box {
@@ -319,14 +329,14 @@ private fun ProviderListPage(
                 )
             })
             SettingsGroup(title = stringResource(R.string.advanced_settings), items = listOf {
-                ProviderUserCaRow(trustCertificates) { viewModel.settings.providers.setTrustUserCertificates(it) }
+                ProviderUserCaRow(trustCertificates) { providers.setTrustUserCertificates(it) }
             })
         }
     }
 
     renameTarget?.let { target ->
         RenameProviderDialog(target, customProviders, { renameTarget = null }) { trimmed ->
-            report(viewModel.customModelConfiguration.renameProvider(target, trimmed))
+            report(customModelConfiguration.renameProvider(target, trimmed))
         }
     }
 
@@ -339,7 +349,7 @@ private fun ProviderListPage(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        report(viewModel.customModelConfiguration.deleteProvider(target))
+                        report(customModelConfiguration.deleteProvider(target))
                         deleteTarget = null
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -353,7 +363,7 @@ private fun ProviderListPage(
         RemoveBuiltInProviderDialog(
             providerName = target,
             onDismiss = { removeTarget = null },
-            onConfirm = { viewModel.settings.providers.removeBuiltIn(target); removeTarget = null },
+            onConfirm = { providers.removeBuiltIn(target); removeTarget = null },
         )
     }
 }

@@ -34,32 +34,36 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
-import com.newoether.agora.phone.PhoneApp
-import com.newoether.agora.phone.PhonePermissions
-import com.newoether.agora.phone.PhoneUseIcon
-import com.newoether.agora.phone.PhoneUseRuntime
 import com.newoether.agora.phone.PHONE_MAX_SCREENSHOTS_MAX
 import com.newoether.agora.phone.PHONE_MAX_SCREENSHOTS_MIN
 import com.newoether.agora.phone.PHONE_MAX_SCREENSHOTS_UNLIMITED
+import com.newoether.agora.phone.PhoneApp
+import com.newoether.agora.phone.PhonePermissions
+import com.newoether.agora.phone.PhoneUseIcon
+import com.newoether.agora.phone.PhoneUseSettings
+import com.newoether.agora.phone.PhoneUseSettingsStore
 import com.newoether.agora.phone.normalizePhoneMaxScreenshots
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
 import com.newoether.agora.ui.components.optionClickable
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsPhoneUsePage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsPhoneUsePage(
+    phoneUse: StateFlow<PhoneUseSettings>,
+    phoneUseStore: PhoneUseSettingsStore,
+    loadPermissions: suspend () -> PhonePermissions?,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
-    val settings = viewModel.settings
-    val config by settings.phoneUse.collectAsState()
+    val config by phoneUse.collectAsState()
     val scope = rememberCoroutineScope()
-    var runtime by remember { mutableStateOf<PhoneUseRuntime?>(null) }
-    LaunchedEffect(Unit) { runtime = (context.applicationContext as AgoraApplication).awaitContainer()?.phoneUse }
+    var permissions by remember { mutableStateOf<PhonePermissions?>(null) }
+    LaunchedEffect(Unit) { permissions = loadPermissions() }
     var revision by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current
     DisposableEffect(lifecycle) {
@@ -74,7 +78,7 @@ fun SettingsPhoneUsePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         SettingsGroupColumn {
             SettingsGroup(title = stringResource(R.string.phone_title), items = listOf {
                 PhoneSwitch(R.string.phone_enable, R.string.phone_description, config.enabled) {
-                    scope.launch { settings.phoneUseStore.setEnabled(it) }
+                    scope.launch { phoneUseStore.setEnabled(it) }
                 }
             })
             if (config.enabled) {
@@ -82,29 +86,29 @@ fun SettingsPhoneUsePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     SettingsChoiceItem(R.string.phone_mode, R.string.phone_mode_description, PhoneUseIcon,
                         config.mode, listOf("accessibility" to R.string.phone_accessibility,
                             "shizuku" to R.string.phone_shizuku, "root" to R.string.phone_root)) { mode ->
-                        scope.launch { settings.phoneUseStore.setMode(mode) }
+                        scope.launch { phoneUseStore.setMode(mode) }
                     }
                 })
                 // Order: what controls the phone, what it may touch, then runtime tuning.
-                SettingsPhonePermissions(config.mode, revision, runtime?.permissions) { key ->
+                SettingsPhonePermissions(config.mode, revision, permissions) { key ->
                     when {
                         key == "root" -> Unit
                         key == "notifications" && Build.VERSION.SDK_INT >= 33 &&
                             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
                             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> runtime?.permissions?.open(key)
+                        else -> permissions?.open(key)
                     }
                     revision++
                 }
                 SettingsGroup(title = stringResource(R.string.phone_authorization), items = listOf(
                     {
                         PhoneSwitch(R.string.phone_confirm_claim, R.string.phone_confirm_claim_description, config.confirmClaim) {
-                            scope.launch { settings.phoneUseStore.setConfirmClaim(it) }
+                            scope.launch { phoneUseStore.setConfirmClaim(it) }
                         }
                     },
                     {
                         PhoneSwitch(R.string.phone_automation, R.string.phone_automation_description, config.allowAutomation) {
-                            scope.launch { settings.phoneUseStore.setAutomation(it) }
+                            scope.launch { phoneUseStore.setAutomation(it) }
                         }
                     },
                 ))
@@ -113,7 +117,7 @@ fun SettingsPhoneUsePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         SettingsChoiceItem(R.string.phone_app_access, R.string.phone_app_access_description, Icons.Rounded.Apps,
                             config.accessMode, listOf("off" to R.string.phone_access_off,
                                 "blocklist" to R.string.phone_blocklist, "allowlist" to R.string.phone_allowlist)) { mode ->
-                            scope.launch { settings.phoneUseStore.setAccessMode(mode) }
+                            scope.launch { phoneUseStore.setAccessMode(mode) }
                         }
                     }
                     if (config.accessMode != "off") add {
@@ -126,35 +130,35 @@ fun SettingsPhoneUsePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 if (config.mode == "shizuku") SettingsGroup(title = stringResource(R.string.phone_background), items = buildList {
                     add {
                         PhoneSwitch(R.string.phone_background, R.string.phone_background_description, config.background) {
-                            scope.launch { settings.phoneUseStore.setBackground(it) }
+                            scope.launch { phoneUseStore.setBackground(it) }
                         }
                     }
                     if (config.background) {
                         add {
                             PhoneBackgroundSizeItem(config) { size, a, b, dpi ->
                                 scope.launch {
-                                    if (size == "custom") settings.phoneUseStore.setBackgroundCustom(a, b, dpi)
-                                    else settings.phoneUseStore.setBackgroundSize(size)
+                                    if (size == "custom") phoneUseStore.setBackgroundCustom(a, b, dpi)
+                                    else phoneUseStore.setBackgroundSize(size)
                                 }
                             }
                         }
                         add {
                             PhoneBackgroundOrientationItem(config.backgroundLandscape) {
-                                scope.launch { settings.phoneUseStore.setBackgroundLandscape(it) }
+                                scope.launch { phoneUseStore.setBackgroundLandscape(it) }
                             }
                         }
                     }
                 })
                 SettingsGroup(title = stringResource(R.string.phone_max_screenshots), items = listOf {
                     PhoneMaxScreenshotsSlider(config.maxScreenshots) { value ->
-                        scope.launch { settings.phoneUseStore.setMaxScreenshots(value) }
+                        scope.launch { phoneUseStore.setMaxScreenshots(value) }
                     }
                 })
             }
         }
     }
-    if (picker && config.enabled && config.accessMode != "off") runtime?.let {
-        PhoneAppPicker(it, config.packages, config.accessMode, onDismiss = { picker = false })
+    if (picker && config.enabled && config.accessMode != "off" && permissions != null) {
+        PhoneAppPicker(phoneUseStore, config.packages, config.accessMode, onDismiss = { picker = false })
     }
 }
 
@@ -230,7 +234,7 @@ private fun PhoneSwitch(title: Int, description: Int, checked: Boolean, onChange
 }
 
 @Composable
-private fun PhoneAppPicker(runtime: PhoneUseRuntime, selected: Set<String>, mode: String, onDismiss: () -> Unit) {
+private fun PhoneAppPicker(phoneUseStore: PhoneUseSettingsStore, selected: Set<String>, mode: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<PhoneApp>?>(null) }
     val scope = rememberCoroutineScope()
@@ -246,7 +250,7 @@ private fun PhoneAppPicker(runtime: PhoneUseRuntime, selected: Set<String>, mode
         apps = apps,
         selected = selected,
         onToggle = { packageName ->
-            scope.launch { runtime.settings.phoneUseStore.setPackage(packageName,
+            scope.launch { phoneUseStore.setPackage(packageName,
                 packageName !in selected, mode, context.packageName) }
         },
         onDismiss = onDismiss,

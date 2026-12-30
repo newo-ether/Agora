@@ -137,7 +137,11 @@ class SettingsModelsPageTest {
         val syncCard = page.substringAfter("item(key = \"sync\")")
             .substringBefore("item(key = \"auto_search\")")
 
-        assertTrue(page.contains("val isSyncingModels by viewModel.isSyncingModels.collectAsState()"))
+        assertTrue(settingsHost.contains("syncState = viewModel.providerModelSyncUi.isSyncing"))
+        assertTrue(settingsHost.contains("fetchAvailableModels = viewModel.providerModelSyncUi::fetchAvailableModels"))
+        assertTrue(page.contains("fetchAvailableModels(true)"))
+        assertTrue(page.contains("onSync = { fetchAvailableModels(false) }"))
+        assertTrue(page.contains("val isSyncingModels by syncState.collectAsState()"))
         assertEquals(2, Regex("Crossfade\\(").findAll(syncCard).count())
         assertEquals(2, Regex("tween\\(durationMillis = 250\\)").findAll(syncCard).count())
         assertTrue(syncCard.contains("R.string.models_syncing"))

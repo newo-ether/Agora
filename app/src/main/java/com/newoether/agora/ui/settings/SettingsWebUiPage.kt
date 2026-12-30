@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -36,18 +35,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.SecretVisibilityToggle
 import com.newoether.agora.ui.components.rememberSecretVisible
 import com.newoether.agora.ui.components.secretVisualTransformation
+import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import com.newoether.agora.ui.theme.MonoFamily
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.webui.WebUiController
 import com.newoether.agora.webui.WebUiSettingsStore
 import com.newoether.agora.webui.WebUiStatus
@@ -56,9 +54,8 @@ import kotlinx.coroutines.launch
 
 /** Settings > WebUI: turn the browser remote control on, pick its port, set its password. */
 @Composable
-fun SettingsWebUiPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val webUi = remember { (context.applicationContext as AgoraApplication).requireContainer().webUi }
+internal fun SettingsWebUiPage(webUi: WebUiController, onBack: () -> Unit) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val enabled by webUi.enabled.collectAsState(initial = false)
     val port by webUi.port.collectAsState(initial = WebUiSettingsStore.DEFAULT_PORT)
     val hasPassword by webUi.hasPassword.collectAsState(initial = false)
@@ -77,7 +74,7 @@ fun SettingsWebUiPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         // Never disabled: without a password, a tap explains what is missing.
                         val toggle = {
                             if (!enabled && !hasPassword) {
-                                viewModel.emitSnackbar(passwordRequired)
+                                emitSnackbar(passwordRequired)
                             } else {
                                 scope.launch { webUi.setEnabled(!enabled) }
                             }

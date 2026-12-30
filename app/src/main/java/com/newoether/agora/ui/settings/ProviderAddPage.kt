@@ -31,6 +31,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.auth.OAuthAccountState
+import kotlinx.coroutines.flow.StateFlow
 import com.newoether.agora.data.ApiKeyEntry
 import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
 import com.newoether.agora.ui.components.providerIcon
@@ -46,6 +48,7 @@ import com.newoether.agora.util.noOpBringIntoView
 @Composable
 internal fun ProviderAddPage(
     listed: List<String>,
+    accountState: (String) -> StateFlow<OAuthAccountState>?,
     apiKeys: List<ApiKeyEntry>,
     baseUrls: Map<String, String>,
     onBack: () -> Unit,
@@ -125,7 +128,7 @@ internal fun ProviderAddPage(
                             val summary = if (added) {
                                 stringResource(R.string.provider_added)
                             } else {
-                                providerStatus(name, isUrlConfigured = false, apiKeys, baseUrls).summary
+                                providerStatus(name, isUrlConfigured = false, apiKeys, baseUrls, accountState).summary
                             }
                             SettingsItem(
                                 headlineContent = {

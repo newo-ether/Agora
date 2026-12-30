@@ -34,12 +34,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import com.newoether.agora.AgoraApplication
 import com.newoether.agora.PHONE_USE_SUPPORTED
+import com.newoether.agora.api.LlmProvider
+import com.newoether.agora.data.BUILT_IN_REMOTE_PROVIDERS
+import com.newoether.agora.data.repository.LocalModelSettings
+import com.newoether.agora.data.repository.ProviderSettings
+import com.newoether.agora.sync.PeerSyncService
+import com.newoether.agora.viewmodel.CustomModelConfigurationController
+import com.newoether.agora.viewmodel.SshHostKeyVerifier
+import com.newoether.agora.viewmodel.RemoteEmbeddingConnectionTester
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import com.newoether.agora.R
 import com.newoether.agora.phone.PhoneUseIcon
 import com.newoether.agora.ui.icons.SyncDesktopIcon
 import com.newoether.agora.ui.icons.VoiceWaveformIcon
 import com.newoether.agora.ui.common.LocalSnackbarMessage
+import com.newoether.agora.ui.chat.PeerRecordSheet
 import com.newoether.agora.ui.settings.datacontrol.SettingsDataControlPage
 import com.newoether.agora.viewmodel.ChatViewModel
 
@@ -362,7 +376,7 @@ fun SettingsScreen(
             }
             if (twoPane) {
                 SettingsTwoPaneScreen(
-                    viewModel = viewModel,
+                    destination = { SettingsDestination(it, viewModel, onBack) },
                     settingsGroups = settingsGroups,
                     navigationListState = navigationListState,
                     selectedCategory = selectedCategory ?: "provider",
@@ -391,5 +405,227 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsDestination(
+    category: String,
+    viewModel: ChatViewModel,
+    onBack: () -> Unit,
+) {
+    val settings = viewModel.settings
+    fun documentation() = settings.application.showDocumentationFab.state
+    when (category) {
+        "prompts" -> SettingsPromptsPage(settings.prompts, documentation(), onBack)
+        "models" -> SettingsModelsPage(
+            models = settings.models,
+            providers = settings.providers,
+            generation = settings.generation,
+            customModelConfiguration = viewModel.customModelConfiguration,
+            syncState = viewModel.providerModelSyncUi.isSyncing,
+            fetchAvailableModels = viewModel.providerModelSyncUi::fetchAvailableModels,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "generation" -> SettingsGenerationPage(
+            generation = settings.generation,
+            attachments = settings.attachments,
+            tools = settings.tools,
+            installingRootfs = viewModel.sandboxManager?.isInstallingRootfs,
+            sandboxReady = { viewModel.sandboxAttachmentReady },
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "context" -> SettingsContextPage(
+            generation = settings.generation,
+            compaction = settings.compaction,
+            models = settings.models,
+            providers = settings.providers,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "websearch" -> SettingsWebSearchPage(settings.webSearch, documentation(), onBack)
+        "imagegen" -> SettingsImageGenPage(
+            images = settings.images,
+            models = settings.models,
+            providers = settings.providers,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "voice", "speechrecognition" -> SettingsVoicePage(
+            speechInput = viewModel.speechInput,
+            speechOutput = viewModel.speechOutput,
+            voiceChat = viewModel.voiceChat,
+            providers = settings.providers,
+            language = settings.application.appLanguage,
+            onBack = onBack,
+        )
+        "phoneuse" -> {
+            val context = LocalContext.current
+            SettingsPhoneUsePage(
+                settings.phoneUse, settings.phoneUseStore,
+                loadPermissions = { (context.applicationContext as AgoraApplication).awaitContainer()?.phoneUse?.permissions },
+                onBack = onBack,
+            )
+        }
+        "shell" -> {
+            val verifier = remember { lazy { SshHostKeyVerifier() } }
+            SettingsShellPage(
+                tools = settings.tools,
+                shell = settings.shell,
+                isSandboxFlavor = viewModel.isSandboxFlavor,
+                loadSandbox = { viewModel.sandboxManager },
+                onConfirmChange = { viewModel.shellConfirmation.setEnabled(it) },
+                verifyHostKey = { verifier.value.verify(it) },
+                documentation = documentation(),
+                onBack = onBack,
+            )
+        }
+        "interaction" -> SettingsInteractionPage(settings.tools, onBack)
+        "todo" -> SettingsTodoPage(settings.tools, settings.plan, onBack)
+        "subagents" -> SettingsSubagentPage(
+            automation = settings.automation,
+            models = settings.models,
+            providers = settings.providers,
+            appearance = settings.appearance,
+            onBack = onBack,
+        )
+        "mcp" -> SettingsMcpPage(
+            mcp = settings.mcp,
+            mcpServerSnapshots = viewModel.mcpServerSnapshots,
+            refreshMcpServer = viewModel::refreshMcpServer,
+            refreshMcpServersOnPageEntry = viewModel::refreshMcpServersOnPageEntry,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "automation" -> SettingsAutomationPage(settings.automation, documentation(), onBack)
+        "proxy" -> SettingsProxyPage(settings.proxy, documentation(), onBack)
+        "webui" -> {
+            val context = LocalContext.current
+            val webUi = remember { (context.applicationContext as AgoraApplication).requireContainer().webUi }
+            SettingsWebUiPage(webUi, onBack)
+        }
+        "sync" -> {
+            val context = LocalContext.current
+            val service by produceState<PeerSyncService?>(null, context) {
+                value = withContext(Dispatchers.IO) {
+                    (context.applicationContext as AgoraApplication).requireContainer().peerSync
+                }
+            }
+            service?.let { peer ->
+                PeerSyncPage(
+                    peer = peer,
+                    chatList = viewModel.conversations,
+                    recordSheet = { record, audience, dismiss ->
+                        PeerRecordSheet(viewModel.peerCommands, peer, record, audience, dismiss)
+                    },
+                    onBack = onBack,
+                )
+            }
+        }
+        "language" -> SettingsLanguagePage(settings.application, viewModel::emitSnackbar, onBack)
+        "titlegen" -> SettingsTitleGenPage(
+            titles = settings.titles,
+            models = settings.models,
+            providers = settings.providers,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "transcription" -> SettingsTranscriptionPage(
+            images = settings.images,
+            models = settings.models,
+            providers = settings.providers,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "search" -> {
+            val tester = remember { lazy { RemoteEmbeddingConnectionTester() } }
+            SettingsSearchPage(
+                search = settings.search,
+                tools = settings.tools,
+                application = settings.application,
+                ragManager = viewModel.ragManager,
+                testEmbedding = { model, url, key -> tester.value.test(model, url, key) },
+                onBack = onBack,
+            )
+        }
+        "memory" -> SettingsMemoryPage(settings.tools, viewModel.memoryManager, documentation(), onBack)
+        "skills" -> SettingsSkillsPage(settings.tools, viewModel.skillManager, documentation(), onBack)
+        "datacontrol" -> SettingsDataControlPage(
+            dataControl = viewModel.dataControl,
+            importExport = viewModel.importExport,
+            preferences = settings.backup,
+            deleteConversation = viewModel::deleteConversation,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "usage" -> SettingsUsagePage(viewModel.dataControl, settings.models, settings.providers, onBack)
+        "appearance" -> SettingsAppearancePage(
+            appearance = settings.appearance,
+            fontScales = settings.fontScales,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+        "notifications" -> SettingsNotificationsPage(settings.notifications, onBack)
+        "developer" -> SettingsDeveloperPage(settings.application, onBack, onDisabled = onBack)
+        "about" -> SettingsAboutPage(
+            application = settings.application,
+            checkForUpdates = viewModel::checkForUpdates,
+            showUpdateDialog = viewModel::showUpdateDialog,
+            onBack = onBack,
+        )
+        // Provider is also the fallback for unknown or restored legacy keys.
+        else -> ProviderDestination(
+            providers = settings.providers,
+            localModels = settings.localModels,
+            customModelConfiguration = viewModel.customModelConfiguration,
+            getProviderInstanceOrNull = viewModel::getProviderInstanceOrNull,
+            documentation = documentation(),
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+private fun ProviderDestination(
+    providers: ProviderSettings,
+    localModels: LocalModelSettings,
+    customModelConfiguration: CustomModelConfigurationController,
+    getProviderInstanceOrNull: (String) -> LlmProvider?,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as AgoraApplication
+    SettingsProviderPage(
+        providers = providers,
+        localModels = localModels,
+        customModelConfiguration = customModelConfiguration,
+        accountState = { name -> app.requireContainer().oauthAccount(name)?.state },
+        documentation = documentation,
+        onBack = onBack,
+    ) { provider, close, saved ->
+        val creating = provider == null
+        val name = provider.orEmpty()
+        val container = remember { app.requireContainer() }
+        val account = remember(provider) {
+            if (creating || name !in BUILT_IN_REMOTE_PROVIDERS) null else container.oauthAccount(name)
+        }
+        ProviderRemoteEditor(
+            providerName = name,
+            providers = providers,
+            customModelConfiguration = customModelConfiguration,
+            getProviderInstanceOrNull = getProviderInstanceOrNull,
+            documentation = documentation,
+            oauthAccount = account,
+            onSignInChange = { signIn ->
+                if (account != null) container.launchAccountAction(name, signIn)
+            },
+            onCancelAccount = { if (account != null) container.cancelAccountAction(name) },
+            creating = creating,
+            onBack = close,
+            onSaved = saved,
+        )
     }
 }

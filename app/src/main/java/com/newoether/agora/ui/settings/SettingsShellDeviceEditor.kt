@@ -23,29 +23,32 @@ import com.newoether.agora.data.SSH_AUTH_PASSWORD
 import com.newoether.agora.data.SSH_AUTH_PRIVATE_KEY
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.data.isShellDeviceNameAvailable
+import com.newoether.agora.data.repository.ShellDeviceSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.rememberUnsavedChangesBack
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
 import com.newoether.agora.util.SshClient
 import com.newoether.agora.util.validateSshPrivateKey
-import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CoroutineScope
 
 /** One explicit-save draft. Its opening snapshot never follows persisted device emissions. */
 @Composable
 internal fun SettingsShellDeviceEditor(
     initial: ShellDeviceConfig,
     isNew: Boolean,
-    viewModel: ChatViewModel,
+    shell: ShellDeviceSettings,
+    verifyHostKey: suspend (ShellDeviceConfig) -> Result<Pair<String, String>>,
     existingDevices: List<ShellDeviceConfig>,
     showDocFab: Boolean,
     isCurrent: () -> Boolean,
     onBack: () -> Unit,
 ) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val openingSnapshot = remember {
         if (isNew && initial.sshUser == "root") initial.copy(sshUser = "") else initial
     }
@@ -138,12 +141,12 @@ internal fun SettingsShellDeviceEditor(
                     scope.launch {
                         if (ownsEditor() && saveAttempt == attempt && saving) {
                             saving = false
-                            viewModel.emitSnackbar(saveFailureMessage)
+                            emitSnackbar(saveFailureMessage)
                         }
                     }
                 }
-                if (isNew) viewModel.settings.shell.add(request, onResult, onError)
-                else viewModel.settings.shell.update(openingSnapshot, request, onResult, onError)
+                if (isNew) shell.add(request, onResult, onError)
+                else shell.update(openingSnapshot, request, onResult, onError)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -207,7 +210,7 @@ internal fun SettingsShellDeviceEditor(
                         verification.HostKeyGroup(draftState, ownsEditor() && !saving, importingKey, update) {
                             if (ownsEditor() && !saving && !verification.verifying) {
                                 verification.start(scope, ownsEditor, ::normalizedDraft) {
-                                    viewModel.sshHostKeyVerifier.verify(it)
+                                    verifyHostKey(it)
                                 }
                             }
                         }

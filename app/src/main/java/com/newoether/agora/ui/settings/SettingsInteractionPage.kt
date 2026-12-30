@@ -7,21 +7,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.data.repository.ToolsSettings
 
 /**
  * Settings for the ways the assistant interrupts the user: right now the `ask_user` tool, which
  * puts a decision back to the user instead of guessing at it.
  */
 @Composable
-fun SettingsInteractionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val askUserEnabled by viewModel.settings.tools.askUserEnabled.state.collectAsState()
-    val timeoutMinutes by viewModel.settings.tools.askUserTimeoutMinutes.state.collectAsState()
+internal fun SettingsInteractionPage(tools: ToolsSettings, onBack: () -> Unit) {
+    val askUserEnabled by tools.askUserEnabled.state.collectAsState()
+    val timeoutMinutes by tools.askUserTimeoutMinutes.state.collectAsState()
     SettingsInteractionContent(
         askUserEnabled = askUserEnabled,
         timeoutMinutes = timeoutMinutes,
-        onEnabledChange = viewModel.settings.tools.askUserEnabled::set,
-        onTimeoutChange = viewModel.settings.tools.askUserTimeoutMinutes::set,
+        onEnabledChange = tools.askUserEnabled::set,
+        onTimeoutChange = tools.askUserTimeoutMinutes::set,
         onBack = onBack,
     )
 }

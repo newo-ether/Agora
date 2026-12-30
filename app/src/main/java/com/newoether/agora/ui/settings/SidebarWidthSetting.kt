@@ -9,19 +9,19 @@ import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.data.DEFAULT_SIDEBAR_WIDTH_DP
 import com.newoether.agora.data.SIDEBAR_WIDTH_PRESETS
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.AppearanceSettings
 
 @Composable
-internal fun SidebarWidthSettingsGroup(settings: SettingsRepository) {
+internal fun SidebarWidthSettingsGroup(appearance: AppearanceSettings) {
     SettingsGroup(
         title = stringResource(R.string.appearance_interface),
-        items = listOf({ SidebarWidthSetting(settings) }),
+        items = listOf({ SidebarWidthSetting(appearance) }),
     )
 }
 
 @Composable
-private fun SidebarWidthSetting(settings: SettingsRepository) {
-    val sidebarWidthDp by settings.appearance.sidebarWidthDp.state.collectAsState()
+private fun SidebarWidthSetting(appearance: AppearanceSettings) {
+    val sidebarWidthDp by appearance.sidebarWidthDp.state.collectAsState()
     SettingsChoiceItem(
         title = stringResource(R.string.sidebar_width),
         description = stringResource(R.string.sidebar_width_desc),
@@ -34,6 +34,6 @@ private fun SidebarWidthSetting(settings: SettingsRepository) {
             width to stringResource(label, width)
         },
     ) { width ->
-        if (width != sidebarWidthDp) settings.appearance.sidebarWidthDp.set(width)
+        if (width != sidebarWidthDp) appearance.sidebarWidthDp.set(width)
     }
 }

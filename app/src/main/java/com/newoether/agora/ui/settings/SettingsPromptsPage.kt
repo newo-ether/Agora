@@ -1,7 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -12,11 +10,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,14 +31,17 @@ import com.newoether.agora.data.DefaultSystemPrompt
 import com.newoether.agora.data.PromptTemplateItem
 import com.newoether.agora.data.SystemPromptEntry
 import com.newoether.agora.data.repository.PromptSave
-import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
-import com.newoether.agora.viewmodel.ChatViewModel
-import kotlinx.coroutines.launch
-import java.util.UUID
+import com.newoether.agora.data.repository.SystemPromptSettings
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
+import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.components.sheetOptionClickable
+import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
+import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
+import java.util.UUID
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 private class PromptEditor(val entry: SystemPromptEntry, val creating: Boolean)
 
@@ -48,11 +49,15 @@ private const val DUPLICATE_TITLE_TOKEN = "__AGORA_PROMPT_TITLE__"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsPromptsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val prompts = viewModel.settings.prompts
+internal fun SettingsPromptsPage(
+    prompts: SystemPromptSettings,
+    documentation: StateFlow<Boolean>,
+    onBack: () -> Unit,
+) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val (systemPrompts, activeSystemPromptId) = prompts.catalog.collectAsState().value
     var saving by remember { mutableStateOf(false) }
-    val showDocFab by viewModel.settings.application.showDocumentationFab.state.collectAsState()
+    val showDocFab by documentation.collectAsState()
     var editingEntry by remember { mutableStateOf<PromptEditor?>(null) }
     var showDeletePromptConfirm by remember { mutableStateOf<SystemPromptEntry?>(null) }
     var showTemplatePicker by remember { mutableStateOf(false) }
@@ -61,7 +66,7 @@ fun SettingsPromptsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun report(result: PromptSave) {
-        if (result != PromptSave.SAVED) viewModel.emitSnackbar(
+        if (result != PromptSave.SAVED) emitSnackbar(
             context.getString(if (result == PromptSave.STALE) R.string.lib_stale else R.string.img_save_failed),
         )
     }

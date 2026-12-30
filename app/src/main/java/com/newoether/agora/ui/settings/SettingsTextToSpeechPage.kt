@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.SpeechEngineType
 import com.newoether.agora.data.TextToSpeechConfig
+import com.newoether.agora.data.repository.ProviderSettings
 import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.speech.TtsCloudPresets
@@ -49,7 +50,7 @@ import com.newoether.agora.ui.components.DialogWindowEdgeToEdge
 import com.newoether.agora.ui.components.sheetOptionClickable
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechOutputController
 import kotlinx.coroutines.launch
 
 /** Which synthesizer the editor shows; a null route is the list page itself. */
@@ -57,7 +58,11 @@ internal data class TtsEditorRoute(val initial: TextToSpeechConfig, val isNew: B
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+internal fun SettingsTextToSpeechPage(
+    speechOutput: SpeechOutputController,
+    providers: ProviderSettings,
+    onBack: () -> Unit,
+) {
     var editorRoute by remember { mutableStateOf<TtsEditorRoute?>(null) }
     var pendingDelete by remember { mutableStateOf<TextToSpeechConfig?>(null) }
     var showTypePicker by remember { mutableStateOf(false) }
@@ -102,13 +107,14 @@ fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 TextToSpeechEditor(
                     initial = route.initial,
                     isNew = route.isNew,
-                    viewModel = viewModel,
+                    speechOutput = speechOutput,
+                    providers = providers,
                     onBack = { if (editorRoute === route) editorRoute = null },
                 )
             }
         } else {
             TextToSpeechList(
-                viewModel = viewModel,
+                speechOutput = speechOutput,
                 onBack = onBack,
                 onAdd = {
                     typeActionGeneration += 1
@@ -171,7 +177,7 @@ fun SettingsTextToSpeechPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             text = { Text(stringResource(R.string.speech_delete_confirm, config.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.speechOutput.profiles.delete(config)
+                    speechOutput.profiles.delete(config)
                     pendingDelete = null
                 }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -210,13 +216,13 @@ internal fun newTtsConfig(type: SpeechEngineType): TextToSpeechConfig = when (ty
 
 @Composable
 private fun TextToSpeechList(
-    viewModel: ChatViewModel,
+    speechOutput: SpeechOutputController,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (TextToSpeechConfig) -> Unit,
     onDelete: (TextToSpeechConfig) -> Unit,
 ) {
-    val settings by viewModel.speechOutput.settings.collectAsState()
+    val settings by speechOutput.settings.collectAsState()
     var menuFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(settings.configs.size) { menuFor = null }
     val activeId = settings.active?.id
@@ -235,14 +241,14 @@ private fun TextToSpeechList(
                             supportingContent = { Text(stringResource(R.string.tts_enable_desc)) },
                             leadingContent = { Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = MaterialTheme.colorScheme.primary) },
                             trailingContent = {
-                                Switch(checked = settings.enabled, onCheckedChange = viewModel.speechOutput::setEnabled)
+                                Switch(checked = settings.enabled, onCheckedChange = speechOutput::setEnabled)
                             },
-                            modifier = Modifier.clickable { viewModel.speechOutput.setEnabled(!settings.enabled) },
+                            modifier = Modifier.clickable { speechOutput.setEnabled(!settings.enabled) },
                         )
                     },
                     {
                         TtsTestSettingsItem(
-                            viewModel = viewModel,
+                            speechOutput = speechOutput,
                             config = settings.active,
                             previewId = "tts_settings_test",
                         )
@@ -280,7 +286,7 @@ private fun TextToSpeechList(
                                 leadingContent = {
                                     RadioButton(
                                         selected = config.id == activeId,
-                                        onClick = { viewModel.speechOutput.profiles.select(config) },
+                                        onClick = { speechOutput.profiles.select(config) },
                                     )
                                 },
                                 trailingContent = {
@@ -317,7 +323,7 @@ private fun TextToSpeechList(
                                         }
                                     }
                                 },
-                                modifier = Modifier.clickable { viewModel.speechOutput.profiles.select(config) },
+                                modifier = Modifier.clickable { speechOutput.profiles.select(config) },
                             )
                         }
                     }

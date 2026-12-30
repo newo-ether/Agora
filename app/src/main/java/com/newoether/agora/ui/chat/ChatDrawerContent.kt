@@ -137,7 +137,7 @@ internal fun ChatDrawerContent(
     val peerReady = peer?.state?.collectAsState()?.value?.paired == true && peer.pairId != null
     var peerDetails by remember { mutableStateOf<String?>(null) }
     if (peerReady) peerDetails?.let { id ->
-        PeerChatDetails(viewModel, peer, id) { peerDetails = null }
+        PeerChatDetails(viewModel.peerCommands, peer, id) { peerDetails = null }
     }
     val conversations = conversationList.orEmpty()
     val conversationKeys = remember(conversations) { drawerConversationKeys(conversations) }
@@ -269,7 +269,7 @@ internal fun ChatDrawerContent(
                     },
                 ) { dismiss ->
                     if (peerReady) DrawerPeerActions(
-                        viewModel, peer, conversation.id, shared, enabled = menuEnabled,
+                        viewModel.peerCommands, peer, conversation.id, shared, enabled = menuEnabled,
                         details = { peerDetails = conversation.id }, dismiss = dismiss,
                     )
                     DrawerConversationMenu(

@@ -393,6 +393,7 @@ class ChatTopBarConversationActionsTest {
         val running = MutableStateFlow(true)
         val submitting = MutableStateFlow<Set<String>>(emptySet())
         val viewModel = mockk<ChatViewModel>()
+        every { viewModel.peerCommands } returns mockk(relaxed = true)
         val settings = mockk<SettingsRepository>()
         val submission = mockk<ConversationComposerSubmissionController>()
         every { viewModel.selection.currentConversationId } returns owner

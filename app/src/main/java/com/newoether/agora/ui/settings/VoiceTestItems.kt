@@ -34,8 +34,9 @@ import com.newoether.agora.speech.LocalTtsModels
 import com.newoether.agora.speech.SpeechLanguages
 import com.newoether.agora.ui.icons.AgoraMicFilledIcon
 import com.newoether.agora.ui.icons.VoiceWaveformIcon
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SpeechInputController
 import com.newoether.agora.viewmodel.SpeechInputState
+import com.newoether.agora.viewmodel.SpeechOutputController
 import com.newoether.agora.viewmodel.SpeechOutputState
 import java.util.Locale
 
@@ -45,14 +46,14 @@ import java.util.Locale
  */
 @Composable
 internal fun SttTestSettingsItem(
-    viewModel: ChatViewModel,
+    speechInput: SpeechInputController,
     config: SpeechRecognitionConfig?,
     ownerId: String,
     enabled: Boolean = config != null,
 ) {
     val context = LocalContext.current
-    val speechState by viewModel.speechInput.state.collectAsState()
-    val elapsedMs by viewModel.speechInput.elapsedMs.collectAsState()
+    val speechState by speechInput.state.collectAsState()
+    val elapsedMs by speechInput.elapsedMs.collectAsState()
     var lastResult by remember(config?.id, config?.type, config?.presetId) { mutableStateOf<String?>(null) }
     var lastError by remember(config?.id, config?.type, config?.presetId) { mutableStateOf<String?>(null) }
 
@@ -63,13 +64,13 @@ internal fun SttTestSettingsItem(
     val noResultText = stringResource(R.string.speech_input_no_result)
 
     DisposableEffect(ownerId) {
-        onDispose { viewModel.speechInput.cancel(ownerId, "settings_test_dispose") }
+        onDispose { speechInput.cancel(ownerId, "settings_test_dispose") }
     }
 
     fun startRecording() {
         val target = config ?: return
         lastError = null
-        viewModel.speechInput.startWithConfig(
+        speechInput.startWithConfig(
             ownerId = ownerId,
             config = target,
             onAutoStop = { _, text ->
@@ -89,12 +90,12 @@ internal fun SttTestSettingsItem(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) startRecording() else viewModel.speechInput.reportPermissionDenied()
+        if (granted) startRecording() else speechInput.reportPermissionDenied()
     }
 
     val onClick: () -> Unit = {
         when {
-            isRecording -> viewModel.speechInput.finish(
+            isRecording -> speechInput.finish(
                 ownerId = ownerId,
                 onText = { _, text ->
                     lastResult = text
@@ -187,12 +188,12 @@ internal fun SttTestSettingsItem(
  */
 @Composable
 internal fun TtsTestSettingsItem(
-    viewModel: ChatViewModel,
+    speechOutput: SpeechOutputController,
     config: TextToSpeechConfig?,
     previewId: String,
     enabled: Boolean = config != null,
 ) {
-    val ttsState by viewModel.speechOutput.state.collectAsState()
+    val ttsState by speechOutput.state.collectAsState()
     val isLoading = ttsState == SpeechOutputState.Loading(previewId)
     val isSpeaking = ttsState == SpeechOutputState.Speaking(previewId)
     val isActive = isLoading || isSpeaking
@@ -202,8 +203,8 @@ internal fun TtsTestSettingsItem(
 
     DisposableEffect(previewId) {
         onDispose {
-            if (viewModel.speechOutput.state.value.activeMessageId == previewId) {
-                viewModel.speechOutput.stop()
+            if (speechOutput.state.value.activeMessageId == previewId) {
+                speechOutput.stop()
             }
         }
     }
@@ -266,10 +267,10 @@ internal fun TtsTestSettingsItem(
         modifier = if (interactive) {
             Modifier.clickable {
                 if (isActive) {
-                    viewModel.speechOutput.stop()
+                    speechOutput.stop()
                 } else if (config != null) {
                     val sample = selectTtsTestSample(config, localizedSample)
-                    viewModel.speechOutput.togglePreview(previewId, config, sample)
+                    speechOutput.togglePreview(previewId, config, sample)
                 }
             }
         } else {

@@ -29,11 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.newoether.agora.R
 import com.newoether.agora.data.ShellDeviceConfig
-import com.newoether.agora.data.repository.SettingsRepository
+import com.newoether.agora.data.repository.ToolsSettings
 import com.newoether.agora.sandbox.SandboxMirror
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
-import com.newoether.agora.viewmodel.ChatViewModel
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -54,8 +53,7 @@ import kotlin.math.abs
 class SettingsShellDevicePresentationTest {
     @get:Rule val compose = createComposeRule()
     private val shell = mockk<com.newoether.agora.data.repository.ShellDeviceSettings>()
-    private val settings = mockk<SettingsRepository>().also { every { it.shell } returns shell }
-    private val viewModel = mockk<ChatViewModel>()
+    private val tools = mockk<ToolsSettings>()
     private val host = ShellDeviceConfig(id = "host", name = "Build Host", serverUrl = "https://build.example.test")
     private lateinit var strings: Map<Int, String>
     private lateinit var drawingView: View
@@ -67,15 +65,13 @@ class SettingsShellDevicePresentationTest {
         isPageActive: () -> Boolean = { true },
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
-        every { viewModel.settings } returns settings
-        every { viewModel.isSandboxFlavor } returns false
-        every { settings.tools.shellEnabled.state } returns MutableStateFlow(true)
-        every { settings.tools.shellConfirmEnabled.state } returns MutableStateFlow(false)
+        every { tools.shellEnabled.state } returns MutableStateFlow(true)
+        every { tools.shellConfirmEnabled.state } returns MutableStateFlow(false)
         every { shell.devices } returns MutableStateFlow(devices)
-        every { settings.tools.sandboxEnabled.state } returns MutableStateFlow(false)
-        every { settings.tools.sharedStorage.state } returns MutableStateFlow(false)
-        every { settings.tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
-        every { settings.application.showDocumentationFab.state } returns MutableStateFlow(false)
+        every { tools.sandboxEnabled.state } returns MutableStateFlow(false)
+        every { tools.sharedStorage.state } returns MutableStateFlow(false)
+        every { tools.mirror.state } returns MutableStateFlow(SandboxMirror.DEFAULT)
+        val documentation = MutableStateFlow(false)
         every { shell.remove(any(), any()) } returns Job().apply { complete() }
         compose.setContent {
             drawingView = LocalView.current
@@ -90,7 +86,7 @@ class SettingsShellDevicePresentationTest {
             ) {
                 MaterialTheme {
                     primaryContainer = MaterialTheme.colorScheme.primaryContainer
-                    Box(Modifier.size(400.dp, 900.dp)) { SettingsShellPage(viewModel) {} }
+                    Box(Modifier.size(400.dp, 900.dp)) { SettingsShellPage(tools, shell, false, { null }, {}, { error("Unexpected verification") }, documentation) {} }
                 }
             }
         }
@@ -370,7 +366,7 @@ class SettingsShellDevicePresentationTest {
                 Box(Modifier.size(400.dp, 900.dp)) {
                     SettingsShellDeviceEditor(
                         initial = host.copy(type = "ssh", sshHost = "example.test"), isNew = true,
-                        viewModel = viewModel, existingDevices = emptyList(), showDocFab = false,
+                        shell = shell, verifyHostKey = { error("Unexpected verification") }, existingDevices = emptyList(), showDocFab = false,
                         isCurrent = { true }, onBack = {},
                     )
                 }
@@ -408,7 +404,7 @@ class SettingsShellDevicePresentationTest {
                         Box(Modifier.weight(1f)) {
                             SettingsShellDeviceEditor(
                                 initial = host.copy(serverUrl = ""), isNew = false,
-                                viewModel = viewModel, existingDevices = listOf(host),
+                                shell = shell, verifyHostKey = { error("Unexpected verification") }, existingDevices = listOf(host),
                                 showDocFab = false, isCurrent = { true }, onBack = {},
                             )
                         }

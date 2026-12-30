@@ -30,7 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,6 +53,30 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
+import kotlinx.coroutines.delay
+
+private const val COUNTING_SHOW_DELAY_MS = 200L
+private const val COUNTING_MIN_VISIBLE_MS = 400L
+
+@Composable
+internal fun rememberUsageCountingVisible(refreshing: Boolean): Boolean {
+    // Every ledger write reloads the rows, so showing the counting state for each fast reload made
+    // the figures blink. It appears only when a scan is slow, and then stays up long enough to read.
+    var countingVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshing) {
+        if (refreshing) {
+            delay(COUNTING_SHOW_DELAY_MS)
+            countingVisible = true
+        }
+    }
+    LaunchedEffect(countingVisible, refreshing) {
+        if (countingVisible && !refreshing) {
+            delay(COUNTING_MIN_VISIBLE_MS)
+            countingVisible = false
+        }
+    }
+    return countingVisible
+}
 
 /**
  * Inline refresh status of a statistics card: a small spinner and "Counting…". It sits inside the

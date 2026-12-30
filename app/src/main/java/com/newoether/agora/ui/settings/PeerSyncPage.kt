@@ -1,17 +1,16 @@
 package com.newoether.agora.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -19,45 +18,43 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.newoether.agora.AgoraApplication
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.sync.PeerRecord
 import com.newoether.agora.sync.PeerSyncService
 import com.newoether.agora.sync.isBlockedSync
-import com.newoether.agora.ui.chat.PeerRecordSheet
 import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
 import com.newoether.agora.ui.chat.ChatDeleteDialogPhase
+import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.motion.IdentityLabelCrossfade
 import com.newoether.agora.ui.theme.MonoFamily
-import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val service by produceState<PeerSyncService?>(null, context) {
-        value = withContext(Dispatchers.IO) {
-            (context.applicationContext as AgoraApplication).requireContainer().peerSync
-        }
-    }
-    val peer = service ?: return
+internal fun PeerSyncPage(
+    peer: PeerSyncService,
+    chatList: StateFlow<List<ChatConversation>?>,
+    recordSheet: @Composable (PeerRecord, String?, () -> Unit) -> Unit,
+    onBack: () -> Unit,
+) {
+    val emitSnackbar = LocalSnackbarMessage.current
     val state by peer.state.collectAsState()
     var forget by remember { mutableStateOf(false) }
     val unavailable = stringResource(R.string.peer_storage)
-    PeerChatList(viewModel, peer, state.paired, onBack) {
+    PeerChatList(chatList, recordSheet, peer, state.paired, onBack) {
         SettingsGroupColumn {
             SettingsGroup(
                 title = stringResource(R.string.remote_devices),
@@ -121,7 +118,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         leadingContent = { PeerIcon(Icons.Rounded.Fingerprint) },
                     )
                 }))
-            } else if (!state.paired && !state.enabled) PeerJoin(viewModel, peer)
+            } else if (!state.paired && !state.enabled) PeerJoin(peer)
         }
         if (forget && state.paired) {
             val audience = remember { peer.pairId }
@@ -132,7 +129,7 @@ internal fun PeerSyncPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 confirmButton = {
                     TextButton(onClick = {
                         forget = false
-                        if (peer.pairId == audience) peer.forget(audience) else viewModel.emitSnackbar(unavailable)
+                        if (peer.pairId == audience) peer.forget(audience) else emitSnackbar(unavailable)
                     }) {
                         Text(stringResource(R.string.peer_forget), color = MaterialTheme.colorScheme.error)
                     }
@@ -179,14 +176,15 @@ internal fun PairedDesktopRow(
 private fun PeerIcon(icon: ImageVector) = Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
 
 @Composable
-private fun PeerJoin(viewModel: ChatViewModel, peer: PeerSyncService) {
+private fun PeerJoin(peer: PeerSyncService) {
+    val emitSnackbar = LocalSnackbarMessage.current
     var invitation by remember { mutableStateOf("") }
     val invalid = stringResource(R.string.peer_invalid)
     val host = remember(invitation) { if (invitation.isBlank()) null else peer.destination(invitation) }
     SettingsGroup(stringResource(R.string.peer_pair), items = listOf(
         {
-            PairingScanItem(true, stringResource(R.string.peer_lan), { viewModel.emitSnackbar(it) }) {
-                if (it.startsWith("agora-pair-v1.")) invitation = it else viewModel.emitSnackbar(invalid)
+            PairingScanItem(true, stringResource(R.string.peer_lan), { emitSnackbar(it) }) {
+                if (it.startsWith("agora-pair-v1.")) invitation = it else emitSnackbar(invalid)
             }
         },
         {
@@ -233,13 +231,15 @@ internal data class PeerShares(val active: Set<String>) {
 
 @Composable
 private fun PeerChatList(
-    viewModel: ChatViewModel,
+    chatList: StateFlow<List<ChatConversation>?>,
+    recordSheet: @Composable (PeerRecord, String?, () -> Unit) -> Unit,
     peer: PeerSyncService,
     paired: Boolean,
     onBack: () -> Unit,
     header: @Composable () -> Unit,
 ) {
-    val conversations by viewModel.conversations.collectAsState()
+    val emitSnackbar = LocalSnackbarMessage.current
+    val conversations by chatList.collectAsState()
     val audience = peer.pairId
     val statuses = peer.chatStatuses.collectAsState()
     val error = stringResource(R.string.peer_unsupported)
@@ -267,7 +267,7 @@ private fun PeerChatList(
                 }
             }
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { viewModel.emitSnackbar(unavailable) }
+        catch (_: Exception) { emitSnackbar(unavailable) }
         finally { refreshing = false }
     }
     details?.let { record ->
@@ -276,7 +276,7 @@ private fun PeerChatList(
         if (latest == null || latest.purged || latest.deleted != record.deleted ||
             latest.removed != record.removed || latest.conversationId != record.conversationId
         ) LaunchedEffect(record) { details = null }
-        else PeerRecordSheet(viewModel, peer, latest, audience) {
+        else recordSheet(latest, audience) {
             details = null
             generation++
         }
@@ -331,7 +331,7 @@ private fun PeerChatList(
                         }
                         generation++
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { viewModel.emitSnackbar(error) }
+                    catch (_: Exception) { emitSnackbar(error) }
                     finally { busy.remove(id) }
                 }
             }
