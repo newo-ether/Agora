@@ -7,6 +7,7 @@ import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.TaskTitleTarget
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.diagnostics.DeveloperDiagnostics
 import com.newoether.agora.model.ChatMessage
@@ -180,8 +181,8 @@ class TaskExecutionEngine(
      * Task-only post-processing. Loop runs share this engine but never call this method, so a
      * conversation loop cannot repeatedly retitle itself after every cycle.
      */
-    suspend fun updateTaskExecutionTitle(conversationId: String, response: String) {
-        titleGenerator.updateTaskTitle(conversationId, response)
+    suspend fun updateTaskExecutionTitle(target: TaskTitleTarget, response: String) {
+        titleGenerator.updateTaskTitle(target, response)
     }
 
     private val generationManager by lazy { GenerationManager(

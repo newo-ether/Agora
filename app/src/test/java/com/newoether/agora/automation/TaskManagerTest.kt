@@ -255,13 +255,24 @@ class TaskManagerTest {
         coEvery { repository.upsertTask(any()) } coAnswers { stored = firstArg() }
         coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
         coEvery { conversations.getConversation(any()) } returns null
-        coEvery { conversations.upsertConversation(any()) } returns Unit
+        lateinit var execution: ChatEntity
+        coEvery { conversations.upsertConversation(any()) } coAnswers { execution = firstArg() }
         coEvery { engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any(), any()) } returns
             TaskExecutionEngine.Result.Success("assistant", "Done")
         val title = kotlinx.coroutines.CompletableDeferred<Unit>()
         var titleStarted = false
         val manager = TaskManager(repository, conversations, engine, backgroundScope,
-            titleExecutionConversation = { _, _ -> titleStarted = true; title.await() })
+            titleExecutionConversation = { target, response ->
+                assertEquals(execution.id, target.conversationId)
+                assertEquals(stored.id, target.taskId)
+                assertEquals(execution.createdAt, target.createdAt)
+                assertEquals(execution.title, target.initialTitle)
+                assertEquals("assistant", target.modelMessageId)
+                assertEquals("Done", response)
+                titleStarted = true
+                title.await()
+            },
+        )
 
         manager.runNow(stored)
         assertTrue(stored.id in manager.runningTaskIds.value)

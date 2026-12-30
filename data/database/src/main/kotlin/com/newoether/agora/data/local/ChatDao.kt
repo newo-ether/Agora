@@ -218,6 +218,31 @@ interface ChatDao :
         at: Long,
     ): Int
 
+    // Automatic titles arrive after the execution lease is released. A restore can reuse
+    // the conversation ID and title, so match the task and its successful reply atomically.
+    @Query(
+        """
+        UPDATE conversations
+        SET title = :newTitle, dataChangedAt = :at
+        WHERE id = :conversationId AND taskId = :taskId AND createdAt = :createdAt
+          AND title = :expectedTitle AND $VISIBLE_CONVERSATION
+          AND EXISTS (
+              SELECT 1 FROM messages
+              WHERE id = :modelMessageId AND conversationId = :conversationId
+                AND participant = 'MODEL' AND status = 'SUCCESS'
+          )
+        """
+    )
+    suspend fun updateTaskTitleIfCurrent(
+        conversationId: String,
+        taskId: String,
+        createdAt: Long,
+        expectedTitle: String,
+        modelMessageId: String,
+        newTitle: String,
+        at: Long,
+    ): Int
+
     // Runs
     @Upsert
     suspend fun upsertRun(run: RunEntity)

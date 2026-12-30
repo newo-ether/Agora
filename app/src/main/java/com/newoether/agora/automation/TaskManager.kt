@@ -3,6 +3,7 @@ package com.newoether.agora.automation
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.TaskEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.TaskTitleTarget
 import com.newoether.agora.data.repository.TaskRepository
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.model.MessageStatus
@@ -43,7 +44,7 @@ class TaskManager(
         ConversationExecutionCoordinator(),
     private val automationExecutionGate: AutomationExecutionGate = AutomationExecutionGate(),
     private val titleExecutionConversation: suspend (
-        conversationId: String,
+        target: TaskTitleTarget,
         response: String,
     ) -> Unit = { _, _ -> },
 ) {
@@ -434,18 +435,17 @@ class TaskManager(
             conversationRepository.deleteConversation(conversationId)
         }
 
-        conversationRepository.upsertConversation(
-            ChatEntity(
-                id = conversationId,
-                title = task.name,
-                modelId = task.modelId,
-                // A saved prompt is resolved per run through the ordinary conversation path, so its
-                // placeholders expand with this run's values instead of a frozen copy.
-                systemPromptId = task.systemPromptId,
-                taskId = task.id,
-                origin = "task",
-            )
+        val execution = ChatEntity(
+            id = conversationId,
+            title = task.name,
+            modelId = task.modelId,
+            // A saved prompt is resolved per run through the ordinary conversation path, so its
+            // placeholders expand with this run's values instead of a frozen copy.
+            systemPromptId = task.systemPromptId,
+            taskId = task.id,
+            origin = "task",
         )
+        conversationRepository.upsertConversation(execution)
 
         val result = engine.runOnceWithAutomationGuardsHeld(
             conversationId = conversationId,
@@ -472,11 +472,12 @@ class TaskManager(
             }
         }
         if (finishManualSchedule) finishManualRunLocked(task.id)
-        if (outcome is ExecutionResult.Success) {
+        if (result is TaskExecutionEngine.Result.Success) {
+            val target = TaskTitleTarget(execution, result.modelMessageId)
             // Title generation is post-processing, not part of the Task's running reservation.
             scope.launch {
                 try {
-                    titleExecutionConversation(conversationId, outcome.response)
+                    titleExecutionConversation(target, result.text)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

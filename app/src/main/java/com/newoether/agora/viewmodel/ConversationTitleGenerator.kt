@@ -10,6 +10,8 @@ import com.newoether.agora.data.BuiltInPrompts
 import com.newoether.agora.data.isAnthropicCacheEnabledForProvider
 import com.newoether.agora.data.anthropicCacheTtlForProvider
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.TaskTitleTarget
+import com.newoether.agora.data.repository.updateTaskTitleIfCurrent
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.diagnostics.DeveloperDiagnostics
 import com.newoether.agora.model.ChatMessage
@@ -112,31 +114,38 @@ class ConversationTitleGenerator(
     }
 
     /** Task fallback belongs beside the shared title generation and persistence rules. */
-    internal suspend fun updateTaskTitle(conversationId: String, response: String) {
+    internal suspend fun updateTaskTitle(target: TaskTitleTarget, response: String) {
         settings.awaitInitialLoad()
         if (settings.titles.titleGenerationEnabled.state.value) {
-            when (generateAndPersist(conversationId)) {
+            when (requestTitle(target.conversationId, null, false, {}, target)) {
                 is Result.Success -> return
                 is Result.Failure -> DebugLog.w("ConversationTitleGenerator", "Using task response title fallback")
             }
         }
         val fallback = fallbackConversationTitle(response)
         if (fallback.isBlank()) return
-        conversations.getConversation(conversationId)?.let { conversation ->
-            conversations.updateConversationTitleIfUnchanged(conversationId, conversation.title, fallback)
-        }
+        conversations.updateTaskTitleIfCurrent(target, fallback)
     }
+
     suspend fun generateAndPersist(
         conversationId: String,
         runtimeSnapshot: ConversationGenerationSnapshot? = null,
         includeReply: Boolean = false,
         onStarted: suspend () -> Unit = {},
+    ): Result = requestTitle(conversationId, runtimeSnapshot, includeReply, onStarted, task = null)
+
+    private suspend fun requestTitle(
+        conversationId: String,
+        runtimeSnapshot: ConversationGenerationSnapshot?,
+        includeReply: Boolean,
+        onStarted: suspend () -> Unit,
+        task: TaskTitleTarget?,
     ): Result {
         val key = conversations to conversationId
         val completion = CompletableDeferred<Result>()
         activeRequests.putIfAbsent(key, completion)?.let { return it.await() }
         try {
-            val result = generate(conversationId, runtimeSnapshot, includeReply, onStarted)
+            val result = generate(conversationId, runtimeSnapshot, includeReply, onStarted, task)
             completion.complete(result)
             return result
         } catch (e: CancellationException) {
@@ -157,6 +166,7 @@ class ConversationTitleGenerator(
         runtimeSnapshot: ConversationGenerationSnapshot?,
         includeReply: Boolean,
         onStarted: suspend () -> Unit,
+        task: TaskTitleTarget?,
     ): Result {
         var sourceEntity: com.newoether.agora.data.local.MessageEntity? = null
         var replyEntity: com.newoether.agora.data.local.MessageEntity? = null
@@ -167,6 +177,7 @@ class ConversationTitleGenerator(
             val target = reader.getConversation(conversationId)
                 ?: return@withReadSnapshot null
             val topology = reader.getMessageContextTopology(conversationId)
+            if (task != null && !task.matches(target, topology)) return@withReadSnapshot null
             val streaming = runtimeSnapshot
                 ?.takeIf { it.conversationId == conversationId && it.isGenerating }
                 ?.streamingMessage
@@ -329,15 +340,16 @@ class ConversationTitleGenerator(
         val cleaned = fallbackConversationTitle(title.toString())
         if (cleaned.isBlank()) return Result.Failure("Provider returned an empty title")
 
-        if (
+        val applied = if (task != null) {
+            conversations.updateTaskTitleIfCurrent(task, cleaned)
+        } else {
             conversations.updateConversationTitleIfUnchanged(
                 id = conversationId,
                 expectedTitle = conversation.title,
                 newTitle = cleaned,
             )
-        ) {
-            return Result.Success(cleaned)
         }
+        if (applied) return Result.Success(cleaned)
         val current = conversations.getConversation(conversationId)
             ?: return Result.Failure("Conversation was deleted")
         // A manual rename (or another title generation) won the race. Preserve the newer title
