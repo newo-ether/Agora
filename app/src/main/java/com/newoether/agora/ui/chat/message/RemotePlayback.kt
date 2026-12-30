@@ -41,11 +41,13 @@ internal class RemoteMediaFile(
     }
 
     suspend fun fetch(): File = mutex.withLock {
-        val file = cached
-        if (file != null && withContext(Dispatchers.IO) { file.isFile }) return file
+        // RemoteFileAccess rechecks owner, revision and device on every cache hit.
         try {
             checkNotNull(load { read, total -> progress = MarkdownVideoDownload.Downloading(read, total) })
                 .also { cached = it }
+        } catch (error: Exception) {
+            cached = null
+            throw error
         } finally { progress = null }
     }
 }

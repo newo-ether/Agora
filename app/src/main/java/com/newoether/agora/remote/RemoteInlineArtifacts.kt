@@ -51,5 +51,17 @@ internal fun RemoteMessage.withInlineArtifacts(): RemoteMessage {
         changed = true
         "![]($slot)"
     }.joinToString("\n")
-    return if (changed) copy(text = body, artifacts = files, streamingTextDeltas = emptyList()) else this
+    // A link inside prose is not a player. Keep its verified attachment visible below
+    // the answer, without rewriting the prose or treating the desktop path as local.
+    files.forEachIndexed { index, file ->
+        val link = file.inlineLink
+        if (link != null && link.startsWith("shell://", ignoreCase = true) && link in media && link !in embedded) {
+            files[index] = file.copy(inlineLink = null)
+        }
+    }
+    return when {
+        changed -> copy(text = body, artifacts = files, streamingTextDeltas = emptyList())
+        files != artifacts.take(16) -> copy(artifacts = files)
+        else -> this
+    }
 }

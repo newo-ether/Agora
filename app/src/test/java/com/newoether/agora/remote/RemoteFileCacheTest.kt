@@ -67,6 +67,46 @@ class RemoteFileCacheTest {
         assertNotNull(cache.peek(dir, "scope", ref.copy(index = 2)))
     }
 
+    @Test fun encodedDesktopMediaUsesAuthenticatedSlots() {
+        val wav = "shell://Local%20Windows/F:/samples/in%20put.wav"
+        val mp4 = "shell://Local%20Windows/F:/samples/movie.mp4"
+        val body = RemoteMessage("segment:answer:2", "run", null, "assistant",
+            "![输入]($wav)\n\n[视频]($mp4)\n\n[other](shell://unknown/other.wav)", 1,
+            artifacts = listOf(RemoteArtifact("in put.wav", "audio/wav", wav),
+                RemoteArtifact("movie.mp4", "video/mp4", mp4))).withInlineArtifacts()
+        val prose = body.copy(text = "请听 [录音]($wav)。", artifacts = body.artifacts.take(1)).withInlineArtifacts()
+        assertNull(prose.artifacts.single().inlineLink)
+        assertEquals("请听 [录音]($wav)。", prose.text)
+        assertEquals(wav, body.artifacts[0].inlineLink)
+        assertTrue(body.text.contains("![输入]($wav)"))
+        assertTrue(body.text.contains("![](" + body.artifacts[1].inlineLink + ")"))
+        assertTrue(body.text.endsWith("[other](shell://unknown/other.wav)"))
+    }
+
+    @Test fun restoredPlaybackRechecksOwnershipAndRetainsOneDownload() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = RemoteFileCache(this)
+        var transfers = 0
+        var allowed = true
+        fun player() = com.newoether.agora.ui.chat.message.RemoteMediaFile(ref) { progress ->
+            check(allowed)
+            if (progress == null) cache.peek(dir, "device", ref)
+            else cache.load(dir, "device", ref, progress) { _ ->
+                transfers++
+                File.createTempFile("tmp", ".mp4", dir).apply { writeText("data") }
+            }
+        }
+        val first = player().fetch()
+        val restored = player()
+        restored.restore()
+        assertEquals(first, restored.cached)
+        assertEquals(first, restored.fetch())
+        assertEquals(1, transfers)
+        allowed = false
+        assertTrue(runCatching { restored.fetch() }.exceptionOrNull() is IllegalStateException)
+        assertNull(restored.cached)
+    }
+
     @Test fun remoteImagesReopenWithoutRefetch() = runBlocking {
         val dir = temp.newFolder()
         val image = RemoteImageCache(dir).loadShared(this, "scope") {
