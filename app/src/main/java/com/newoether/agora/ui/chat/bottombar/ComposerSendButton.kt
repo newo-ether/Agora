@@ -133,10 +133,10 @@ internal fun ComposerSendButton(
             when {
                 showVoiceChat -> {
                     haptics.selection()
-                    if (voiceChatEntry?.isExpanded == true) {
+                    if (voiceChatEntry.isExpanded) {
                         onCollapse()
                     }
-                    voiceChatEntry?.onStart?.invoke()
+                    voiceChatEntry.onStart()
                 }
                 submission.isWaiting -> {
                     haptics.selection()

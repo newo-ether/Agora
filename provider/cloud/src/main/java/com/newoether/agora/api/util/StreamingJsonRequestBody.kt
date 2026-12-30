@@ -291,7 +291,6 @@ internal class Base64FileRegistry {
             } else null
             is JsonObject -> element.values.firstNotNullOfOrNull(::findPlaceholder)
             is JsonArray -> element.firstNotNullOfOrNull(::findPlaceholder)
-            else -> null
         }
 
         private fun writeImage(element: JsonElement, part: FilePart, image: ImageSnapshot, sink: BufferedSink) {

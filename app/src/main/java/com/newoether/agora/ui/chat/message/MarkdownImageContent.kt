@@ -124,7 +124,7 @@ internal fun MarkdownImageThumbnail(
                     onClick()
                 } else if (canStartDownload) {
                     downloadRequested = true
-                    onDownloadClick?.invoke()
+                    onDownloadClick()
                 }
             },
         contentAlignment = Alignment.Center,

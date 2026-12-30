@@ -32,7 +32,7 @@ internal fun messageListPageTrailingSpacing(messages: List<ChatMessage>): Map<St
             !message.runId.isNullOrBlank() && message.runId == next.runId
         put(message.id, when {
             !continues -> (if (message.hasAssistantSpacing()) 24 else 8) + messageListPageLeadingSpacing(next)
-            message.endsWithActivity == next?.startsWithActivity -> 0
+            message.endsWithActivity == next.startsWithActivity -> 0
             message.endsWithActivity -> ACTIVITY_TO_ANSWER_EXTRA_DP
             else -> ANSWER_TO_ACTIVITY_EXTRA_DP
         })

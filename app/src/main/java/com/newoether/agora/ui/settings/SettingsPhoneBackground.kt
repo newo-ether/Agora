@@ -116,8 +116,8 @@ private fun PhoneBackgroundCustomDialog(
         minOf(a, b) >= PhoneBackgroundGeometry.minShortPx(dpi) && maxOf(a, b) <= max
     val preview = if (valid) {
         PhoneBackgroundGeometry.resolve(native, config.copy(backgroundSize = "custom",
-            backgroundCustomShort = minOf(a!!, b!!), backgroundCustomLong = maxOf(a, b),
-            backgroundCustomDpi = dpi!!, backgroundLandscape = false))
+            backgroundCustomShort = minOf(a, b), backgroundCustomLong = maxOf(a, b),
+            backgroundCustomDpi = dpi, backgroundLandscape = false))
     } else {
         null
     }

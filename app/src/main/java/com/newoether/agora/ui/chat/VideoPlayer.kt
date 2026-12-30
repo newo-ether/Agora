@@ -357,7 +357,7 @@ private fun VideoFullscreenEffect(enabled: Boolean) {
         bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            if (previous != null) activity?.requestedOrientation = previous
+            if (previous != null) activity.requestedOrientation = previous
             bars?.show(WindowInsetsCompat.Type.systemBars())
         }
     }

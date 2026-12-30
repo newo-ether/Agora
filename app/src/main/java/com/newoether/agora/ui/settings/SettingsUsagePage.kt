@@ -614,7 +614,7 @@ private fun UsageHeatmap(
     val previousMetric = remember(metric) { lastMetric }
     SideEffect { lastMetric = metric }
     val previousThresholds = remember(previousMetric, days) {
-        if (previousMetric == null) emptyList() else thresholdsOf(previousMetric)
+        thresholdsOf(previousMetric)
     }
     // A fresh animatable per metric starts on the outgoing ramp, so the first frame of a switch
     // cannot paint the target colours before the blend begins.
@@ -632,7 +632,7 @@ private fun UsageHeatmap(
     fun dotColor(day: UsageDay?): Color {
         val target = shade(level(valueOf(day, metric), thresholds))
         val from = previousMetric
-        if (from == null || from == metric) return target
+        if (from == metric) return target
         return lerp(shade(level(valueOf(day, from), previousThresholds)), target, blend.value)
     }
     val cell: Dp = 12.dp
@@ -645,7 +645,7 @@ private fun UsageHeatmap(
     // Waiting for the count to finish keeps the fade off a grid that still shows the previous
     // figures: the dots take their new colours only once the new numbers are in, then blend over.
     LaunchedEffect(metric, refreshing) {
-        val switched = previousMetric != null && previousMetric != metric
+        val switched = previousMetric != metric
         if (!switched || refreshing) return@LaunchedEffect
         if (motion.allowSpatialTransitions) {
             blend.animateTo(1f, tween(HEATMAP_METRIC_FADE_MS))

@@ -87,10 +87,10 @@ interface SemanticMetadataDao {
         val previous = getSemanticSource(source.messageId)
         ensureSemanticConversation(source.conversationId)
         val changed = previous?.eligible != source.eligible ||
-            previous?.sourceFingerprint != source.sourceFingerprint ||
-            previous?.conversationId != source.conversationId
+            previous.sourceFingerprint != source.sourceFingerprint ||
+            previous.conversationId != source.conversationId
         val semanticChanged = changed && (previous?.eligible == true || source.eligible)
-        if (!changed && previous?.searchLength == source.searchLength &&
+        if (!changed && previous.searchLength == source.searchLength &&
             previous.historyEligible == source.historyEligible) return
         if (semanticChanged) {
             if (previous != null) adjustSourceEmbeddingCounts(previous, -1)

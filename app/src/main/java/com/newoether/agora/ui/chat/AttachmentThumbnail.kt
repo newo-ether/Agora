@@ -241,7 +241,7 @@ fun AttachmentThumbnailItem(
                                 )
                             }
                             if (content != null) {
-                                handlers.onFileClick?.invoke(fileName ?: "", content)
+                                handlers.onFileClick.invoke(fileName ?: "", content)
                             }
                         }
                     }
@@ -516,7 +516,7 @@ private fun fallbackVideoThumbnail(source: String): Bitmap? {
                 file,
                 android.util.Size(VIDEO_POSTER_MAX_WIDTH_PX, VIDEO_POSTER_MAX_WIDTH_PX),
                 null,
-            )?.let(::scaledPoster)
+            ).let(::scaledPoster)
         } else {
             @Suppress("DEPRECATION")
             ThumbnailUtils.createVideoThumbnail(

@@ -39,7 +39,7 @@ fun HttpClient.getRange(
     headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
     return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis) { response ->
         if (!response.isSuccessful) return@executeBuffered null
-        val body = response.body ?: return@executeBuffered null
+        val body = response.body
         val contentRange = response.header("Content-Range")
         val contentLength = body.contentLength()
         if (response.code == 200 && contentLength > maxBytes) {
@@ -84,7 +84,7 @@ fun HttpClient.downloadToFileWithProgress(
     headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
     return executeBuffered(requestBuilder.build(), callTimeoutMillis, readTimeoutMillis) { response ->
         if (!response.isSuccessful) throw IOException("Download failed (HTTP ${response.code})")
-        val body = response.body ?: throw IOException("Empty download response")
+        val body = response.body
         val contentLength = body.contentLength().takeIf { length -> length > 0L } ?: 0L
         if (maxBytes != null && contentLength > maxBytes) {
             throw IOException("Download exceeds its byte bound")

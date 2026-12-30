@@ -378,7 +378,7 @@ fun Modifier.verticalScrollbar(
         val trackHeight = viewPortHeight - trackTop
         val totalHeight = scrollState.maxValue + viewPortHeight
         val thumbHeight = (viewPortHeight / totalHeight) * trackHeight
-        val thumbOffset = trackTop + (scrollState.value / totalHeight.toFloat()) * trackHeight
+        val thumbOffset = trackTop + (scrollState.value / totalHeight) * trackHeight
         drawRoundRect(color = color, topLeft = Offset(size.width - width.toPx() - 4.dp.toPx(), thumbOffset), size = Size(width.toPx(), thumbHeight), cornerRadius = CornerRadius(width.toPx() / 2))
     }
 }

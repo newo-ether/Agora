@@ -168,7 +168,7 @@ internal class LocalTtsModelStore(context: Context, private val scope: Coroutine
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for ${part.name.removeSuffix(PART)}")
             val append = offset > 0 && response.code == 206
             if (!append) offset = 0L
-            val body = response.body ?: throw IOException("Empty response")
+            val body = response.body
             FileOutputStream(part, append).use { out ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(BUFFER_BYTES)

@@ -42,7 +42,7 @@ import com.newoether.agora.viewmodel.EmbeddingCacheRowPhase
 import com.newoether.agora.viewmodel.rowPhase
 import kotlinx.coroutines.launch
 
-private data class SearchMethodOption(val key: String, @androidx.annotation.StringRes val labelRes: Int)
+private data class SearchMethodOption(val key: String, @param:androidx.annotation.StringRes val labelRes: Int)
 
 private val searchMethods = listOf(
     SearchMethodOption("keyword", R.string.search_method_keyword),

@@ -141,7 +141,7 @@ internal fun BoxScope.MarkdownAudioOverlayHost(
         miniHolder.activeTrackKey = liveMini.track.key
     }
     LaunchedEffect(liveMini?.track?.key, isPendingTrackSwitch, commitGen) {
-        if (isPendingTrackSwitch && liveMini != null) {
+        if (isPendingTrackSwitch) {
             delay(150L)
             miniHolder.display = liveMini
             miniHolder.activeTrackKey = liveMini.track.key

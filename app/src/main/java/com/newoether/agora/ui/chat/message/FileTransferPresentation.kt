@@ -19,7 +19,7 @@ internal fun validFileTransferReceipt(result: JsonObject?): Boolean {
     if (result.transferText("status") !in setOf("copied", "unchanged")) return false
     if (listOf("source_server", "source_path", "destination_server", "destination_path")
             .any { result.transferText(it).isNullOrBlank() }) return false
-    val bytes = result?.get("bytes") as? JsonPrimitive ?: return false
+    val bytes = result["bytes"] as? JsonPrimitive ?: return false
     if (bytes.isString || bytes.longOrNull?.let { it >= 0 } != true) return false
     val source = result.transferText("source_sha256") ?: return false
     val destination = result.transferText("destination_sha256") ?: return false

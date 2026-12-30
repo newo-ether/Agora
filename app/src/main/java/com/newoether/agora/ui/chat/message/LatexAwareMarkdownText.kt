@@ -107,7 +107,7 @@ internal fun LatexAwareMarkdownText(
         if (lineHeight.isSpecified) lineHeight.toPx() else 0f
     }
     BoxWithConstraints(modifier) {
-        val promoted = if (checkMath && transformer != null && constraints.hasBoundedWidth) {
+        val promoted = if (checkMath && constraints.hasBoundedWidth) {
             blockImageSlots(slots, constraints.maxWidth.toFloat(), lineHeightPx, transformer::formulaSize)
         } else {
             emptyList()

@@ -203,9 +203,7 @@ class DuckDuckGoScraper(
         return try {
             client.executeWithNetworkRetry(request) { resp ->
                 if (resp.isSuccessful) {
-                    val body = resp.body?.string()
-                    if (body != null) PageResult.Success(body)
-                    else PageResult.Error("Empty response body from DuckDuckGo.")
+                    PageResult.Success(resp.body.string())
                 } else {
                     PageResult.Error("DuckDuckGo returned HTTP ${resp.code}.")
                 }

@@ -63,8 +63,8 @@ private fun parseRemoteToolDetail(
                 val usedKeys = if (selected != null) setOf(selected) else setOf("stdout", "stderr")
                 output = selected?.let { result[it]?.remoteText() }
                     ?: listOfNotNull(result["stdout"]?.remoteText(), result["stderr"]?.remoteText()).joinToString("\n")
-                if (result != rawResult?.remoteElement() || outputKeys.any { result[it] is JsonObject || result[it] is JsonArray }) {
-                    rawResult?.let { supplemental += it }
+                if (result != rawResult.remoteElement() || outputKeys.any { result[it] is JsonObject || result[it] is JsonArray }) {
+                    supplemental += rawResult
                 }
                 if (outputKeys.none(result::containsKey) && exit == null) return null
                 JsonObject(result - usedKeys - exitKey).takeIf { it.isNotEmpty() }?.let { supplemental += it.toString() }
@@ -99,7 +99,7 @@ private fun parseRemoteToolDetail(
                 value is JsonPrimitive && value.isString -> value.content
                 else -> rawResult
             }
-            if (result != null || value is JsonArray) rawResult?.let { supplemental += it }
+            if (result != null || value is JsonArray) supplemental += rawResult
             if (value == null && rawResult?.trimStart()?.let { it.startsWith("{") || it.startsWith("[") } == true) return null
             val rows = text?.let(::remoteReadLines)
             detail(ToolKind.FILE_READ, if (text == null && active) ToolDetailBody.Active("", null)

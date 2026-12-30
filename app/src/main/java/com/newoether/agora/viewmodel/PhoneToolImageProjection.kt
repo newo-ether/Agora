@@ -53,7 +53,7 @@ internal fun projectPhoneToolImages(
                 segmentIndex = index,
                 legacy = legacySegment == index,
                 images = segment.toolImages.ifEmpty {
-                    if (legacySegment == index) legacy?.resultImages.orEmpty() else emptyList()
+                    if (legacySegment == index) legacy.resultImages.orEmpty() else emptyList()
                 },
             )
         }.toMutableList()

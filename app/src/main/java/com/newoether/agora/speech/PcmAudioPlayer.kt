@@ -358,7 +358,7 @@ internal class PcmAudioPlayer(
                         val vol = currentVolume()
                         if (vol < 0.999f) runCatching { created.setVolume(vol) }
                     }
-                    val target = track ?: break
+                    val target = track
                     var pos = 0
                     val end = chunk.bytes.size
                     val meterStride = ((chunk.sampleRate * 2) / 25).coerceAtLeast(512) and 1.inv()

@@ -309,7 +309,7 @@ private fun WebUiPortField(port: Int, onPortChange: (Int) -> Unit) {
     val valid = parsed != null && parsed in WebUiSettingsStore.PORT_RANGE
     LaunchedEffect(draft) {
         delay(PORT_COMMIT_DELAY_MILLIS)
-        if (valid && parsed != port) onPortChange(parsed!!)
+        if (valid && parsed != port) onPortChange(parsed)
     }
     SettingsIconContent(icon = Icons.Rounded.Numbers) {
         Text(
