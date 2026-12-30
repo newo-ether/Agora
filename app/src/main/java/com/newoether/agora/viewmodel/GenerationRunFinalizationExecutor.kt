@@ -27,8 +27,8 @@ internal data class GenerationRunFinalizationCallbacks(
 
 internal fun GenerationCallbacks.runFinalizationCallbacks() =
     GenerationRunFinalizationCallbacks(
-        requestEffect = onRunFinalizationRequested,
-        returnResult = onRunFinalizationCompleted,
+        requestEffect = effects.onRunFinalizationRequested,
+        returnResult = effects.onRunFinalizationCompleted,
     )
 
 internal sealed interface GenerationRunFinalizationOutcome {

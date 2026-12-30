@@ -53,7 +53,9 @@ class GenerationToolAccessTest {
             val context = ToolAdmission(
                 shell = ShellGrant(shellEnabled = shell, sandboxEnabled = true),
                 web = WebSearchAccess(webSearchEnabled = web),
-                ask = AskUserGrant(askUserEnabled = true),
+                actions = InteractiveToolGrants(
+                    ask = AskUserGrant(askUserEnabled = true),
+                ),
                 disabledToolGroups = setOf("terminal", "web", "ask_user", "unknown"),
             )
             val groups = executor.sessionToolGroups(context, lowContextMode = true)

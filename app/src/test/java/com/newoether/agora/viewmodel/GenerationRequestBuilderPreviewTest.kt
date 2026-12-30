@@ -63,9 +63,9 @@ class GenerationRequestBuilderPreviewTest {
         val webSearch = settings.webSearch
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         assertTrue(preview.imageTranscriptionEnabled)
-        assertEquals("", preview.config.apiKey)
-        assertNull(preview.config.baseUrl)
-        assertNull(preview.config.userCa)
+        assertEquals("", preview.config.endpoint.apiKey)
+        assertNull(preview.config.endpoint.baseUrl)
+        assertNull(preview.config.endpoint.userCa)
         assertEquals("", preview.context.web.apiKey)
         assertEquals("", preview.context.web.webSearchBaseUrl)
         assertNull(preview.context.history.semantic.activeEmbeddingConfig)
@@ -85,7 +85,7 @@ class GenerationRequestBuilderPreviewTest {
         }
 
         val run = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
-        assertEquals("key", run.config.apiKey)
+        assertEquals("key", run.config.endpoint.apiKey)
         assertEquals("key", run.transcription.transcriptionApiKey)
         assertEquals("key", run.context.image?.imageGenApiKey)
         assertEquals("web-key", run.context.web.apiKey)

@@ -43,13 +43,13 @@ class GenerationRequestBuilderProviderDisplayTest {
         val timeoutMinutes = MutableStateFlow(1)
         every { fixture.settings.tools.askUserTimeoutMinutes.state } returns timeoutMinutes
         val first = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
-        assertEquals(1, first.context.ask.askUserTimeoutMinutes)
+        assertEquals(1, first.context.actions.ask.askUserTimeoutMinutes)
 
         timeoutMinutes.value = 60
         val next = fixture.builder.captureAdmissionSnapshot("conversation", "next-run", fixture.modelId)
 
-        assertEquals(60, next.context.ask.askUserTimeoutMinutes)
-        assertEquals(1, first.context.ask.askUserTimeoutMinutes)
+        assertEquals(60, next.context.actions.ask.askUserTimeoutMinutes)
+        assertEquals(1, first.context.actions.ask.askUserTimeoutMinutes)
     }
 
     @Test
@@ -69,7 +69,7 @@ class GenerationRequestBuilderProviderDisplayTest {
                 val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
                 for (context in listOf(admitted.context, projected.context)) {
                     assertEquals(todo, context.plans.todoEnabled)
-                    assertEquals(subagent, context.subagents.subagentToolsEnabled)
+                    assertEquals(subagent, context.actions.subagents.subagentToolsEnabled)
                     assertEquals(if (todo) 2 else 0, todoTools.definitionsFor(context).size)
                     assertEquals(if (subagent) 5 else 0, subagentTools.definitionsFor(context).size)
                     assertTrue(context.shell.shellEnabled)
@@ -90,17 +90,17 @@ class GenerationRequestBuilderProviderDisplayTest {
         todoEnabled.value = false
         subagentEnabled.value = false
         assertTrue(admitted.context.plans.todoEnabled)
-        assertTrue(admitted.context.subagents.subagentToolsEnabled)
+        assertTrue(admitted.context.actions.subagents.subagentToolsEnabled)
         val disabled = fixture.builder.captureAdmissionSnapshot("conversation", "next-run", fixture.modelId)
         val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(disabled.context, projected.context)) {
             assertFalse(context.plans.todoEnabled)
-            assertFalse(context.subagents.subagentToolsEnabled)
+            assertFalse(context.actions.subagents.subagentToolsEnabled)
         }
         todoEnabled.value = true
         subagentEnabled.value = true
         assertFalse(disabled.context.plans.todoEnabled)
-        assertFalse(disabled.context.subagents.subagentToolsEnabled)
+        assertFalse(disabled.context.actions.subagents.subagentToolsEnabled)
     }
 
     @Test
@@ -120,7 +120,7 @@ class GenerationRequestBuilderProviderDisplayTest {
                 val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
                 for (context in listOf(admitted.context, projected.context)) {
                     assertEquals(todo, context.plans.todoEnabled)
-                    assertFalse(context.subagents.subagentToolsEnabled)
+                    assertFalse(context.actions.subagents.subagentToolsEnabled)
                     assertFalse(context.history.accessPastConversations)
                     assertTrue(context.shell.shellEnabled)
                     assertTrue(context.skills.skillReadAccess)
@@ -138,11 +138,11 @@ class GenerationRequestBuilderProviderDisplayTest {
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(admitted.context, projected.context)) {
-            assertFalse(context.subagents.subagentToolsEnabled)
+            assertFalse(context.actions.subagents.subagentToolsEnabled)
             assertFalse(context.history.accessPastConversations)
             assertTrue(context.shell.shellEnabled)
             assertTrue(context.skills.skillReadAccess)
-            assertTrue(context.subagents.subagentModelIds.isNullOrEmpty())
+            assertTrue(context.actions.subagents.subagentModelIds.isNullOrEmpty())
         }
         coVerify(exactly = 0) { fixture.conversations.getConversation("parent") }
     }
@@ -203,7 +203,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         assertEquals(capturedSettings, admission.newConversationSettings)
         assertEquals("frozen draft", admission.newChatPersistSnapshot?.draftText)
         assertEquals("older:model", admission.newChatPersistSnapshot?.modelId)
-        assertFalse(admission.generationSnapshot.config.codeExecutionEnabled)
+        assertFalse(admission.generationSnapshot.config.providerOptions.codeExecutionEnabled)
         coVerify(exactly = 0) { fixture.conversations.getConversation(any()) }
     }
 
@@ -256,15 +256,15 @@ class GenerationRequestBuilderProviderDisplayTest {
         assertEquals("gpt-5.6-sol", snapshot.automaticCompact.generationConfig.modelId)
         assertEquals("ultrafast", saved.value)
         saved.value = "default"
-        assertEquals("fast", snapshot.config.openAiServiceTier)
-        assertEquals("ultrafast", snapshot.automaticCompact.generationConfig.openAiServiceTier)
+        assertEquals("fast", snapshot.config.providerOptions.openAiServiceTier)
+        assertEquals("ultrafast", snapshot.automaticCompact.generationConfig.providerOptions.openAiServiceTier)
         assertEquals("default", saved.value)
 
         val disabled = fixture.builder.captureContextProjectionSnapshot(
             "conversation", "${Constants.PROVIDER_OPENAI}:gpt-4o",
             conversationSettingsOverride = ConversationSettings(openAiServiceTierEnabled = false),
         )
-        assertNull(disabled.config.openAiServiceTier)
+        assertNull(disabled.config.providerOptions.openAiServiceTier)
     }
 
     @Test
@@ -284,10 +284,10 @@ class GenerationRequestBuilderProviderDisplayTest {
         every { fixture.directory.providerForModel(any()) } answers { firstArg<String>().substringBefore(':') }
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         providers.value = listOf(custom.copy(anthropicCacheEnabled = true, anthropicCacheTtl = "1h"))
-        assertFalse(snapshot.config.anthropicCacheEnabled)
-        assertEquals("1h", snapshot.config.anthropicCacheTtl)
-        assertFalse(snapshot.automaticCompact.generationConfig.anthropicCacheEnabled)
-        assertEquals("5m", snapshot.automaticCompact.generationConfig.anthropicCacheTtl)
+        assertFalse(snapshot.config.providerOptions.anthropicCacheEnabled)
+        assertEquals("1h", snapshot.config.providerOptions.anthropicCacheTtl)
+        assertFalse(snapshot.automaticCompact.generationConfig.providerOptions.anthropicCacheEnabled)
+        assertEquals("5m", snapshot.automaticCompact.generationConfig.providerOptions.anthropicCacheTtl)
         assertFalse(snapshot.transcription.transcriptionAnthropicCacheEnabled)
         assertEquals("5m", snapshot.transcription.transcriptionAnthropicCacheTtl)
     }
@@ -306,10 +306,10 @@ class GenerationRequestBuilderProviderDisplayTest {
         val snapshot = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         enabled.value = true
         ttl.value = "1h"
-        assertFalse(snapshot.config.anthropicCacheEnabled)
-        assertEquals("5m", snapshot.config.anthropicCacheTtl)
-        assertFalse(snapshot.automaticCompact.generationConfig.anthropicCacheEnabled)
-        assertEquals("5m", snapshot.automaticCompact.generationConfig.anthropicCacheTtl)
+        assertFalse(snapshot.config.providerOptions.anthropicCacheEnabled)
+        assertEquals("5m", snapshot.config.providerOptions.anthropicCacheTtl)
+        assertFalse(snapshot.automaticCompact.generationConfig.providerOptions.anthropicCacheEnabled)
+        assertEquals("5m", snapshot.automaticCompact.generationConfig.providerOptions.anthropicCacheTtl)
         assertFalse(snapshot.transcription.transcriptionAnthropicCacheEnabled)
         assertEquals("5m", snapshot.transcription.transcriptionAnthropicCacheTtl)
     }
@@ -331,11 +331,11 @@ class GenerationRequestBuilderProviderDisplayTest {
         // The compact request carries the ordinary template and resolver, so it renders the same
         // complete system prompt as a normal turn instead of a pre-resolved copy.
         val compactConfig = snapshot.automaticCompact.generationConfig
-        assertEquals(snapshot.config.promptTemplate, compactConfig.promptTemplate)
+        assertEquals(snapshot.config.prompt.promptTemplate, compactConfig.prompt.promptTemplate)
         assertEquals(
             RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT,
             com.newoether.agora.api.ProviderConfig(
-                apiKey = "key", modelId = "model", requestResolver = compactConfig.requestResolver,
+                apiKey = "key", modelId = "model", requestResolver = compactConfig.prompt.requestResolver,
             ).resolveRequest(emptyList()).systemPrompt,
         )
     }
@@ -348,7 +348,7 @@ class GenerationRequestBuilderProviderDisplayTest {
         assertFalse(snapshot.automaticCompact.request.preserveSystemPrompt)
         assertEquals(
             RequestBuilderFixture.COMPACT_PROMPT,
-            snapshot.automaticCompact.generationConfig.effectiveSystemPrompt,
+            snapshot.automaticCompact.generationConfig.prompt.effectiveSystemPrompt,
         )
     }
     @Test
@@ -423,19 +423,19 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
 
         assertTrue(snapshot.config.lowContextModeEnabled)
-        assertNull(snapshot.config.effectiveSystemPrompt)
-        assertNull(snapshot.config.userPrepend)
-        assertNull(snapshot.config.userPostpend)
-        assertNull(snapshot.config.assistantPrepend)
-        assertNull(snapshot.config.assistantPostpend)
-        assertNull(snapshot.config.promptTemplate)
-        assertNull(snapshot.config.requestResolver)
-        assertFalse(snapshot.config.codeExecutionEnabled)
-        assertFalse(snapshot.config.googleSearchEnabled)
-        assertFalse(snapshot.config.openAiWebSearchEnabled)
+        assertNull(snapshot.config.prompt.effectiveSystemPrompt)
+        assertNull(snapshot.config.prompt.userPrepend)
+        assertNull(snapshot.config.prompt.userPostpend)
+        assertNull(snapshot.config.prompt.assistantPrepend)
+        assertNull(snapshot.config.prompt.assistantPostpend)
+        assertNull(snapshot.config.prompt.promptTemplate)
+        assertNull(snapshot.config.prompt.requestResolver)
+        assertFalse(snapshot.config.providerOptions.codeExecutionEnabled)
+        assertFalse(snapshot.config.providerOptions.googleSearchEnabled)
+        assertFalse(snapshot.config.providerOptions.openAiWebSearchEnabled)
         assertFalse(snapshot.context.skills.skillReadAccess)
         assertFalse(snapshot.context.skills.skillModifyAccess)
-        assertTrue(snapshot.config.promptTemplate?.skillCatalog.isNullOrEmpty())
+        assertTrue(snapshot.config.prompt.promptTemplate?.skillCatalog.isNullOrEmpty())
         coVerify(exactly = 1) { fixture.conversations.getConversation("conversation") }
         verify(exactly = 0) { fixture.memoryManager.getActiveMemory() }
         verify(exactly = 0) { fixture.skillManager.catalog() }
@@ -443,10 +443,10 @@ class GenerationRequestBuilderProviderDisplayTest {
         assertFalse(snapshot.automaticCompact.generationConfig.lowContextModeEnabled)
         assertEquals(
             RequestBuilderFixture.COMPACT_PROMPT,
-            snapshot.automaticCompact.generationConfig.effectiveSystemPrompt,
+            snapshot.automaticCompact.generationConfig.prompt.effectiveSystemPrompt,
         )
         assertFalse(snapshot.automaticCompact.generationContext.skills.skillReadAccess)
-        assertTrue(snapshot.automaticCompact.generationConfig.promptTemplate?.skillCatalog.isNullOrEmpty())
+        assertTrue(snapshot.automaticCompact.generationConfig.prompt.promptTemplate?.skillCatalog.isNullOrEmpty())
     }
 
     @Test
@@ -462,14 +462,14 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
 
         assertFalse(snapshot.config.lowContextModeEnabled)
-        assertEquals(RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT, snapshot.config.effectiveSystemPrompt)
-        assertEquals("user-before|", snapshot.config.userPrepend)
-        assertEquals("|user-after", snapshot.config.userPostpend)
-        assertEquals("assistant-before|", snapshot.config.assistantPrepend)
-        assertEquals("|assistant-after", snapshot.config.assistantPostpend)
-        assertTrue(snapshot.config.promptTemplate != null)
+        assertEquals(RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT, snapshot.config.prompt.effectiveSystemPrompt)
+        assertEquals("user-before|", snapshot.config.prompt.userPrepend)
+        assertEquals("|user-after", snapshot.config.prompt.userPostpend)
+        assertEquals("assistant-before|", snapshot.config.prompt.assistantPrepend)
+        assertEquals("|assistant-after", snapshot.config.prompt.assistantPostpend)
+        assertTrue(snapshot.config.prompt.promptTemplate != null)
         assertTrue(snapshot.context.skills.skillReadAccess)
-        assertEquals(RequestBuilderFixture.SKILL_CATALOG, snapshot.config.promptTemplate?.skillCatalog)
+        assertEquals(RequestBuilderFixture.SKILL_CATALOG, snapshot.config.prompt.promptTemplate?.skillCatalog)
         verify { fixture.memoryManager.getActiveMemory() }
         verify { fixture.skillManager.catalog() }
     }
@@ -487,7 +487,7 @@ class GenerationRequestBuilderProviderDisplayTest {
             modelId = fixture.modelId,
         )
 
-        assertEquals(RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT, snapshot.config.effectiveSystemPrompt)
+        assertEquals(RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT, snapshot.config.prompt.effectiveSystemPrompt)
         assertFalse(snapshot.context.memory.accessActiveMemory)
         verify { fixture.memoryManager.getActiveMemory() }
     }
@@ -502,7 +502,7 @@ class GenerationRequestBuilderProviderDisplayTest {
             runId = "run",
             modelId = fixture.modelId,
         )
-        val resolver = requireNotNull(snapshot.config.requestResolver)
+        val resolver = requireNotNull(snapshot.config.prompt.requestResolver)
         // Tool calls edit active memory and skills mid-run; later passes keep the captured text.
         every { fixture.memoryManager.getActiveMemory() } returns "edited mid-run"
         every { fixture.skillManager.catalog() } returns "- edited.md: edited mid-run"
@@ -530,11 +530,11 @@ class GenerationRequestBuilderProviderDisplayTest {
             assertEquals(
                 providerName,
                 RequestBuilderFixture.RESOLVED_SYSTEM_PROMPT,
-                snapshot.config.effectiveSystemPrompt,
+                snapshot.config.prompt.effectiveSystemPrompt,
             )
-            assertEquals(providerName, "user-before|", snapshot.config.userPrepend)
-            assertEquals(providerName, "|user-after", snapshot.config.userPostpend)
-            assertTrue(providerName, snapshot.config.promptTemplate != null)
+            assertEquals(providerName, "user-before|", snapshot.config.prompt.userPrepend)
+            assertEquals(providerName, "|user-after", snapshot.config.prompt.userPostpend)
+            assertTrue(providerName, snapshot.config.prompt.promptTemplate != null)
         }
     }
 

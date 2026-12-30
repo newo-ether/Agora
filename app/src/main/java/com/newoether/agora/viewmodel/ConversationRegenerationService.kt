@@ -48,19 +48,30 @@ internal class ConversationRegenerationService(
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private data class RegenerationTarget(
+        val rootOutputId: String,
+        val targetParentMessageId: String,
+        val hasUserInput: Boolean,
+    )
+
+    private fun resolveTarget(request: ConversationRegenerationRequest): RegenerationTarget? {
+        val boundary = MessageGenerationBoundaryResolver.containing(
+            request.visiblePath,
+            request.messageId,
+        ) ?: return null
+        if (boundary.lastAssistant?.id != request.messageId) return null
+        val firstAssistant = boundary.firstAssistant ?: return null
+        val rootOutputId = firstAssistant.id
+        val targetParentMessageId =
+            boundary.input?.id ?: firstAssistant.parentId ?: return null
+        return RegenerationTarget(rootOutputId, targetParentMessageId, boundary.input != null)
+    }
+
     fun regenerate(
         request: ConversationRegenerationRequest,
         state: ConversationGenerationState,
     ): Boolean {
-        val boundary = MessageGenerationBoundaryResolver.containing(
-            request.visiblePath,
-            request.messageId,
-        ) ?: return false
-        if (boundary.lastAssistant?.id != request.messageId) return false
-        val firstAssistant = boundary.firstAssistant ?: return false
-        val rootOutputId = firstAssistant.id
-        val targetParentMessageId =
-            boundary.input?.id ?: firstAssistant.parentId ?: return false
+        val (rootOutputId, targetParentMessageId, hasUserInput) = resolveTarget(request) ?: return false
 
         val uiToken = state.tryAcquireForReplacement() ?: return false
         val transitions = request.origin.branchTransitions
@@ -118,7 +129,7 @@ internal class ConversationRegenerationService(
                         return@lock
                     }
                     if (
-                        boundary.input != null &&
+                        hasUserInput &&
                         !MessageGenerationBoundaryResolver.isRealUser(
                             toUiMessage(sourceBoundary),
 

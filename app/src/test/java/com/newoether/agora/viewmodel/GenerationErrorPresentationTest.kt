@@ -209,7 +209,7 @@ class GenerationErrorPresentationTest {
     @Test
     fun `chat generation consumers use typed localized presentation`() {
         val generation = sourceFile(
-            "app/src/main/java/com/newoether/agora/viewmodel/GenerationManager.kt",
+            "app/src/main/java/com/newoether/agora/viewmodel/GenerationExecution.kt",
         ) + sourceFile(
             "app/src/main/java/com/newoether/agora/viewmodel/GenerationOutputAccumulator.kt",
         )
@@ -230,7 +230,7 @@ class GenerationErrorPresentationTest {
     @Test
     fun `Local semantic error code reaches live and final persisted segments`() {
         val generation = sourceFile(
-            "app/src/main/java/com/newoether/agora/viewmodel/GenerationManager.kt",
+            "app/src/main/java/com/newoether/agora/viewmodel/GenerationExecution.kt",
         ) + sourceFile(
             "app/src/main/java/com/newoether/agora/viewmodel/GenerationOutputAccumulator.kt",
         )
@@ -259,8 +259,8 @@ class GenerationErrorPresentationTest {
         assertTrue(streaming.contains("errorCode: String? = null"))
         assertTrue(errorSegmentProjection.contains("errorCode = errorCode"))
         assertTrue(streaming.contains("val errorCode: String? = null"))
-        assertTrue(finalMessageProjection.contains("errorMessage,"))
-        assertTrue(finalMessageProjection.contains("errorCode,"))
+        assertTrue(finalMessageProjection.contains("tail.errorMessage,"))
+        assertTrue(finalMessageProjection.contains("tail.errorCode,"))
     }
 
     @Test
@@ -289,7 +289,7 @@ class GenerationErrorPresentationTest {
     @Test
     fun `terminal finalization failures escape to the bound Run recovery owner`() {
         val generation = sourceFile(
-            "app/src/main/java/com/newoether/agora/viewmodel/GenerationManager.kt",
+            "app/src/main/java/com/newoether/agora/viewmodel/GenerationExecution.kt",
         ) + sourceFile(
             "app/src/main/java/com/newoether/agora/viewmodel/GenerationOutputAccumulator.kt",
         )

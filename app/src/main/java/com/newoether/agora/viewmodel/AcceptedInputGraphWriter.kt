@@ -14,6 +14,13 @@ import com.newoether.agora.model.RunStatus
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal data class NewChatCommit(
+    val newConversation: ChatEntity? = null,
+    val newConversationSettings: ConversationSettings? = null,
+    val newChatPersistSnapshot: NewChatPersistEntity? = null,
+    val onFirstInput: (suspend (String) -> Unit)? = null,
+)
+
 /**
  * Exact durable boundary shared by foreground and headless ordinary sends.
  *
@@ -37,10 +44,7 @@ internal class AcceptedInputGraphWriter(
         val touchConversationOnAdmission: Boolean,
         /** Set when automation (Task, Loop) sends on the user's behalf; null for typed input. */
         val source: MessageSource? = null,
-        val newConversation: ChatEntity? = null,
-        val newConversationSettings: ConversationSettings? = null,
-        val newChatPersistSnapshot: NewChatPersistEntity? = null,
-        val onFirstInput: (suspend (String) -> Unit)? = null,
+        val creation: NewChatCommit = NewChatCommit(),
     ) {
         val conversationId: String get() = inputEffect.identity.conversationId
         val runId: String get() = inputEffect.identity.runId
@@ -50,7 +54,7 @@ internal class AcceptedInputGraphWriter(
             require(userMessageId.isNotBlank())
             require(modelMessageId.isNotBlank())
             require(modelId.isNotBlank())
-            require(newConversation == null || newConversation.id == conversationId)
+            require(creation.newConversation == null || creation.newConversation.id == conversationId)
         }
     }
 
@@ -64,7 +68,7 @@ internal class AcceptedInputGraphWriter(
         request: Request,
         beforeRoomCommit: () -> Unit = {},
     ): Commit {
-        val topology = if (request.newConversation == null) {
+        val topology = if (request.creation.newConversation == null) {
             conversations.getProviderContextTopologySnapshot(request.conversationId)
         } else {
             null
@@ -118,16 +122,16 @@ internal class AcceptedInputGraphWriter(
         )
 
         beforeRoomCommit()
-        val graph = request.newConversation?.let { conversation ->
+        val graph = request.creation.newConversation?.let { conversation ->
             conversations.createConversationRunWithMessages(
                 conversation = conversation,
                 run = run,
                 messages = listOf(userMessage, modelMessage),
                 messageSelectionUpdates = selectionUpdates,
                 conversationModelId = request.modelId,
-                conversationSettingsJson = request.newConversationSettings?.let(Json::encodeToString),
-                expectedNewChatPersist = request.newChatPersistSnapshot,
-                onFirstInput = request.onFirstInput,
+                conversationSettingsJson = request.creation.newConversationSettings?.let(Json::encodeToString),
+                expectedNewChatPersist = request.creation.newChatPersistSnapshot,
+                onFirstInput = request.creation.onFirstInput,
                 at = request.userTimestamp,
             )
         } ?: conversations.createRunWithMessages(

@@ -20,6 +20,12 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal class QueuedInputObservers(
+    val isConversationOpen: (String) -> Boolean,
+    val onScrollToAbsoluteBottomAfter: (conversationId: String, messageId: String) -> Unit,
+    val onUserMessagePersisted: (messageId: String, text: String) -> Unit,
+)
+
 /** One exact FIFO lease paired with the mailbox effect that authorizes its fresh Run. */
 internal data class QueuedDrainClaim(
     val lease: GuidanceBatchLease,
@@ -43,17 +49,15 @@ internal class QueuedGuidanceDrainExecutor(
     private val terminalSettlement: GenerationTerminalSettlementController,
     private val boundRunGenerationLauncher: BoundRunGenerationLauncher,
     private val toUiMessage: (MessageEntity) -> ChatMessage,
-    private val isConversationOpen: (String) -> Boolean,
     private val projectGraph: (
         conversationId: String,
         messages: List<ChatMessage>,
         selectedChildren: Map<String?, String>,
         streamingMessage: ChatMessage,
     ) -> Unit,
-    private val onScrollToAbsoluteBottomAfter: (conversationId: String, messageId: String) -> Unit,
-    private val onUserMessagePersisted: (messageId: String, text: String) -> Unit,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val observers: QueuedInputObservers,
 ) {
     /** Called only while [ConversationGenerationState.queueMutationMutex] is held. */
     suspend fun claimUnderLock(
@@ -128,191 +132,61 @@ internal class QueuedGuidanceDrainExecutor(
         state: ConversationGenerationState,
         claim: QueuedDrainClaim,
     ) {
-        var activeLease = claim.lease
         val conversationId = state.conversationId
         check(claim.inputEffect.identity.conversationId == conversationId)
         val uiToken = claim.uiToken
-        val runId = claim.inputEffect.identity.runId
         state.loadingChange(uiToken, true)
         val jobBodyStarted = AtomicBoolean(false)
         val generationJob = state.launchGenerationJob(uiToken) {
             jobBodyStarted.set(true)
-            var setupModelMessageId: String? = null
-            var graphCommitted = false
-            var runBound = false
-            var stopFinalizationClaimed = false
-            suspend fun reconcileGuidanceOwnership(): Boolean =
-                withContext(kotlinx.coroutines.NonCancellable) {
-                    if (!graphCommitted) {
-                        graphCommitted = conversations.getRun(runId) != null
-                    }
-                    state.settleGuidanceClaim(claim.lease.id, durable = graphCommitted)
-                    graphCommitted
+            DrainAdmission(state, claim).execute()
+        }
+        generationJob?.invokeOnCompletion {
+            if (!jobBodyStarted.get()) {
+                state.settleGuidanceClaim(claim.lease.id, durable = false)
+            }
+        }
+        if (generationJob == null) {
+            state.settleGuidanceClaim(claim.lease.id, durable = false)
+            state.scope.launch {
+                state.awaitSendAvailable()
+                val retryClaim = state.queueMutationMutex.withLock {
+                    val retryLease = state.claimQueuedSends() ?: return@withLock null
+                    claimUnderLock(state, retryLease)
                 }
+                retryClaim?.let { launchClaim(state, it) }
+            }
+        }
+    }
+
+    /** The original lease ID survives receipt retirement and uncertain transaction recovery. */
+    private inner class DrainAdmission(
+        private val state: ConversationGenerationState,
+        private val claim: QueuedDrainClaim,
+    ) {
+        private val conversationId = state.conversationId
+        private val uiToken = claim.uiToken
+        private val runId = claim.inputEffect.identity.runId
+        private var activeLease = claim.lease
+        private var setupModelMessageId: String? = null
+        private var graphCommitted = false
+        private var runBound = false
+        private var stopFinalizationClaimed = false
+        private suspend fun reconcileGuidanceOwnership(): Boolean =
+            withContext(kotlinx.coroutines.NonCancellable) {
+                if (!graphCommitted) {
+                    graphCommitted = conversations.getRun(runId) != null
+                }
+                state.settleGuidanceClaim(claim.lease.id, durable = graphCommitted)
+                graphCommitted
+            }
+
+        suspend fun execute() {
             try {
-                if (!state.acquireGenerationAdmission(uiToken, executionCoordinator)) return@launchGenerationJob
+                if (!state.acquireGenerationAdmission(uiToken, executionCoordinator)) return
                 val persistId = state.nextPersistId()
                 executionCoordinator.withConversationLock(conversationId) {
-                    // A selected-owner completion may reach this lock before page recovery.
-                    // No live process execution owns this conversation while admission holds it.
-                    conversations.recoverConversationRuntime(conversationId)
-                    var activeBatch = activeLease.batch
-                    val receipts = activeBatch.flatMap { send ->
-                        send.source?.subagentResults.orEmpty().map { it.toPair() }
-                    }.toSet()
-                    if (receipts.isNotEmpty()) {
-                        val retained = state.queueMutationMutex.withLock {
-                            val consumed = conversations.consumedSubagentResults(conversationId, receipts)
-                            state.retireSubagentResults(activeLease, consumed)
-                        }
-                        if (retained == null) {
-                            state.commands.inputPersistenceFailed(claim.inputEffect.identity)
-                            return@withConversationLock
-                        }
-                        activeLease = retained
-                        activeBatch = retained.batch
-                    }
-                    val bubbles = activeBatch
-                    val selectedInput = activeBatch.last()
-                    val capturedSnapshot = selectedInput.generationSnapshot
-                        ?.copy(conversationId = conversationId, runId = runId)
-                        ?: requestBuilder.captureAdmissionSnapshot(
-                            conversationId = conversationId,
-                            runId = runId,
-                            modelId = selectedInput.modelId,
-                            automationCaller = activeBatch.any { send -> send.source?.kind in setOf(
-                                com.newoether.agora.model.MessageSource.Kind.TASK,
-                                com.newoether.agora.model.MessageSource.Kind.LOOP,
-                            ) || send.generationSnapshot?.context?.phone?.automationCaller == true },
-                        )
-                    val generationSnapshot = narrowQueuedGuidancePermissions(activeBatch, capturedSnapshot)
-                    val topology =
-                        conversations.getProviderContextTopologySnapshot(conversationId)
-                    val leaf = topology?.let { snapshot ->
-                        val leafId = selectedVisibleContextMessageIds(snapshot).lastOrNull()
-                        snapshot.messages.firstOrNull { it.id == leafId }
-                    }
-                    val parentId = leaf?.id
-                    val start = clock()
-                    // Each bubble chains onto the previous one; the model answers them together.
-                    val users = bubbles.mapIndexed { index, queued ->
-                        MessageEntity(
-                            id = queued.id,
-                            conversationId = conversationId,
-                            parentId = if (index == 0) parentId else bubbles[index - 1].id,
-                            text = queued.text,
-                            images = queued.preparedImages,
-                            thoughts = null,
-                            status = MessageStatus.SUCCESS,
-                            participant = Participant.USER,
-                            timestamp = start + index,
-                            attachmentMeta = queued.preparedAttachmentMetaJson,
-                            runId = runId,
-                            runSequence = index.toLong(),
-                            consumedAtPass = 0,
-                            sourceJson = MessageSource.encode(queued.source),
-                        )
-                    }
-                    val modelMessageId = idFactory()
-                    setupModelMessageId = modelMessageId
-                    val placeholderEntity = MessageEntity(
-                        id = modelMessageId,
-                        conversationId = conversationId,
-                        parentId = users.last().id,
-                        text = "",
-                        thoughts = null,
-                        status = MessageStatus.SENDING,
-                        participant = Participant.MODEL,
-                        timestamp = start + users.size,
-                        modelName = generationSnapshot.selectedModelId,
-                        runId = runId,
-                        runSequence = users.size.toLong(),
-                    )
-                    val selectionUpdates = buildMap<String?, String> {
-                        users.forEach { put(it.parentId, it.id) }
-                        put(users.last().id, modelMessageId)
-                    }
-                    val graphCommit = conversations.createRunWithMessages(
-                        run = RunEntity(
-                            id = runId,
-                            conversationId = conversationId,
-                            parentRunId = leaf?.runId,
-                            status = RunStatus.ACTIVE,
-                            activeSlot = 1,
-                            startedAt = start,
-                            lastCheckpointAt = placeholderEntity.timestamp,
-                        ),
-                        messages = users + placeholderEntity,
-                        messageSelectionUpdates = selectionUpdates,
-                        conversationModelId = generationSnapshot.selectedModelId,
-                        at = start,
-                        touchConversationOnAdmission = true,
-                    )
-                    val committedUsers = graphCommit.messages.dropLast(1)
-                    val committedPlaceholder = graphCommit.messages.last()
-                    graphCommitted = true
-                    check(state.settleGuidanceClaim(claim.lease.id, durable = true))
-                    val binding = withContext(kotlinx.coroutines.NonCancellable) {
-                        state.finishInputPersistence(claim.inputEffect.identity)
-                    }
-                    runBound = binding is ConversationGenerationState.RunBindingOutcome.Active
-                    if (!runBound) {
-                        if (binding is ConversationGenerationState.RunBindingOutcome.Stopping) {
-                            stopFinalizationClaimed = true
-                            terminalSettlement.settleLateBoundStop(state, binding)
-                        } else {
-                            withContext(kotlinx.coroutines.NonCancellable) {
-                                conversations.finishStoppedGeneration(emptyList(), runId)
-                            }
-                        }
-                        return@withConversationLock
-                    }
-                    committedUsers.forEach { user ->
-                        if (user.text.isNotBlank()) {
-                            runCatching { onUserMessagePersisted(user.id, user.text) }
-                                .onFailure { error ->
-                                    DebugLog.w(
-                                        "MessageGenerationController",
-                                        "Failed to enqueue queued-message indexing for ${user.id}",
-                                        error,
-                                    )
-                                }
-                        }
-                        try {
-                            settings.application.incrementMessagesSent()
-                        } catch (error: Exception) {
-                            DebugLog.w(
-                                "MessageGenerationController",
-                                "Failed to increment the queued sent-message counter",
-                                error,
-                            )
-                        }
-                    }
-                    val placeholder = toUiMessage(committedPlaceholder)
-                    state.streamUpdate(uiToken, placeholder)
-                    if (isConversationOpen(conversationId)) {
-                        onScrollToAbsoluteBottomAfter(conversationId, committedUsers.last().id)
-                        projectGraph(
-                            conversationId,
-                            committedUsers.map(toUiMessage) + placeholder,
-                            graphCommit.messageSelections,
-                            placeholder,
-                        )
-                    }
-                    boundRunGenerationLauncher.launch(
-                        BoundRunGenerationRequest(
-                            conversationId = conversationId,
-                            modelMessageId = modelMessageId,
-                            startTime = committedPlaceholder.timestamp,
-                            snapshot = generationSnapshot,
-                            uiToken = uiToken,
-                            persistId = persistId,
-                            runId = runId,
-                            pass = 0,
-                            requestKind = "queued_guidance",
-                        ),
-                        state,
-                    )
+                    commitAndLaunch(persistId)
                 }
             } catch (error: CancellationException) {
                 val durable = reconcileGuidanceOwnership()
@@ -354,21 +228,168 @@ internal class QueuedGuidanceDrainExecutor(
                 if (!durable) state.deferNextQueueDrain()
             }
         }
-        generationJob?.invokeOnCompletion {
-            if (!jobBodyStarted.get()) {
-                state.settleGuidanceClaim(claim.lease.id, durable = false)
-            }
-        }
-        if (generationJob == null) {
-            state.settleGuidanceClaim(claim.lease.id, durable = false)
-            state.scope.launch {
-                state.awaitSendAvailable()
-                val retryClaim = state.queueMutationMutex.withLock {
-                    val retryLease = state.claimQueuedSends() ?: return@withLock null
-                    claimUnderLock(state, retryLease)
+
+        private suspend fun commitAndLaunch(persistId: Long) {
+            // A selected-owner completion may reach this lock before page recovery.
+            // No live process execution owns this conversation while admission holds it.
+            conversations.recoverConversationRuntime(conversationId)
+            var activeBatch = activeLease.batch
+            val receipts = activeBatch.flatMap { send ->
+                send.source?.subagentResults.orEmpty().map { it.toPair() }
+            }.toSet()
+            if (receipts.isNotEmpty()) {
+                val retained = state.queueMutationMutex.withLock {
+                    val consumed = conversations.consumedSubagentResults(conversationId, receipts)
+                    state.retireSubagentResults(activeLease, consumed)
                 }
-                retryClaim?.let { launchClaim(state, it) }
+                if (retained == null) {
+                    state.commands.inputPersistenceFailed(claim.inputEffect.identity)
+                    return
+                }
+                activeLease = retained
+                activeBatch = retained.batch
             }
+            val bubbles = activeBatch
+            val selectedInput = activeBatch.last()
+            val capturedSnapshot = selectedInput.generationSnapshot
+                ?.copy(conversationId = conversationId, runId = runId)
+                ?: requestBuilder.captureAdmissionSnapshot(
+                    conversationId = conversationId,
+                    runId = runId,
+                    modelId = selectedInput.modelId,
+                    automationCaller = activeBatch.any { send -> send.source?.kind in setOf(
+                        com.newoether.agora.model.MessageSource.Kind.TASK,
+                        com.newoether.agora.model.MessageSource.Kind.LOOP,
+                    ) || send.generationSnapshot?.context?.actions?.phone?.automationCaller == true },
+                )
+            val generationSnapshot = narrowQueuedGuidancePermissions(activeBatch, capturedSnapshot)
+            val topology =
+                conversations.getProviderContextTopologySnapshot(conversationId)
+            val leaf = topology?.let { snapshot ->
+                val leafId = selectedVisibleContextMessageIds(snapshot).lastOrNull()
+                snapshot.messages.firstOrNull { it.id == leafId }
+            }
+            val parentId = leaf?.id
+            val start = clock()
+            // Each bubble chains onto the previous one; the model answers them together.
+            val users = bubbles.mapIndexed { index, queued ->
+                MessageEntity(
+                    id = queued.id,
+                    conversationId = conversationId,
+                    parentId = if (index == 0) parentId else bubbles[index - 1].id,
+                    text = queued.text,
+                    images = queued.preparedImages,
+                    thoughts = null,
+                    status = MessageStatus.SUCCESS,
+                    participant = Participant.USER,
+                    timestamp = start + index,
+                    attachmentMeta = queued.preparedAttachmentMetaJson,
+                    runId = runId,
+                    runSequence = index.toLong(),
+                    consumedAtPass = 0,
+                    sourceJson = MessageSource.encode(queued.source),
+                )
+            }
+            val modelMessageId = idFactory()
+            setupModelMessageId = modelMessageId
+            val placeholderEntity = MessageEntity(
+                id = modelMessageId,
+                conversationId = conversationId,
+                parentId = users.last().id,
+                text = "",
+                thoughts = null,
+                status = MessageStatus.SENDING,
+                participant = Participant.MODEL,
+                timestamp = start + users.size,
+                modelName = generationSnapshot.selectedModelId,
+                runId = runId,
+                runSequence = users.size.toLong(),
+            )
+            val selectionUpdates = buildMap<String?, String> {
+                users.forEach { put(it.parentId, it.id) }
+                put(users.last().id, modelMessageId)
+            }
+            val graphCommit = conversations.createRunWithMessages(
+                run = RunEntity(
+                    id = runId,
+                    conversationId = conversationId,
+                    parentRunId = leaf?.runId,
+                    status = RunStatus.ACTIVE,
+                    activeSlot = 1,
+                    startedAt = start,
+                    lastCheckpointAt = placeholderEntity.timestamp,
+                ),
+                messages = users + placeholderEntity,
+                messageSelectionUpdates = selectionUpdates,
+                conversationModelId = generationSnapshot.selectedModelId,
+                at = start,
+                touchConversationOnAdmission = true,
+            )
+            val committedUsers = graphCommit.messages.dropLast(1)
+            val committedPlaceholder = graphCommit.messages.last()
+            graphCommitted = true
+            check(state.settleGuidanceClaim(claim.lease.id, durable = true))
+            val binding = withContext(kotlinx.coroutines.NonCancellable) {
+                state.finishInputPersistence(claim.inputEffect.identity)
+            }
+            runBound = binding is ConversationGenerationState.RunBindingOutcome.Active
+            if (!runBound) {
+                if (binding is ConversationGenerationState.RunBindingOutcome.Stopping) {
+                    stopFinalizationClaimed = true
+                    terminalSettlement.settleLateBoundStop(state, binding)
+                } else {
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        conversations.finishStoppedGeneration(emptyList(), runId)
+                    }
+                }
+                return
+            }
+            committedUsers.forEach { user ->
+                if (user.text.isNotBlank()) {
+                    runCatching { observers.onUserMessagePersisted(user.id, user.text) }
+                        .onFailure { error ->
+                            DebugLog.w(
+                                "MessageGenerationController",
+                                "Failed to enqueue queued-message indexing for ${user.id}",
+                                error,
+                            )
+                        }
+                }
+                try {
+                    settings.application.incrementMessagesSent()
+                } catch (error: Exception) {
+                    DebugLog.w(
+                        "MessageGenerationController",
+                        "Failed to increment the queued sent-message counter",
+                        error,
+                    )
+                }
+            }
+            val placeholder = toUiMessage(committedPlaceholder)
+            state.streamUpdate(uiToken, placeholder)
+            if (observers.isConversationOpen(conversationId)) {
+                observers.onScrollToAbsoluteBottomAfter(conversationId, committedUsers.last().id)
+                projectGraph(
+                    conversationId,
+                    committedUsers.map(toUiMessage) + placeholder,
+                    graphCommit.messageSelections,
+                    placeholder,
+                )
+            }
+            boundRunGenerationLauncher.launch(
+                BoundRunGenerationRequest(
+                    conversationId = conversationId,
+                    modelMessageId = modelMessageId,
+                    startTime = committedPlaceholder.timestamp,
+                    snapshot = generationSnapshot,
+                    uiToken = uiToken,
+                    persistId = persistId,
+                    runId = runId,
+                    pass = 0,
+                    requestKind = "queued_guidance",
+                ),
+                state,
+            )
         }
     }
 }

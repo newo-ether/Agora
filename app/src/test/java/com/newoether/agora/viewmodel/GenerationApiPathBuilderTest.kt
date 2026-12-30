@@ -31,6 +31,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GenerationApiPathBuilderTest {
+    @Test fun endpointCredentialsAreNotRenderedInSnapshotDiagnostics() {
+        val config = generationConfig().copy(endpoint = GenerationEndpoint("sensitive-api-key", "private-url"))
+        assertFalse(config.toString().contains("sensitive-api-key"))
+        assertFalse(config.toString().contains("private-url"))
+    }
+
     @Test
     fun `caller snapshot produces compact-bounded path and exact provider config`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
@@ -47,7 +53,14 @@ class GenerationApiPathBuilderTest {
             GenerationApiPathRequest(
                 parentId = model.id,
                 conversationId = "conversation",
-                config = generationConfig().copy(anthropicCacheEnabled = false, anthropicCacheTtl = "5m"),
+                config = generationConfig().let { source ->
+                    source.copy(
+                        providerOptions = source.providerOptions.copy(
+                            anthropicCacheEnabled = false,
+                            anthropicCacheTtl = "5m",
+                        ),
+                    )
+                },
                 context = ToolAdmission(),
                 loadedMessages = listOf(message("old", null, 0), compact, user, model),
             ),
@@ -85,10 +98,12 @@ class GenerationApiPathBuilderTest {
             },
         )
         val user = message("user", null, 0, Participant.USER)
-        val config = generationConfig().copy(
-            effectiveSystemPrompt = null,
-            lowContextModeEnabled = true,
-        )
+        val config = generationConfig().let { source ->
+            source.copy(
+                prompt = source.prompt.copy(effectiveSystemPrompt = null),
+                lowContextModeEnabled = true,
+            )
+        }
 
         val path = builder.build(
             GenerationApiPathRequest(
@@ -127,26 +142,34 @@ class GenerationApiPathBuilderTest {
                     loadedMessages = listOf(user),
                 ),
             ).providerConfig.includeAssistantReasoning
-        val deepSeek = generationConfig(Constants.PROVIDER_DEEPSEEK).copy(
-            modelId = "deepseek-chat",
-            thinkingEnabled = true,
-        )
+        val deepSeek = generationConfig(Constants.PROVIDER_DEEPSEEK).let { source ->
+            source.copy(
+                modelId = "deepseek-chat",
+                reasoning = source.reasoning.copy(thinkingEnabled = true),
+            )
+        }
         assertTrue(build(deepSeek))
         assertTrue(build(deepSeek.copy(providerName = "Relay")))
         assertFalse(build(deepSeek, withTools = false))
-        assertFalse(build(deepSeek.copy(responsesApiEnabled = true)))
-        assertFalse(build(deepSeek.copy(thinkingEnabled = false)))
+        assertFalse(build(deepSeek.copy(
+            providerOptions = deepSeek.providerOptions.copy(responsesApiEnabled = true),
+        )))
+        assertFalse(build(deepSeek.copy(reasoning = deepSeek.reasoning.copy(thinkingEnabled = false))))
     }
 
     @Test
     fun `replay reasoning setting forces reasoning accounting without deepseek policy`() = runTest {
         val repository = mockk<ConversationRepository>(relaxed = true)
         val user = message("user", null, 0, Participant.USER)
-        val config = generationConfig("Custom").copy(
-            modelId = "plain-model",
-            thinkingEnabled = false,
-            replayReasoningInHistory = true,
-        )
+        val config = generationConfig("Custom").let { source ->
+            source.copy(
+                modelId = "plain-model",
+                reasoning = source.reasoning.copy(
+                    thinkingEnabled = false,
+                    replayReasoningInHistory = true,
+                ),
+            )
+        }
         val path = GenerationApiPathBuilder(
             conversations = repository,
             generationErrorFormatter = { it },
@@ -453,7 +476,11 @@ class GenerationApiPathBuilderTest {
             GenerationApiPathRequest(
                 parentId = message.id,
                 conversationId = "conversation",
-                config = generationConfig("OpenAI Compatible").copy(promptCacheKeyEnabled = true),
+                config = generationConfig("OpenAI Compatible").let { source ->
+                    source.copy(
+                        providerOptions = source.providerOptions.copy(promptCacheKeyEnabled = true),
+                    )
+                },
                 context = ToolAdmission(),
                 loadedMessages = listOf(message),
             ),
@@ -522,12 +549,20 @@ class GenerationApiPathBuilderTest {
     private fun generationConfig(providerName: String = "provider") = GenerationConfig(
         providerName = providerName,
         modelId = "model-id",
-        apiKey = "key",
-        effectiveSystemPrompt = "system",
-        codeExecutionEnabled = false,
-        googleSearchEnabled = false,
-        thinkingEnabled = false,
-        baseUrl = null,
+        endpoint = GenerationEndpoint(
+            apiKey = "key",
+            baseUrl = null,
+        ),
+        prompt = GenerationPrompt(
+            effectiveSystemPrompt = "system",
+        ),
+        providerOptions = GenerationProviderOptions(
+            codeExecutionEnabled = false,
+            googleSearchEnabled = false,
+        ),
+        reasoning = GenerationReasoning(
+            thinkingEnabled = false,
+        ),
     )
 
     private fun toolDefinition() = ToolDefinition(

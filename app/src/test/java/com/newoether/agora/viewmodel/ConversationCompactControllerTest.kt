@@ -7,11 +7,9 @@ import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.ProviderContextTopologySnapshot
 import com.newoether.agora.data.repository.ConversationRepository
-import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
-import com.newoether.agora.model.RunEffectIdentity
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -114,19 +112,23 @@ class ConversationCompactControllerTest {
         assertFalse(launchRequest.captured.touchConversationOnAdmission)
         assertNull(launchRequest.captured.conversationModelId)
         assertPreservedGenerationControls(launchRequest.captured.snapshot.config)
-        assertEquals("compact prompt", launchRequest.captured.snapshot.config.effectiveSystemPrompt)
+        assertEquals("compact prompt", launchRequest.captured.snapshot.config.prompt.effectiveSystemPrompt)
         assertEquals(
             BuiltInPrompts.CONTEXT_COMPACT_USER,
-            launchRequest.captured.snapshot.config.initialUserPrompt,
+            launchRequest.captured.snapshot.config.prompt.initialUserPrompt,
         )
         assertTrue(launchRequest.captured.queueDrainRequiresSuccess)
         assertFalse(launchRequest.captured.continuesAfterSuccess)
         assertEquals(1L, started!!.uiToken)
         assertFalse(launchRequest.captured.alreadyHoldsConversationLock)
-        val disabledControls = compactSnapshot().config.copy(
-            thinkingEnabled = false,
-            thinkingBudgetEnabled = false,
-        )
+        val disabledControls = compactSnapshot().config.let { source ->
+            source.copy(
+                reasoning = source.reasoning.copy(
+                    thinkingEnabled = false,
+                    thinkingBudgetEnabled = false,
+                ),
+            )
+        }
         controller(
             conversations,
             operation,
@@ -145,8 +147,10 @@ class ConversationCompactControllerTest {
         assertTrue(launchRequest.captured.alreadyHoldsConversationLock)
         assertTrue(launchRequest.captured.continuesAfterSuccess)
         assertEquals(disabledControls, launchRequest.captured.snapshot.config.copy(
-            effectiveSystemPrompt = disabledControls.effectiveSystemPrompt,
-            initialUserPrompt = disabledControls.initialUserPrompt,
+            prompt = launchRequest.captured.snapshot.config.prompt.copy(
+                effectiveSystemPrompt = disabledControls.prompt.effectiveSystemPrompt,
+                initialUserPrompt = disabledControls.prompt.initialUserPrompt,
+            ),
         ))
         assertFalse(launchRequest.captured.snapshot.context.web.webSearchEnabled)
         assertFalse(launchRequest.captured.snapshot.context.shell.shellEnabled)
@@ -249,11 +253,11 @@ class ConversationCompactControllerTest {
         assertPreservedGenerationControls(launchRequest.captured.snapshot.config)
         assertEquals(
             "system",
-            launchRequest.captured.snapshot.config.effectiveSystemPrompt,
+            launchRequest.captured.snapshot.config.prompt.effectiveSystemPrompt,
         )
         assertEquals(
             "compact prompt\n\n" + BuiltInPrompts.CONTEXT_COMPACT_USER,
-            launchRequest.captured.snapshot.config.initialUserPrompt,
+            launchRequest.captured.snapshot.config.prompt.initialUserPrompt,
         )
         state.dispose()
         Unit
@@ -616,18 +620,24 @@ class ConversationCompactControllerTest {
     ): GenerationAdmissionSnapshot {
         val snapshot = testGenerationAdmissionSnapshot(conversationId = conversationId, runId = runId)
         val controls = snapshot.config.copy(
-            thinkingEnabled = true,
-            thinkingLevel = "high",
-            thinkingBudgetEnabled = true,
-            thinkingBudgetTokens = 16384,
-            temperature = 0.7f,
-            maxTokens = 12345,
-            topP = 0.8f,
-            frequencyPenalty = 0.2f,
-            presencePenalty = 0.3f,
-            openAiServiceTier = "priority",
-            promptCacheKeyEnabled = true,
-            anthropicCacheTtl = "5m",
+            reasoning = snapshot.config.reasoning.copy(
+                thinkingEnabled = true,
+                thinkingLevel = "high",
+                thinkingBudgetEnabled = true,
+                thinkingBudgetTokens = 16384,
+            ),
+            sampling = snapshot.config.sampling.copy(
+                temperature = 0.7f,
+                maxTokens = 12345,
+                topP = 0.8f,
+                frequencyPenalty = 0.2f,
+                presencePenalty = 0.3f,
+            ),
+            providerOptions = snapshot.config.providerOptions.copy(
+                openAiServiceTier = "priority",
+                promptCacheKeyEnabled = true,
+                anthropicCacheTtl = "5m",
+            ),
         )
         return snapshot.copy(config = controls,
             automaticCompact = snapshot.automaticCompact.copy(generationConfig = controls))
@@ -636,8 +646,10 @@ class ConversationCompactControllerTest {
     private fun assertPreservedGenerationControls(actual: GenerationConfig) {
         val expected = compactSnapshot().config
         assertEquals(expected, actual.copy(
-            effectiveSystemPrompt = expected.effectiveSystemPrompt,
-            initialUserPrompt = expected.initialUserPrompt,
+            prompt = actual.prompt.copy(
+                effectiveSystemPrompt = expected.prompt.effectiveSystemPrompt,
+                initialUserPrompt = expected.prompt.initialUserPrompt,
+            ),
             rejectToolCalls = expected.rejectToolCalls,
         ))
     }

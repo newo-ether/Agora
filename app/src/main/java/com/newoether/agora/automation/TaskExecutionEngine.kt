@@ -373,7 +373,7 @@ class TaskExecutionEngine(
                 contextOverride.applyTo(captured, foregroundServiceManagedExternally)
             } else {
                 captured.withExecutionInputs(
-                    captured.context.copy(automationToolsEnabled = false),
+                    captured.context.copy(actions = captured.context.actions.copy(automationToolsEnabled = false)),
                     captured.transcription,
                     foregroundServiceManagedExternally,
                 )
@@ -383,8 +383,10 @@ class TaskExecutionEngine(
                 generationSnapshot.context,
             )
             val automaticCompactConfig = generationSnapshot.automaticCompact.copy(
-                fixedTokenCost = fixedTokenCost,
-                mainModelId = generationSnapshot.config.modelId,
+                accounting = generationSnapshot.automaticCompact.accounting.copy(
+                    fixedTokenCost = fixedTokenCost,
+                    mainModelId = generationSnapshot.config.modelId,
+                ),
             )
 
             // Pre-send Compact is an isolated standard generation. Only a fresh durable SUCCESS
@@ -527,42 +529,42 @@ class TaskExecutionEngine(
                 ),
             )
             val baseCallbacks = generationState.callbacksFor(uiToken, persistToken)
-            val generationResult = withContext(ownerJob) {
-                generationManager.generate(
+            val generationRequest = BoundRunGenerationRequest(
                 conversationId = conversationId,
                 modelMessageId = modelMessageId,
                 startTime = startTime,
-                modelName = generationSnapshot.selectedModelId,
+                snapshot = generationSnapshot,
+                uiToken = uiToken,
+                persistId = persistToken,
                 runId = runId,
                 pass = 0,
-                ownerToken = uiToken,
-                config = generationSnapshot.config,
-                ctx = generationSnapshot.context,
-                imageTranscription = generationSnapshot.transcription,
-                managedExternally = generationSnapshot.managedExternally,
-                providerInstances = generationSnapshot.providerInstances,
-                generationJob = currentCoroutineContext()[Job],
-                callbacks = baseCallbacks.copy(
-                    onStreamUpdate = { message ->
-                        lastStreamed = message
-                        baseCallbacks.onStreamUpdate(message)
-                    },
-                    onToolRoundPersisted = {
-                        if (
-                            contextCompactor.automaticNeeded(
-                                conversationId = conversationId,
-                                contextLimit = generationSnapshot.config.maxContextWindow,
-                                config = automaticCompactConfig,
-                            )
-                        ) {
-                            ToolRoundBoundaryDecision.CompleteForFollowUp
-                        } else {
-                            ToolRoundBoundaryDecision.Continue
-                        }
-                    },
-                ),
-                streamScope = generationState.streamScope,
-                requestTrace = requestTrace,
+                requestKind = requestKind,
+            )
+            val generationResult = withContext(ownerJob) {
+                generationManager.generate(
+                    request = generationRequest,
+                    generationJob = currentCoroutineContext()[Job],
+                    callbacks = baseCallbacks.copy(
+                        onStreamUpdate = { message ->
+                            lastStreamed = message
+                            baseCallbacks.onStreamUpdate(message)
+                        },
+                        onToolRoundPersisted = {
+                            if (
+                                contextCompactor.automaticNeeded(
+                                    conversationId = conversationId,
+                                    contextLimit = generationSnapshot.config.maxContextWindow,
+                                    config = automaticCompactConfig,
+                                )
+                            ) {
+                                ToolRoundBoundaryDecision.CompleteForFollowUp
+                            } else {
+                                ToolRoundBoundaryDecision.Continue
+                            }
+                        },
+                    ),
+                    streamScope = generationState.streamScope,
+                    requestTrace = requestTrace,
                 )
             }
             val boundaryParentId = generationResult.followUpParentMessageId
@@ -583,17 +585,7 @@ class TaskExecutionEngine(
                     contextCompactor = contextCompactor,
                     appContext = appContext,
                     initialRequest = AutomaticCompactContinuationRequest(
-                        generationRequest = BoundRunGenerationRequest(
-                            conversationId = conversationId,
-                            modelMessageId = modelMessageId,
-                            startTime = startTime,
-                            snapshot = generationSnapshot,
-                            uiToken = uiToken,
-                            persistId = persistToken,
-                            runId = runId,
-                            pass = 0,
-                            requestKind = requestKind,
-                        ),
+                        generationRequest = generationRequest,
                         parentMessageId = boundaryParentId,
                         config = automaticCompactConfig,
                     ),

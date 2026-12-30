@@ -36,23 +36,28 @@ private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, a
 
     // Configuration comes from the chosen row. Permissions can only narrow across the batch.
     // Keep chosen order and never import an earlier row's recommendation or retired identifiers.
-    val candidates = subagents.subagentModelIds?.filter { model ->
-        restrictions.all { model in it.subagents.subagentModelIds.orEmpty() }
+    val candidates = actions.subagents.subagentModelIds?.filter { model ->
+        restrictions.all { model in it.actions.subagents.subagentModelIds.orEmpty() }
     }
     val deniedGroups = restrictions.flatMap { SessionToolGroup.fromIds(it.disabledToolGroups) }
     return copy(
         disabledToolGroups = disabledToolGroups + deniedGroups.map { it.id },
-        phone = phone.copy(
-            phoneEnabled = allowed { it.phone.phoneEnabled && it.phone.phoneMode == phone.phoneMode },
-            phoneReady = allowed { it.phone.phoneReady },
-            phoneAllowAutomation = allowed { it.phone.phoneAllowAutomation },
-            automationCaller = phone.automationCaller || automaticSource || restrictions.any { it.phone.automationCaller },
-        ),
-        subagents = subagents.copy(
-            subagentToolsEnabled = allowed { it.subagents.subagentToolsEnabled },
-            subagentDeleteEnabled = allowed { it.subagents.subagentDeleteEnabled },
-            subagentModelIds = candidates,
-            subagentRecommendedModel = subagents.subagentRecommendedModel?.takeIf { it in candidates.orEmpty() },
+        actions = actions.copy(
+            phone = actions.phone.copy(
+                phoneEnabled = allowed { it.actions.phone.phoneEnabled && it.actions.phone.phoneMode == actions.phone.phoneMode },
+                phoneReady = allowed { it.actions.phone.phoneReady },
+                phoneAllowAutomation = allowed { it.actions.phone.phoneAllowAutomation },
+                automationCaller = actions.phone.automationCaller || automaticSource || restrictions.any { it.actions.phone.automationCaller },
+            ),
+            subagents = actions.subagents.copy(
+                subagentToolsEnabled = allowed { it.actions.subagents.subagentToolsEnabled },
+                subagentDeleteEnabled = allowed { it.actions.subagents.subagentDeleteEnabled },
+                subagentModelIds = candidates,
+                subagentRecommendedModel = actions.subagents.subagentRecommendedModel?.takeIf { it in candidates.orEmpty() },
+            ),
+            ask = actions.ask.copy(askUserEnabled = allowed { it.actions.ask.askUserEnabled }),
+            automationToolsEnabled = allowed { it.actions.automationToolsEnabled },
+            mcpToolsEnabled = allowed { it.actions.mcpToolsEnabled },
         ),
         plans = plans.copy(
             todoEnabled = allowed { it.plans.todoEnabled },
@@ -70,9 +75,6 @@ private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, a
         history = history.copy(accessPastConversations = allowed { it.history.accessPastConversations }),
         web = web.copy(webSearchEnabled = allowed { it.web.webSearchEnabled }),
         imageEnabled = allowed { it.imageEnabled },
-        ask = ask.copy(askUserEnabled = allowed { it.ask.askUserEnabled }),
-        automationToolsEnabled = allowed { it.automationToolsEnabled },
-        mcpToolsEnabled = allowed { it.mcpToolsEnabled },
         shell = shell.copy(
             shellEnabled = allowed { it.shell.shellEnabled },
             sandboxEnabled = allowed { it.shell.sandboxEnabled },

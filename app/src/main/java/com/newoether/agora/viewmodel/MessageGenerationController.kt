@@ -3,17 +3,11 @@ package com.newoether.agora.viewmodel
 import android.app.Application
 import android.content.Context
 import com.newoether.agora.R
-import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.local.ChatEntity
-import com.newoether.agora.data.local.NewChatPersistEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.model.MessageStatus
-import com.newoether.agora.model.Participant
-import com.newoether.agora.model.RunEffect
 import com.newoether.agora.model.SelectedAttachment
 import com.newoether.agora.util.Constants
 import kotlinx.coroutines.CancellationException
@@ -27,6 +21,35 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
+
+private class SendDelivery(
+    val onAccepted: suspend (SendAcceptance) -> Unit,
+    /** Client that issued this Send; null for automatic sends (queue drain, Loop cycle). */
+    val origin: ChatClient?,
+    val scrollPolicy: SendScrollPolicy = SendScrollPolicy.FORCE,
+    val originNewChatEntryId: Long? = null,
+    /** Reports the model row this send created, so an automation caller never has to re-derive
+     *  it by scanning the conversation tail (a concurrent branch would win that scan). */
+    val onModelMessageCreated: ((String) -> Unit)? = null,
+    val onGenerationJob: ((kotlinx.coroutines.Job?) -> Unit)? = null,
+)
+
+private class SendAdmissionPolicy(
+    val requestKind: String = "chat",
+    val touchConversationOnAdmission: Boolean,
+    val alreadyHoldsLock: Boolean = false,
+    val directOnly: Boolean = false,
+)
+
+internal class GenerationObservers(
+    val onSnackbar: (String) -> Unit,
+    val onUserMessagePersisted: (messageId: String, text: String) -> Unit = { _, _ -> },
+)
+
+internal class GenerationModelSources(
+    val generationManagerProvider: () -> GenerationManager,
+    val providerRegistry: ProviderRegistry,
+)
 
 /**
  * Adapts message commands (send / regenerate / edit / delete) to their typed services and the
@@ -46,24 +69,20 @@ internal class MessageGenerationController(
     private val convRepo: ConversationRepository,
     private val settings: SettingsRepository,
     private val registry: ConversationStateRegistry,
-    private val generationManagerProvider: () -> GenerationManager,
     private val requestBuilder: GenerationRequestBuilder,
     private val payloadBuilder: MessagePayloadBuilder,
-    private val providerRegistry: ProviderRegistry,
-    private val localProvider: LocalProvider,
     private val executionCoordinator: ConversationExecutionCoordinator,
     /** Every attached client; conversation-scoped projections and visibility go through it. */
     private val clients: ChatClients,
     // -- Runtime-wide messages (not tied to one command's origin client) --
-    private val onSnackbar: (String) -> Unit,
     // Called once when a hidden task/loop execution becomes searchable. The callback
     // only enqueues background work; embedding computation must not run under the send lock.
     // Called after a USER message row is persisted (send / edit), so incremental RAG
     // indexing covers the user's side too -the model reply is indexed at generation end
     // via GenerationManager.onMessagePersisted, and without this hook user messages only
     // ever entered the cache through a manual full re-cache. Enqueues background work only.
-    private val onUserMessagePersisted: (messageId: String, text: String) -> Unit = { _, _ -> },
-    private val pauseConversationTasks: suspend (String) -> Unit = {},
+    private val notices: GenerationObservers,
+    private val providers: GenerationModelSources,
 ) {
     internal suspend fun captureSessionToolCatalog(
         conversationId: String?,
@@ -71,11 +90,11 @@ internal class MessageGenerationController(
         systemPromptIdOverride: String?,
         conversationSettingsOverride: ConversationSettings?,
     ): SessionToolCatalog? = captureSessionToolCatalog(
-        requestBuilder, generationManagerProvider(), settings, conversationId, modelId,
+        requestBuilder, providers.generationManagerProvider(), settings, conversationId, modelId,
         systemPromptIdOverride, conversationSettingsOverride,
     )
 
-    private val titleGenerator = ConversationTitleGenerator(convRepo, settings, providerRegistry)
+    private val titleGenerator = ConversationTitleGenerator(convRepo, settings, providers.providerRegistry)
     private val contextCompactor = ContextCompactor(
         conversations = convRepo,
         appContext = appContext,
@@ -89,15 +108,15 @@ internal class MessageGenerationController(
         runFinalizationEffects = RunFinalizationEffectCoordinator(),
         failureText = { appContext.getString(R.string.failed_to_generate) },
         toUiMessage = { it.toUiChatMessage(appContext) },
-        onSnackbar = onSnackbar,
+        onSnackbar = notices.onSnackbar,
         isConversationVisible = ::isConversationVisible,
         onTerminalNotification = { text, conversationId, status ->
-            generationManagerProvider().showTerminalNotification(text, conversationId, status)
+            providers.generationManagerProvider().showTerminalNotification(text, conversationId, status)
         },
     )
     private val boundRunGenerationLauncher = BoundRunGenerationLauncher(
         conversations = convRepo,
-        generationManagerProvider = generationManagerProvider,
+        generationManagerProvider = providers.generationManagerProvider,
         automaticCompactNeeded = contextCompactor::automaticNeeded,
         terminalSettlement = terminalSettlement,
         toUiMessage = { it.toUiChatMessage(appContext) },
@@ -124,7 +143,7 @@ internal class MessageGenerationController(
         conversations = convRepo,
         operation = contextCompactor,
         requestBuilder = requestBuilder,
-        generationManagerProvider = generationManagerProvider,
+        generationManagerProvider = providers.generationManagerProvider,
         continuationLauncher = { standardContinuationLauncher },
         onCompactStarted = { conversationId, messageId ->
             requestScroll(conversationId, messageId, attachedOnly = true, origin = null)
@@ -141,9 +160,11 @@ internal class MessageGenerationController(
         terminalSettlement = terminalSettlement,
         boundRunGenerationLauncher = boundRunGenerationLauncher,
         acceptanceNotifier = acceptanceNotifier,
-        toUiMessage = { it.toUiChatMessage(appContext) },
-        onUserMessagePersisted = onUserMessagePersisted,
-        onGenerateTitle = { conversationId, origin -> generateTitle(conversationId, origin) },
+        observers = DirectInputObservers(
+            toUiMessage = { it.toUiChatMessage(appContext) },
+            onUserMessagePersisted = notices.onUserMessagePersisted,
+            onGenerateTitle = { conversationId, origin -> generateTitle(conversationId, origin) },
+        ),
     )
     private val queuedGuidanceDrainExecutor = QueuedGuidanceDrainExecutor(
         conversations = convRepo,
@@ -153,7 +174,13 @@ internal class MessageGenerationController(
         terminalSettlement = terminalSettlement,
         boundRunGenerationLauncher = boundRunGenerationLauncher,
         toUiMessage = { it.toUiChatMessage(appContext) },
-        isConversationOpen = clients::isConversationOpen,
+        observers = QueuedInputObservers(
+            isConversationOpen = clients::isConversationOpen,
+            onScrollToAbsoluteBottomAfter = { conversationId, messageId ->
+                requestScroll(conversationId, messageId, attachedOnly = false, origin = null)
+            },
+            onUserMessagePersisted = notices.onUserMessagePersisted,
+        ),
         projectGraph = { conversationId, committedMessages, selectedChildren, streamingMessage ->
             clients.commitGraph(
                 conversationId = conversationId,
@@ -162,10 +189,6 @@ internal class MessageGenerationController(
                 streamingMessage = streamingMessage,
             )
         },
-        onScrollToAbsoluteBottomAfter = { conversationId, messageId ->
-            requestScroll(conversationId, messageId, attachedOnly = false, origin = null)
-        },
-        onUserMessagePersisted = onUserMessagePersisted,
     )
     private val editService = ConversationEditService(
         conversations = convRepo,
@@ -187,7 +210,7 @@ internal class MessageGenerationController(
                 streamingMessage = streamingMessage,
             )
         },
-        onUserMessagePersisted = onUserMessagePersisted,
+        onUserMessagePersisted = notices.onUserMessagePersisted,
     )
     private val regenerationService = ConversationRegenerationService(
         conversations = convRepo,
@@ -401,7 +424,7 @@ internal class MessageGenerationController(
             if (!state.generating.value) {
                 val snapshot = admission.generationSnapshot
                 markStage("fixed-context-cost")
-                val fixedTokenCost = generationManagerProvider().resolvedFixedContextTokenCost(
+                val fixedTokenCost = providers.generationManagerProvider().resolvedFixedContextTokenCost(
                     snapshot.config,
                     snapshot.context,
                 )
@@ -411,10 +434,12 @@ internal class MessageGenerationController(
                         conversationId = target.conversationId,
                         contextLimit = snapshot.config.maxContextWindow,
                         config = snapshot.automaticCompact.copy(
-                            fixedTokenCost = fixedTokenCost,
-                            mainModelId = snapshot.config.modelId,
-                            includeAssistantReasoning = generationManagerProvider()
-                                .includesAssistantReasoning(snapshot.config, snapshot.context),
+                            accounting = snapshot.automaticCompact.accounting.copy(
+                                fixedTokenCost = fixedTokenCost,
+                                mainModelId = snapshot.config.modelId,
+                                includeAssistantReasoning = providers.generationManagerProvider()
+                                    .includesAssistantReasoning(snapshot.config, snapshot.context),
+                            ),
                         ),
                         state = state,
                     )
@@ -433,19 +458,25 @@ internal class MessageGenerationController(
         sendInto(
             genId = target.conversationId,
             wasNewChat = target.wasNewChat,
-            newConversation = admission.newConversation,
-            onFirstInput = target.onFirstInput,
+            creation = NewChatCommit(
+                newConversation = admission.newConversation,
+                onFirstInput = target.onFirstInput,
+                newConversationSettings = admission.newConversationSettings,
+                newChatPersistSnapshot = admission.newChatPersistSnapshot,
+            ),
             text = text,
             attachments = attachments,
             modelId = admission.generationSnapshot.selectedModelId,
-            touchConversationOnAdmission = true,
-            onAccepted = onAccepted,
-            origin = origin,
-            newConversationSettings = admission.newConversationSettings,
-            newChatPersistSnapshot = admission.newChatPersistSnapshot,
+            route = SendAdmissionPolicy(
+                touchConversationOnAdmission = true,
+            ),
+            delivery = SendDelivery(
+                onAccepted = onAccepted,
+                origin = origin,
+                originNewChatEntryId = target.newChatEntryId,
+            ),
             proposedRunId = target.runId,
             admissionSnapshot = admission.generationSnapshot,
-            originNewChatEntryId = target.newChatEntryId,
         )
     }
 
@@ -465,28 +496,14 @@ internal class MessageGenerationController(
     private suspend fun sendInto(
         genId: String,
         wasNewChat: Boolean,
-        newConversation: ChatEntity?,
         text: String,
         attachments: List<SelectedAttachment>,
         modelId: String,
-        requestKind: String = "chat",
-        touchConversationOnAdmission: Boolean,
-        onAccepted: suspend (SendAcceptance) -> Unit,
-        /** Client that issued this Send; null for automatic sends (queue drain, Loop cycle). */
-        origin: ChatClient?,
-        newConversationSettings: ConversationSettings? = null,
-        newChatPersistSnapshot: NewChatPersistEntity? = null,
-        onFirstInput: (suspend (String) -> Unit)? = null,
-        scrollPolicy: SendScrollPolicy = SendScrollPolicy.FORCE,
-        alreadyHoldsLock: Boolean = false,
-        directOnly: Boolean = false,
         proposedRunId: String = UUID.randomUUID().toString(),
         admissionSnapshot: GenerationAdmissionSnapshot? = null,
-        originNewChatEntryId: Long? = null,
-        /** Reports the model row this send created, so an automation caller never has to re-derive
-         *  it by scanning the conversation tail (a concurrent branch would win that scan). */
-        onModelMessageCreated: ((String) -> Unit)? = null,
-        onGenerationJob: ((kotlinx.coroutines.Job?) -> Unit)? = null,
+        creation: NewChatCommit = NewChatCommit(),
+        delivery: SendDelivery,
+        route: SendAdmissionPolicy,
     ): SendAcceptance? {
         val startedNs = System.nanoTime()
         fun markStage(name: String) {
@@ -500,7 +517,7 @@ internal class MessageGenerationController(
         markStage("runtime-state")
         val state = registry.getOrCreate(genId)
         if (admissionSnapshot == null) {
-            val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
+            val report: (String) -> Unit = { message -> delivery.origin?.showSnackbar(message) ?: notices.onSnackbar(message) }
             val providerName = requestBuilder.awaitConfiguredProvider(modelId, report) ?: return null
             if (providerName == Constants.PROVIDER_LOCAL) {
                 val localModelId = modelId.substringAfter("${Constants.PROVIDER_LOCAL}:")
@@ -531,76 +548,12 @@ internal class MessageGenerationController(
                 preparedAttachmentMetaJson = payload.attachmentMeta?.let(Json::encodeToString),
                 generationSnapshot = admissionSnapshot,
             )
-            return state.acceptQueuedSend(convRepo, genId, queued, acceptanceNotifier, onAccepted, origin)
+            return state.acceptQueuedSend(convRepo, genId, queued, acceptanceNotifier, delivery.onAccepted, delivery.origin)
         }
 
-        var placement: SendPlacement? = null
-        val sendEffectId = "send-$proposedRunId"
-        while (placement == null) {
-                markStage("await-queue-lock")
-                val decision = state.queueMutationMutex.withLock {
-                    val pendingQueue = state.queuedSends.value
-                    markStage("await-mailbox")
-                    val transition = state.commands.requestSend(
-                        proposedRunId = proposedRunId,
-                        effectId = sendEffectId,
-                        directOnly = directOnly,
-                        hasPendingGuidance = if (directOnly) state.hasPendingOrClaimedGuidance()
-                            else pendingQueue.isNotEmpty(),
-                    )
-                    check(transition.accepted)
-                    when (val effect = transition.effects.single()) {
-                        is RunEffect.PersistAcceptedInput -> SendPlacement.Direct(
-                            uiToken = effect.identity.ownerToken,
-                            runId = effect.identity.runId,
-                            inputEffect = effect,
-                        )
-                        is RunEffect.DrainGuidanceFirst -> {
-                            // A previously accepted batch may still be waiting for its asynchronous
-                            // handoff. Never let a newer Direct send leapfrog the FIFO batch.
-                            check(!directOnly)
-                            val queued = enqueueAcceptedGuidance(pendingQueue.last().runId)
-                            val lease = checkNotNull(state.claimQueuedSends())
-                            val claim = queuedGuidanceDrainExecutor.claimUnderLock(state, lease)
-                            if (claim != null) {
-                                SendPlacement.QueuedAndDrain(queued.id, claim)
-                            } else {
-                                SendPlacement.Queued(queued.id)
-                            }
-                        }
-                        is RunEffect.AcceptGuidance -> {
-                            // Reducer acceptance is the only placement authority. The guidance is
-                            // memory-only, so a concurrent Room terminalization cannot attach it to
-                            // the old Run. If settlement already won, immediately hand the FIFO
-                            // batch back through a fresh normal Send rather than stranding it.
-                            val queued = enqueueAcceptedGuidance(effect.identity.runId)
-                            if (!state.generating.value) {
-                                val lease = checkNotNull(state.claimQueuedSends())
-                                val claim = queuedGuidanceDrainExecutor.claimUnderLock(state, lease)
-                                if (claim != null) {
-                                    SendPlacement.QueuedAndDrain(queued.id, claim)
-                                } else {
-                                    SendPlacement.Queued(queued.id)
-                                }
-                            } else {
-                                SendPlacement.Queued(queued.id)
-                            }
-                        }
-                        is RunEffect.AwaitRunRelease -> SendPlacement.RetryAfterRelease
-                        is RunEffect.RejectSendBusy -> SendPlacement.Rejected
-                        else -> error(
-                            "SendRequested emitted unexpected effect ${effect.javaClass.simpleName}",
-                        )
-                    }
-                }
-                if (decision == SendPlacement.RetryAfterRelease) {
-                    markStage("await-run-release")
-                    state.awaitSendAvailable()
-                } else {
-                    placement = decision
-                }
-            }
-
+        val placement = resolveSendPlacement(
+            state, proposedRunId, route.directOnly, queuedGuidanceDrainExecutor, ::markStage, ::enqueueAcceptedGuidance,
+        )
         if (placement is SendPlacement.Rejected) {
             markStage("rejected")
             return null
@@ -620,33 +573,32 @@ internal class MessageGenerationController(
             DirectAcceptedInputRequest(
                 inputEffect = direct.inputEffect,
                 wasNewChat = wasNewChat,
-                newConversation = newConversation,
+                creation = creation,
                 userText = text,
                 payload = payload,
                 modelId = modelId,
-                requestKind = requestKind,
-                touchConversationOnAdmission = touchConversationOnAdmission,
-                newConversationSettings = newConversationSettings,
-                newChatPersistSnapshot = newChatPersistSnapshot,
-                onFirstInput = onFirstInput,
-                alreadyHoldsLock = alreadyHoldsLock,
-                origin = origin,
-                requestScroll = { conversationId, messageId ->
-                    requestScroll(
-                        conversationId = conversationId,
-                        messageId = messageId,
-                        attachedOnly = scrollPolicy == SendScrollPolicy.ATTACHED_ONLY,
-                        origin = origin,
-                    )
-                },
-                onAccepted = onAccepted,
-                onModelMessageCreated = onModelMessageCreated,
+                requestKind = route.requestKind,
+                touchConversationOnAdmission = route.touchConversationOnAdmission,
+                alreadyHoldsLock = route.alreadyHoldsLock,
+                delivery = DirectInputDelivery(
+                    origin = delivery.origin,
+                    requestScroll = { conversationId, messageId ->
+                        requestScroll(
+                            conversationId = conversationId,
+                            messageId = messageId,
+                            attachedOnly = delivery.scrollPolicy == SendScrollPolicy.ATTACHED_ONLY,
+                            origin = delivery.origin,
+                        )
+                    },
+                    onAccepted = delivery.onAccepted,
+                    onModelMessageCreated = delivery.onModelMessageCreated,
+                    originNewChatEntryId = delivery.originNewChatEntryId,
+                ),
                 generationSnapshot = admissionSnapshot,
-                originNewChatEntryId = originNewChatEntryId,
             ),
             state,
         )
-        onGenerationJob?.invoke(execution.job)
+        delivery.onGenerationJob?.invoke(execution.job)
         markStage("await-durable-acceptance")
         return execution.awaitAcceptance()
     }
@@ -689,19 +641,25 @@ internal class MessageGenerationController(
             proposedRunId = runId,
             genId = genId,
             wasNewChat = false,
-            newConversation = null,
+            creation = NewChatCommit(
+                newConversation = null,
+            ),
             text = text,
             attachments = emptyList(),
             modelId = modelId,
-            requestKind = requestKind,
-            touchConversationOnAdmission = false,
-            onAccepted = {},
-            origin = null,
-            scrollPolicy = SendScrollPolicy.ATTACHED_ONLY,
-            alreadyHoldsLock = true,
-            directOnly = true,
-            onModelMessageCreated = { createdModelMessageId = it },
-            onGenerationJob = { generationJob = it },
+            route = SendAdmissionPolicy(
+                requestKind = requestKind,
+                touchConversationOnAdmission = false,
+                alreadyHoldsLock = true,
+                directOnly = true,
+            ),
+            delivery = SendDelivery(
+                onAccepted = {},
+                origin = null,
+                scrollPolicy = SendScrollPolicy.ATTACHED_ONLY,
+                onModelMessageCreated = { createdModelMessageId = it },
+                onGenerationJob = { generationJob = it },
+            ),
         ) ?: return AutomationSendOutcome.SlotBusy
         // directOnly makes Queued unreachable. Assert rather than reporting a cycle this call
         // never actually ran.
@@ -792,7 +750,7 @@ internal class MessageGenerationController(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             titleGenerator.generateWithNotifications(
                 conversationId, settings, appContext, runtimeSnapshot, includeReply,
-            ) { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
+            ) { message -> origin?.showSnackbar(message) ?: notices.onSnackbar(message) }
         }
     }
 }

@@ -72,11 +72,22 @@ class TranscriptionManagerTest {
                 )
                 manager.transcribe(
                     targets = listOf(TranscriptionManager.TranscriptionTarget("user", image.path, 0, imageArtifact = image)),
-                    conversationId = "conversation", runId = "run", pass = 0,
-                    providerName = providerName, modelId = "vision-model", apiKey = "",
-                    baseUrl = null, prompt = "Describe", generationJob = null,
-                    modelMessageId = "assistant", startTime = 0L,
-                    anthropicCacheEnabled = enabled, anthropicCacheTtl = ttl, onProgress = {},
+                    conversationId = "conversation",
+                    runId = "run",
+                    pass = 0,
+                    transcription = ImageTranscription(
+                        transcriptionProviderName = providerName,
+                        transcriptionModelId = "vision-model",
+                        transcriptionApiKey = "",
+                        transcriptionBaseUrl = null,
+                        imageTranscriptionPrompt = "Describe",
+                        transcriptionAnthropicCacheEnabled = enabled,
+                        transcriptionAnthropicCacheTtl = ttl,
+                    ),
+                    generationJob = null,
+                    modelMessageId = "assistant",
+                    startTime = 0L,
+                    onProgress = {},
                 )
                 assertEquals(listOf(enabled, enabled), captured.takeLast(2).map { it.anthropicCacheEnabled })
                 assertEquals(listOf(ttl, ttl), captured.takeLast(2).map { it.anthropicCacheTtl })
@@ -221,10 +232,19 @@ class TranscriptionManagerTest {
                     TranscriptionManager.TranscriptionTarget("user", image.path, 0),
                     TranscriptionManager.TranscriptionTarget("user", "/private/second.png", 1),
                 ),
-                conversationId = "conversation", runId = "run", pass = 2,
-                providerName = "transcriber", modelId = "vision-model", apiKey = "key",
-                baseUrl = null, prompt = "Describe", generationJob = null,
-                modelMessageId = "assistant", startTime = 0L,
+                conversationId = "conversation",
+                runId = "run",
+                pass = 2,
+                transcription = ImageTranscription(
+                    transcriptionProviderName = "transcriber",
+                    transcriptionModelId = "vision-model",
+                    transcriptionApiKey = "key",
+                    transcriptionBaseUrl = null,
+                    imageTranscriptionPrompt = "Describe",
+                ),
+                generationJob = null,
+                modelMessageId = "assistant",
+                startTime = 0L,
                 onProgress = { progress += it },
             )
 
@@ -592,9 +612,19 @@ class TranscriptionManagerTest {
         ))
         val (segments, failure) = manager.transcribe(
             targets = listOf(TranscriptionManager.TranscriptionTarget("user", bad.path, 0, bad)),
-            conversationId = "conversation", runId = "run", pass = 0, providerName = "absent",
-            modelId = "vision-model", apiKey = "key", baseUrl = null, prompt = "Describe",
-            generationJob = null, modelMessageId = "assistant", startTime = 0L,
+            conversationId = "conversation",
+            runId = "run",
+            pass = 0,
+            transcription = ImageTranscription(
+                transcriptionProviderName = "absent",
+                transcriptionModelId = "vision-model",
+                transcriptionApiKey = "key",
+                transcriptionBaseUrl = null,
+                imageTranscriptionPrompt = "Describe",
+            ),
+            generationJob = null,
+            modelMessageId = "assistant",
+            startTime = 0L,
             onProgress = { error("Unavailable image must not create a placeholder") },
         )
         assertEquals(emptyList<Any>(), segments)
@@ -628,9 +658,20 @@ class TranscriptionManagerTest {
         try {
             val (segments, failure) = manager.transcribe(
                 targets = listOf(targets.single().copy(imageArtifact = bad)) + targets,
-                conversationId = "conversation", runId = "run", pass = 0, providerName = "transcriber",
-                modelId = "vision-model", apiKey = "key", baseUrl = null, prompt = "Describe",
-                generationJob = null, modelMessageId = "assistant", startTime = 0L, onProgress = {},
+                conversationId = "conversation",
+                runId = "run",
+                pass = 0,
+                transcription = ImageTranscription(
+                    transcriptionProviderName = "transcriber",
+                    transcriptionModelId = "vision-model",
+                    transcriptionApiKey = "key",
+                    transcriptionBaseUrl = null,
+                    imageTranscriptionPrompt = "Describe",
+                ),
+                generationJob = null,
+                modelMessageId = "assistant",
+                startTime = 0L,
+                onProgress = {},
             )
             assertNull(failure)
             assertEquals(listOf("Visible page"), segments.map { it.content })

@@ -663,8 +663,10 @@ class StandardGenerationContinuationLauncherTest {
                         runId = "origin-run",
                     ),
                     touchConversationOnAdmission = false,
-                    queueDrainRequiresSuccess = true,
-                    continuesAfterSuccess = continuesAfterSuccess,
+                    delivery = ContinuationDelivery(
+                        queueDrainRequiresSuccess = true,
+                        continuesAfterSuccess = continuesAfterSuccess,
+                    ),
                 ),
                 state,
             ),

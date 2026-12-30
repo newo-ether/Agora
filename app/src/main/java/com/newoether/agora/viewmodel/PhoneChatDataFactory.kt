@@ -98,8 +98,10 @@ internal class PhoneChatDataFactory(
         scope = scope,
         emitSnackbar = notify,
         onDataChanged = refreshCounts,
-        automationExecutionGate = automation.importGate,
-        quiesceAutomation = automation::quiesce,
-        resumeAutomationScheduling = automation.tasks::refreshSchedulingAfterImport,
+        automation = RestoreAutomation(
+            automationExecutionGate = automation.importGate,
+            quiesceAutomation = automation::quiesce,
+            resumeAutomationScheduling = automation.tasks::refreshSchedulingAfterImport,
+        ),
     )
 }

@@ -16,6 +16,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+internal data class ContinuationDelivery(
+    val queueDrainRequiresSuccess: Boolean = false,
+    val continuesAfterSuccess: Boolean = false,
+    val transformFinalText: (String, MessageStatus) -> String = { text, _ -> text },
+)
+
 /** One ordinary Assistant generation that continues from an already-durable graph boundary. */
 internal data class StandardGenerationContinuationRequest(
     val conversationId: String,
@@ -29,10 +35,12 @@ internal data class StandardGenerationContinuationRequest(
     val touchConversationOnAdmission: Boolean,
     /** Null keeps the conversation preference; the request and output still use the snapshot model. */
     val conversationModelId: String? = snapshot.selectedModelId,
-    val queueDrainRequiresSuccess: Boolean = false,
-    val continuesAfterSuccess: Boolean = false,
-    val transformFinalText: (String, MessageStatus) -> String = { text, _ -> text },
-)
+    val delivery: ContinuationDelivery = ContinuationDelivery(),
+) {
+    val queueDrainRequiresSuccess get() = delivery.queueDrainRequiresSuccess
+    val continuesAfterSuccess get() = delivery.continuesAfterSuccess
+    val transformFinalText get() = delivery.transformFinalText
+}
 
 internal suspend fun launchStandardContinuationAfterGuidance(
     state: ConversationGenerationState,

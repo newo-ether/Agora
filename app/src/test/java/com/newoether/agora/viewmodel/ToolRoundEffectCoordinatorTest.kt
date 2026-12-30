@@ -52,9 +52,7 @@ class ToolRoundEffectCoordinatorTest {
 
     @Test
     fun `runtime rejection prevents tool execution or continuation`() = runTest {
-        val callbacks = callbacks(mutableListOf()).copy(
-            onToolBatchRequested = { null },
-        )
+        val callbacks = callbacks(mutableListOf()).let { it.copy(effects = it.effects.copy(onToolBatchRequested = { null })) }
         val coordinator = ToolRoundEffectCoordinator(callbacks)
 
         val failure = runCatching {
@@ -66,11 +64,9 @@ class ToolRoundEffectCoordinatorTest {
 
     @Test
     fun `wrong callback identity fails closed`() = runTest {
-        val callbacks = callbacks(mutableListOf()).copy(
-            onToolBatchRequested = { identity ->
+        val callbacks = callbacks(mutableListOf()).let { it.copy(effects = it.effects.copy(onToolBatchRequested = { identity ->
                 RunEffect.ExecuteToolBatch(identity.copy(effectId = "wrong"))
-            },
-        )
+            })) }
         val coordinator = ToolRoundEffectCoordinator(callbacks)
 
         val failure = runCatching {
@@ -85,31 +81,33 @@ class ToolRoundEffectCoordinatorTest {
         onLoadingChange = {},
         onStreamClear = {},
         isLatestPersist = { true },
-        onProviderPassRequested = { RunEffect.StartProviderPass(it) },
-        onProviderPassCompleted = { identity, result ->
-            RunEffect.ProviderPassAccepted(identity, result)
-        },
-        onRunFinalizationRequested = { identity, status, reason, markUnread ->
-            RunEffect.FinalizeRun(identity, status, reason, markUnread)
-        },
-        onRunFinalizationCompleted = { _, _ -> true },
-        onToolBatchRequested = { identity ->
-            events += "request"
-            RunEffect.ExecuteToolBatch(
-                identity.copy(effectId = "tool-batch-${identity.effectId}"),
-            )
-        },
-        onToolBatchCompleted = { identity ->
-            events += "complete"
-            RunEffect.CommitToolRound(
-                identity.copy(effectId = "tool-round-${identity.effectId}"),
-            )
-        },
-        onToolRoundCommitted = { identity, success ->
-            events += "settled:$success"
-            if (success) RunEffect.ContinueProviderPass(identity)
-            else RunEffect.ToolRoundCommitFailed(identity)
-        },
+        effects = RunEffectCallbacks(
+            onProviderPassRequested = { RunEffect.StartProviderPass(it) },
+            onProviderPassCompleted = { identity, result ->
+                RunEffect.ProviderPassAccepted(identity, result)
+            },
+            onRunFinalizationRequested = { identity, status, reason, markUnread ->
+                RunEffect.FinalizeRun(identity, status, reason, markUnread)
+            },
+            onRunFinalizationCompleted = { _, _ -> true },
+            onToolBatchRequested = { identity ->
+                events += "request"
+                RunEffect.ExecuteToolBatch(
+                    identity.copy(effectId = "tool-batch-${identity.effectId}"),
+                )
+            },
+            onToolBatchCompleted = { identity ->
+                events += "complete"
+                RunEffect.CommitToolRound(
+                    identity.copy(effectId = "tool-round-${identity.effectId}"),
+                )
+            },
+            onToolRoundCommitted = { identity, success ->
+                events += "settled:$success"
+                if (success) RunEffect.ContinueProviderPass(identity)
+                else RunEffect.ToolRoundCommitFailed(identity)
+            },
+        ),
     )
 
     private companion object {

@@ -17,12 +17,12 @@ internal class GenerationContextAccounting(
         ContextTokenEstimator.forModel(
             config.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
         ).estimateFixed(
-            systemPrompt = config.effectiveSystemPrompt,
+            systemPrompt = config.prompt.effectiveSystemPrompt,
             tools = definitions(config, context),
-            initialUserPrompt = config.initialUserPrompt,
-            codeExecutionEnabled = config.codeExecutionEnabled,
-            googleSearchEnabled = config.googleSearchEnabled,
-            openAiWebSearchEnabled = config.openAiWebSearchEnabled,
+            initialUserPrompt = config.prompt.initialUserPrompt,
+            codeExecutionEnabled = config.providerOptions.codeExecutionEnabled,
+            googleSearchEnabled = config.providerOptions.googleSearchEnabled,
+            openAiWebSearchEnabled = config.providerOptions.openAiWebSearchEnabled,
         )
 
     fun fixedContextComposition(
@@ -31,12 +31,12 @@ internal class GenerationContextAccounting(
     ): FixedContextComposition = ContextTokenEstimator.forModel(
         config.modelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
     ).estimateFixedComposition(
-        systemPrompt = config.effectiveSystemPrompt,
+        systemPrompt = config.prompt.effectiveSystemPrompt,
         tools = definitions(config, context),
-        initialUserPrompt = config.initialUserPrompt,
-        codeExecutionEnabled = config.codeExecutionEnabled,
-        googleSearchEnabled = config.googleSearchEnabled,
-        openAiWebSearchEnabled = config.openAiWebSearchEnabled,
+        initialUserPrompt = config.prompt.initialUserPrompt,
+        codeExecutionEnabled = config.providerOptions.codeExecutionEnabled,
+        googleSearchEnabled = config.providerOptions.googleSearchEnabled,
+        openAiWebSearchEnabled = config.providerOptions.openAiWebSearchEnabled,
     )
 
     fun includesAssistantReasoning(config: GenerationConfig, context: ToolAdmission): Boolean =
@@ -46,21 +46,21 @@ internal class GenerationContextAccounting(
         config: GenerationConfig,
         context: ToolAdmission,
     ): Int {
-        val resolver = config.requestResolver ?: return fixedContextTokenCost(config, context)
+        val resolver = config.prompt.requestResolver ?: return fixedContextTokenCost(config, context)
         val tools = definitions(config, context)
         val providerConfig = ProviderConfig(
-            apiKey = config.apiKey,
+            apiKey = config.endpoint.apiKey,
             modelId = config.modelId,
-            anthropicCacheEnabled = config.anthropicCacheEnabled,
-            anthropicCacheTtl = config.anthropicCacheTtl,
+            anthropicCacheEnabled = config.providerOptions.anthropicCacheEnabled,
+            anthropicCacheTtl = config.providerOptions.anthropicCacheTtl,
             maxContextWindow = config.maxContextWindow,
-            codeExecutionEnabled = config.codeExecutionEnabled,
-            googleSearchEnabled = config.googleSearchEnabled,
-            openAiWebSearchEnabled = config.openAiWebSearchEnabled,
+            codeExecutionEnabled = config.providerOptions.codeExecutionEnabled,
+            googleSearchEnabled = config.providerOptions.googleSearchEnabled,
+            openAiWebSearchEnabled = config.providerOptions.openAiWebSearchEnabled,
             tools = tools,
             includeImages = true,
             includeAssistantReasoning = includesAssistantReasoning(config, context),
-            replayReasoningInHistory = config.replayReasoningInHistory,
+            replayReasoningInHistory = config.reasoning.replayReasoningInHistory,
             requestResolver = resolver,
         )
         val resolvedRequest = providerConfig.resolveRequest(emptyList())
@@ -69,19 +69,19 @@ internal class GenerationContextAccounting(
         ).estimateFixed(
             systemPrompt = resolvedRequest.systemPrompt,
             tools = tools,
-            initialUserPrompt = config.initialUserPrompt,
-            codeExecutionEnabled = config.codeExecutionEnabled,
-            googleSearchEnabled = config.googleSearchEnabled,
-            openAiWebSearchEnabled = config.openAiWebSearchEnabled,
+            initialUserPrompt = config.prompt.initialUserPrompt,
+            codeExecutionEnabled = config.providerOptions.codeExecutionEnabled,
+            googleSearchEnabled = config.providerOptions.googleSearchEnabled,
+            openAiWebSearchEnabled = config.providerOptions.openAiWebSearchEnabled,
         )
     }
 }
 
 /** DeepSeek consumes reasoning for all tool-bearing requests, including server-only search. */
 internal inline fun GenerationConfig.includesAssistantReasoning(hasClientTools: () -> Boolean): Boolean =
-    replayReasoningInHistory || (
-        !responsesApiEnabled && thinkingEnabled &&
+    reasoning.replayReasoningInHistory || (
+        !providerOptions.responsesApiEnabled && reasoning.thinkingEnabled &&
             (com.newoether.agora.data.supportsDeepSeekSearch(providerName) ||
                 com.newoether.agora.api.openai.isDeepSeekModel(modelId)) &&
-            (openAiWebSearchEnabled || hasClientTools())
+            (providerOptions.openAiWebSearchEnabled || hasClientTools())
         )

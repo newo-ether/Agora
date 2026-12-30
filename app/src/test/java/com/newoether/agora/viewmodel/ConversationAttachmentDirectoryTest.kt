@@ -76,7 +76,10 @@ class ConversationAttachmentDirectoryTest {
         dao.upsertNewChatPersist(workspace)
         val committed = AcceptedInputGraphWriter(repository).commit(
             request("new", "new_run", "new_input").copy(
-                newConversation = ChatEntity("new", "new"), newChatPersistSnapshot = workspace,
+                creation = NewChatCommit(
+                    newConversation = ChatEntity("new", "new"),
+                    newChatPersistSnapshot = workspace,
+                ),
             ),
         )
         assertEquals("new", committed.userMessage.conversationId)
@@ -92,7 +95,10 @@ class ConversationAttachmentDirectoryTest {
         rejectClaims()
         val error = runCatching {
             AcceptedInputGraphWriter(repository).commit(request("new", "new_run", "blocked").copy(
-                newConversation = ChatEntity("new", "new"), newChatPersistSnapshot = workspace,
+                creation = NewChatCommit(
+                    newConversation = ChatEntity("new", "new"),
+                    newChatPersistSnapshot = workspace,
+                ),
             ))
         }.exceptionOrNull()
         assertNotNull(error)

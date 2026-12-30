@@ -88,26 +88,17 @@ internal class BoundRunGenerationLauncher(
                 request.snapshot.context,
             )
             val automaticCompactConfig = request.snapshot.automaticCompact.copy(
-                fixedTokenCost = fixedTokenCost,
-                mainModelId = request.snapshot.config.modelId,
-                includeAssistantReasoning = generationManager.includesAssistantReasoning(
-                    request.snapshot.config,
-                    request.snapshot.context,
+                accounting = request.snapshot.automaticCompact.accounting.copy(
+                    fixedTokenCost = fixedTokenCost,
+                    mainModelId = request.snapshot.config.modelId,
+                    includeAssistantReasoning = generationManager.includesAssistantReasoning(
+                        request.snapshot.config,
+                        request.snapshot.context,
+                    ),
                 ),
             )
             val result = generationManager.generate(
-                conversationId = request.conversationId,
-                modelMessageId = request.modelMessageId,
-                startTime = request.startTime,
-                modelName = request.snapshot.selectedModelId,
-                runId = request.runId,
-                pass = request.pass,
-                ownerToken = request.uiToken,
-                config = request.snapshot.config,
-                ctx = request.snapshot.context,
-                imageTranscription = request.snapshot.transcription,
-                managedExternally = request.snapshot.managedExternally,
-                providerInstances = request.snapshot.providerInstances,
+                request = request,
                 generationJob = currentCoroutineContext()[Job],
                 callbacks = state.callbacksFor(request.uiToken, request.persistId).copy(
                     isConversationVisible = isConversationVisible?.let { visible ->

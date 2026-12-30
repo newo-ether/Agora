@@ -4,7 +4,6 @@ import com.newoether.agora.tool.SubagentAccess
 import android.app.Application
 import android.content.Context
 import com.newoether.agora.R
-import com.newoether.agora.api.local.LocalProvider
 import com.newoether.agora.automation.ConversationExecutionCoordinator
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
@@ -20,6 +19,20 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.io.File
+
+public class ChatToolBindings(
+    val memoryManager: MemoryManager,
+    val skillManager: SkillManager,
+    val sandboxFactory: SandboxManagerFactory?,
+    val additionalToolProviders: () -> List<ScopedToolProvider<*>>,
+    val phoneReady: suspend (String) -> Boolean,
+    val onConfirmShellCommand: suspend (String, String, String?, ShellActionDetail?, String) -> Boolean,
+)
+
+public class ChatLifecycleHooks(
+    val onConversationIdle: (String) -> Unit,
+    val stopConversationLoop: suspend (String) -> Unit,
+)
 
 /**
  * Process-scoped chat runtime shared by every client of this process (the phone UI and, later,
@@ -39,20 +52,13 @@ class ChatRuntime(
     speechStore: com.newoether.agora.data.SpeechRecognitionSettingsStore,
     conversations: ConversationRepository,
     settings: SettingsRepository,
-    memoryManager: MemoryManager,
-    skillManager: SkillManager,
-    sandboxFactory: SandboxManagerFactory?,
-    additionalToolProviders: () -> List<ScopedToolProvider<*>>,
-    phoneReady: suspend (String) -> Boolean,
     internal val onConversationOpened: (String) -> Unit,
-    onConversationIdle: (String) -> Unit,
-    onConfirmShellCommand: suspend (String, String, String?, ShellActionDetail?, String) -> Boolean,
     registry: ConversationStateRegistry,
-    providerRegistry: ProviderRegistry,
-    localProvider: LocalProvider,
     executionCoordinator: ConversationExecutionCoordinator,
-    stopConversationLoop: suspend (String) -> Unit,
     scope: CoroutineScope,
+    private val tools: ChatToolBindings,
+    private val lifecycle: ChatLifecycleHooks,
+    providerRegistry: ProviderRegistry,
 ) {
     // replay=0: events raised while no client is collecting are dropped rather than replayed
     // stale to the next client. The 1-slot buffer keeps tryEmit lossless for slow collectors.
@@ -88,11 +94,11 @@ class ChatRuntime(
         GenerationManager(
             app = application,
             conversations = conversations,
-            memoryManager = memoryManager,
-            skillManager = skillManager,
+            memoryManager = tools.memoryManager,
+            skillManager = tools.skillManager,
             context = appContext,
-            sandboxFactory = sandboxFactory,
-            additionalToolProviders = additionalToolProviders(),
+            sandboxFactory = tools.sandboxFactory,
+            additionalToolProviders = tools.additionalToolProviders(),
             notificationOptions = { settings.notifications.options.value },
             customProviders = { settings.providers.customProviders.value },
             generatingConversationIds = {
@@ -101,17 +107,17 @@ class ChatRuntime(
         ).also { gm ->
             // Gate lives in RagManager.indexMessageForRag (autoCacheEnabled + active model).
             gm.onMessagePersisted = { messageId, text -> ragManager.indexMessageForRag(messageId, text) }
-            gm.onConfirmShellCommand = onConfirmShellCommand
+            gm.onConfirmShellCommand = tools.onConfirmShellCommand
         }
     }
 
     /** Stateless request assembly shared by every command; context previews read it too. */
     internal val requestBuilder = GenerationRequestBuilder(
-        phoneReady = phoneReady,
+        phoneReady = tools.phoneReady,
         settings = settings,
         convRepo = conversations,
-        memoryManager = memoryManager,
-        skillManager = skillManager,
+        memoryManager = tools.memoryManager,
+        skillManager = tools.skillManager,
         providerRegistry = providerRegistry,
         ragManager = ragManager,
         appContext = appContext,
@@ -133,16 +139,18 @@ class ChatRuntime(
             convRepo = conversations,
             settings = settings,
             registry = registry,
-            generationManagerProvider = { generationManager },
+            providers = GenerationModelSources(
+                generationManagerProvider = { generationManager },
+                providerRegistry = providerRegistry,
+            ),
             requestBuilder = requestBuilder,
             payloadBuilder = MessagePayloadBuilder(),
-            providerRegistry = providerRegistry,
-            localProvider = localProvider,
             executionCoordinator = executionCoordinator,
             clients = clients,
-            onSnackbar = { message -> _snackbarEvents.tryEmit(SnackbarEvent(message)) },
-            onUserMessagePersisted = ragManager::indexMessageForRag,
-            pauseConversationTasks = stopConversationLoop,
+            notices = GenerationObservers(
+                onSnackbar = { message -> _snackbarEvents.tryEmit(SnackbarEvent(message)) },
+                onUserMessagePersisted = ragManager::indexMessageForRag,
+            ),
         )
     }
 
@@ -159,7 +167,7 @@ class ChatRuntime(
         conversations = conversations,
         scope = scope,
         clients = clients,
-        stopLoop = stopConversationLoop,
+        stopLoop = lifecycle.stopConversationLoop,
         tryWithConversationLock = { conversationId, block ->
             executionCoordinator.tryWithConversationLock(conversationId) { block() }
         },
@@ -196,7 +204,7 @@ class ChatRuntime(
             }
             state.onIdle = { conversationId ->
                 clients.generationActivityChanged(conversationId, active = false)
-                onConversationIdle(conversationId)
+                lifecycle.onConversationIdle(conversationId)
             }
             state.onStreamCommit = clients::commitTerminalStreamingMessage
             state.onQueueDrainRequested = { settledState ->

@@ -18,6 +18,13 @@ import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.model.isSuccessfulContextCompact
 import com.newoether.agora.util.Constants
 
+internal data class MessageWrappers(
+    val userPrepend: String? = null,
+    val userPostpend: String? = null,
+    val assistantPrepend: String? = null,
+    val assistantPostpend: String? = null,
+)
+
 data class CompactRequest(
     val model: String,
     val prompt: String,
@@ -178,12 +185,9 @@ internal fun automaticCompactNeeded(
     includeStoredTranscriptions: Boolean = false,
     fixedTokenCost: Int = 0,
     includeAssistantReasoning: Boolean = false,
-    userPrepend: String? = null,
-    userPostpend: String? = null,
-    assistantPrepend: String? = null,
-    assistantPostpend: String? = null,
     costs: ContextCostModel = ContextCostModel.Default,
     phoneMaxScreenshots: Int = com.newoether.agora.phone.PHONE_MAX_SCREENSHOTS_DEFAULT,
+    wrappers: MessageWrappers = MessageWrappers(),
 ): Boolean {
     val selectedPath = resolveVisibleMessagePath(
         allMessages = entities.map { it.toUiChatMessage { text -> text } },
@@ -204,10 +208,10 @@ internal fun automaticCompactNeeded(
         retainLogicalMessages = retainLogicalMessages,
         fixedTokenCost = fixedTokenCost,
         includeAssistantReasoning = includeAssistantReasoning,
-        userPrepend = userPrepend,
-        userPostpend = userPostpend,
-        assistantPrepend = assistantPrepend,
-        assistantPostpend = assistantPostpend,
+        userPrepend = wrappers.userPrepend,
+        userPostpend = wrappers.userPostpend,
+        assistantPrepend = wrappers.assistantPrepend,
+        assistantPostpend = wrappers.assistantPostpend,
         // Stored descriptions remove only their own images before admission accounting.
         includeImages = true,
         costs = costs,
@@ -273,32 +277,32 @@ internal class ContextCompactor(
             contextLimit,
             config.thresholdPercent,
         )
-        val mainPrompt = config.mainPromptTemplate?.let {
-            resolveGenerationPromptTemplate(it, config.mainModelId.orEmpty())
+        val mainPrompt = config.accounting.mainPromptTemplate?.let {
+            resolveGenerationPromptTemplate(it, config.accounting.mainModelId.orEmpty())
         }
         val path = contextLoader.load(
             DurableSelectedContextRequest(
                 conversationId = conversationId,
                 followSelectedBranch = true,
                 includeStoredTranscriptions =
-                    config.mainImageTranscriptionEnabled,
+                    config.accounting.mainImageTranscriptionEnabled,
             ),
         ).messages
         return automaticCompactNeeded(
             path = config.generationContext.planInput.withCompactPlan(path),
             contextLimit = threshold,
             retainLogicalMessages = config.request.retainLogicalMessages,
-            fixedTokenCost = config.fixedTokenCost,
+            fixedTokenCost = config.accounting.fixedTokenCost,
             costs = ContextCostModels.forModel(
-                config.mainModelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
+                config.accounting.mainModelId, com.newoether.agora.api.LocalModelRuntime::exactTokenCountOrNull,
             ),
-            includeAssistantReasoning = config.includeAssistantReasoning,
-            userPrepend = mainPrompt?.userPrepend ?: config.userPrepend,
-            userPostpend = mainPrompt?.userPostpend ?: config.userPostpend,
-            assistantPrepend = mainPrompt?.assistantPrepend ?: config.assistantPrepend,
-            assistantPostpend = mainPrompt?.assistantPostpend ?: config.assistantPostpend,
+            includeAssistantReasoning = config.accounting.includeAssistantReasoning,
+            userPrepend = mainPrompt?.userPrepend ?: config.accounting.userPrepend,
+            userPostpend = mainPrompt?.userPostpend ?: config.accounting.userPostpend,
+            assistantPrepend = mainPrompt?.assistantPrepend ?: config.accounting.assistantPrepend,
+            assistantPostpend = mainPrompt?.assistantPostpend ?: config.accounting.assistantPostpend,
             includeImages = true,
-            phoneMaxScreenshots = config.mainPhoneMaxScreenshots,
+            phoneMaxScreenshots = config.accounting.mainPhoneMaxScreenshots,
         )
     }
 }

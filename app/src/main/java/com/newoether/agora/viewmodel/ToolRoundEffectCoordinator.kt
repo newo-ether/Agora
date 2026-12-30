@@ -25,7 +25,7 @@ internal class ToolRoundEffectCoordinator(
         check(batchEffect == null && commitEffect == null) {
             "A Provider pass cannot overlap an unfinished tool effect"
         }
-        val accepted = callbacks.onToolBatchRequested(providerOutcomeIdentity)
+        val accepted = callbacks.effects.onToolBatchRequested(providerOutcomeIdentity)
             ?: throw CancellationException(
                 "Provider pass ${providerOutcomeIdentity.effectId} is no longer current",
             )
@@ -49,7 +49,7 @@ internal class ToolRoundEffectCoordinator(
         check(activeBatch.identity == batchIdentity) {
             "A stale tool batch cannot produce authoritative results"
         }
-        val accepted = callbacks.onToolBatchCompleted(batchIdentity)
+        val accepted = callbacks.effects.onToolBatchCompleted(batchIdentity)
             ?: throw CancellationException(
                 "Tool batch ${batchIdentity.effectId} is no longer current",
             )
@@ -80,7 +80,7 @@ internal class ToolRoundEffectCoordinator(
         } catch (error: Exception) {
             withContext(NonCancellable) {
                 try {
-                    callbacks.onToolRoundCommitted(activeCommit.identity, false)
+                    callbacks.effects.onToolRoundCommitted(activeCommit.identity, false)
                 } catch (_: Exception) {
                     // Preserve the original durable failure; runtime disposal can reject feedback.
                 }
@@ -89,7 +89,7 @@ internal class ToolRoundEffectCoordinator(
         }
 
         val continuation = withContext(NonCancellable) {
-            callbacks.onToolRoundCommitted(activeCommit.identity, true)
+            callbacks.effects.onToolRoundCommitted(activeCommit.identity, true)
         }
         commitEffect = null
         if (

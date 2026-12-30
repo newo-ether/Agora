@@ -390,16 +390,32 @@ class ContextCompactGraphAnchorTest {
         assertEquals(listOf(1_296L), usage.imageEstimates.map { it.tokens })
         val threshold = usage.estimatedTokenCount
         assertTrue(automaticCompactNeeded(
-            entities = entities, selectedChildren = selection, contextLimit = threshold,
-            retainLogicalMessages = 1, generationErrorFormatter = { it },
-            includeStoredTranscriptions = true, fixedTokenCost = fixedCost,
-            userPrepend = userTemplate, assistantPostpend = assistantTemplate, costs = costs,
+            entities = entities,
+            selectedChildren = selection,
+            contextLimit = threshold,
+            retainLogicalMessages = 1,
+            generationErrorFormatter = { it },
+            includeStoredTranscriptions = true,
+            fixedTokenCost = fixedCost,
+            wrappers = MessageWrappers(
+                userPrepend = userTemplate,
+                assistantPostpend = assistantTemplate,
+            ),
+            costs = costs,
         ))
         assertFalse(automaticCompactNeeded(
-            entities = entities, selectedChildren = selection, contextLimit = threshold + 1,
-            retainLogicalMessages = 1, generationErrorFormatter = { it },
-            includeStoredTranscriptions = true, fixedTokenCost = fixedCost,
-            userPrepend = userTemplate, assistantPostpend = assistantTemplate, costs = costs,
+            entities = entities,
+            selectedChildren = selection,
+            contextLimit = threshold + 1,
+            retainLogicalMessages = 1,
+            generationErrorFormatter = { it },
+            includeStoredTranscriptions = true,
+            fixedTokenCost = fixedCost,
+            wrappers = MessageWrappers(
+                userPrepend = userTemplate,
+                assistantPostpend = assistantTemplate,
+            ),
+            costs = costs,
         ))
         assertFalse(automaticCompactNeeded(
             path = providerPath, contextLimit = threshold, retainLogicalMessages = 1,

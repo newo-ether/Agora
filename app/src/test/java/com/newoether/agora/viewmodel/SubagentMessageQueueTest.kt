@@ -40,8 +40,12 @@ class SubagentMessageQueueTest {
         )
         val identity = RunEffectIdentity("parent", 7L, "parent-run", 2, "tool-effect")
         val tools = ToolAdmission(
-            conversationId = "parent", subagents = SubagentGrant(subagentToolsEnabled = true),
-            shell = ShellGrant(shellEnabled = true), automationToolsEnabled = true,
+            conversationId = "parent",
+            actions = InteractiveToolGrants(
+                subagents = SubagentGrant(subagentToolsEnabled = true),
+                automationToolsEnabled = true,
+            ),
+            shell = ShellGrant(shellEnabled = true),
         )
         fun access(admitted: ToolAdmission) = ToolProjection.subagent.select(
             admitted, identity, ChildAdmission(admitted, ImageTranscription(imageTranscriptionEnabled = true)),
@@ -77,19 +81,23 @@ class SubagentMessageQueueTest {
     @Test fun childrenKeepFrozenPhoneAdmissionAndAutomationLineageFromTheirParent() = runTest {
         val f = Fixture()
         try {
-            val parent = f.access(f.tools.copy(phone = PhoneGrant(
-                phoneEnabled = true, phoneReady = true, phoneMode = "root",
-                phoneAllowAutomation = false, automationCaller = true,
-            )))
+            val parent = f.access(f.tools.copy(
+                actions = f.tools.actions.copy(
+                    phone = PhoneGrant(
+                                    phoneEnabled = true, phoneReady = true, phoneMode = "root",
+                                    phoneAllowAutomation = false, automationCaller = true,
+                                ),
+                ),
+            ))
             f.queue.enqueue("child", "Follow up", parent)
             val child = f.registry.get("child")!!.queuedSends.value.single().generationSnapshot!!.context
-            assertTrue(child.phone.phoneEnabled)
-            assertTrue(child.phone.phoneReady)
-            assertEquals("root", child.phone.phoneMode)
-            assertTrue(child.phone.automationCaller)
-            assertFalse(child.phone.phoneAllowAutomation)
+            assertTrue(child.actions.phone.phoneEnabled)
+            assertTrue(child.actions.phone.phoneReady)
+            assertEquals("root", child.actions.phone.phoneMode)
+            assertTrue(child.actions.phone.automationCaller)
+            assertFalse(child.actions.phone.phoneAllowAutomation)
             assertNull(ToolProjection.phone.select(child, null, null).toolEffectIdentity)
-            assertTrue(com.newoether.agora.phone.phoneDefinitions(child.phone).isEmpty())
+            assertTrue(com.newoether.agora.phone.phoneDefinitions(child.actions.phone).isEmpty())
         } finally { f.registry.cancelAll() }
     }
 
@@ -289,7 +297,8 @@ class SubagentMessageQueueTest {
             val item = requireNotNull(f.registry.get("child")).queuedSends.value.single()
             val snapshot = requireNotNull(item.generationSnapshot)
             val expected = parentTools.copy(
-                conversationId = "child", subagents = SubagentGrant(),
+                conversationId = "child",
+                actions = parentTools.actions.copy(subagents = SubagentGrant()),
                 history = HistorySearchAccess("child", accessPastConversations = false),
                 plans = PlanAccess(todoEnabled = false),
             )
@@ -307,7 +316,7 @@ class SubagentMessageQueueTest {
             assertEquals(f.snapshots.single().providerInstances, snapshot.providerInstances)
             keys["later"] = "not admitted"
             assertEquals("parent-key", snapshot.context.web.apiKey)
-            assertTrue(snapshot.context.subagents.subagentModelIds.isNullOrEmpty())
+            assertTrue(snapshot.context.actions.subagents.subagentModelIds.isNullOrEmpty())
         } finally {
             f.registry.cancelAll()
         }

@@ -43,6 +43,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+internal class VoiceConversationState(
+    val currentConversationId: StateFlow<String?>,
+    val messages: StateFlow<List<ChatMessage>>,
+    val isLoading: StateFlow<Boolean>,
+    val stopGeneration: () -> Unit,
+)
+
 /**
  * Orchestrates full-duplex Voice Chat inside Agora:
  * - Full-duplex audio + hardware AEC/NS + frame-level Silero VAD + Smart Turn v3.2 endpointing
@@ -63,14 +70,11 @@ class VoiceChatController internal constructor(
     private val speechOutput: SpeechOutputController,
     private val composer: ConversationComposerController,
     private val composerSubmission: ConversationComposerSubmissionController,
-    private val currentConversationId: StateFlow<String?>,
-    private val messages: StateFlow<List<ChatMessage>>,
-    private val isLoading: StateFlow<Boolean>,
-    private val stopGeneration: () -> Unit,
     private val emitSnackbar: (String) -> Unit,
     val callPreferences: VoiceCallPreferences,
     /** App-language setting, used as the filler's second language choice. */
     private val appLanguage: () -> String = { "system" },
+    private val conversation: VoiceConversationState,
 ) {
     private val appContext = context.applicationContext
     private val micSpectrum = VoiceSpectrumAnalyzer()
@@ -171,7 +175,7 @@ class VoiceChatController internal constructor(
     /** Opens the queue again once the line has been quiet for 300 ms. */
     private val speechGate = AssistantSpeechGate(
         scope, quiet = ::assistantLineQuiet,
-        onQuiet = { processAssistantStreamUpdate(sessionSeq.get(), messages.value, isLoading.value) },
+        onQuiet = { processAssistantStreamUpdate(sessionSeq.get(), conversation.messages.value, conversation.isLoading.value) },
     )
     /** The tone that marks an established call; it counts as reply audio so the VAD stays gated. */
     private val connectChime = VoiceChatConnectChime(appContext, scope) { active ->
@@ -419,7 +423,7 @@ class VoiceChatController internal constructor(
                 val aiBusy = currentPhase == VoiceChatPhase.AI_SPEAKING ||
                     currentPhase == VoiceChatPhase.THINKING ||
                     ttsPipeline.isSpeaking ||
-                    isLoading.value
+                    conversation.isLoading.value
                 if (turns.begin(aiBusy)) {
                     // Stage 1 barge-in: duck and hold playback in place so nothing is lost yet.
                     ttsPipeline.duck()
@@ -525,7 +529,7 @@ class VoiceChatController internal constructor(
         if (sessionSeq.get() != mySession) return
         val nextPhase = when {
             ttsPipeline.isSpeaking -> VoiceChatPhase.AI_SPEAKING
-            isLoading.value -> VoiceChatPhase.THINKING
+            conversation.isLoading.value -> VoiceChatPhase.THINKING
             else -> VoiceChatPhase.LISTENING
         }
         _uiState.update { it.copy(phase = nextPhase, turnDetail = null) }
@@ -538,14 +542,14 @@ class VoiceChatController internal constructor(
     ) {
         if (sessionSeq.get() != mySession) return
         _uiState.update { it.copy(turnDetail = VoiceTurnDetail.SUBMITTING) }
-        if (isLoading.value) {
+        if (conversation.isLoading.value) {
             // Sending a new turn is what interrupts the previous generation.
-            stopGeneration()
-            withTimeoutOrNull(1_500L) { isLoading.first { !it } }
+            conversation.stopGeneration()
+            withTimeoutOrNull(1_500L) { conversation.isLoading.first { !it } }
         }
         if (sessionSeq.get() != mySession) return
 
-        val ownerId = currentConversationId.value ?: NEW_CHAT_WORKSPACE_ID
+        val ownerId = conversation.currentConversationId.value ?: NEW_CHAT_WORKSPACE_ID
         val frameJpeg = liveVision.captureLatestFrameJpeg()
         val prepared = prepareVoiceTurnAttachments(
             appContext = appContext,
@@ -560,7 +564,7 @@ class VoiceChatController internal constructor(
         }
 
         val ttsConfig = speechOutput.settings.value.active
-        val lastAssistantId = messages.value.lastOrNull { it.isSpeakableAssistantRow() }?.id
+        val lastAssistantId = conversation.messages.value.lastOrNull { it.isSpeakableAssistantRow() }?.id
         synchronized(turnLock) {
             speechQueue.beginTurn(lastAssistantId)
         }
@@ -600,13 +604,13 @@ class VoiceChatController internal constructor(
 
     private fun startSessionObservers(mySession: Int) {
         observerJob?.cancel()
-        synchronized(turnLock) { speechQueue.beginSession(messages.value) }
+        synchronized(turnLock) { speechQueue.beginSession(conversation.messages.value) }
         connectChime.play { sessionSeq.get() == mySession }
         speechGate.settle()
         observerJob = scope.launch {
             // 1. Track conversation migration (New Chat -> persisted conversationId) and auto-hangup on switch.
             launch {
-                currentConversationId.collect { currentId ->
+                conversation.currentConversationId.collect { currentId ->
                     if (sessionSeq.get() != mySession) return@collect
                     val bound = _uiState.value.boundOwnerId ?: return@collect
                     if (bound == NEW_CHAT_WORKSPACE_ID && currentId != null) {
@@ -631,7 +635,7 @@ class VoiceChatController internal constructor(
 
             // 3. Stream assistant reply chunks into StreamingTtsPipeline.
             launch {
-                combine(messages, isLoading) { msgList, loading -> msgList to loading }
+                combine(conversation.messages, conversation.isLoading) { msgList, loading -> msgList to loading }
                     .collect { (msgList, loading) ->
                         if (sessionSeq.get() != mySession) return@collect
                         processAssistantStreamUpdate(mySession, msgList, loading)
@@ -709,7 +713,7 @@ class VoiceChatController internal constructor(
             _uiState.update {
                 if (it.phase == VoiceChatPhase.AI_SPEAKING) {
                     it.copy(
-                        phase = if (isLoading.value) VoiceChatPhase.THINKING else VoiceChatPhase.LISTENING,
+                        phase = if (conversation.isLoading.value) VoiceChatPhase.THINKING else VoiceChatPhase.LISTENING,
                         spectrumBars = List(VoiceSpectrumAnalyzer.DEFAULT_BAR_COUNT) { 0f },
                     )
                 } else {
@@ -729,7 +733,7 @@ class VoiceChatController internal constructor(
             isBusy = {
                 val phase = _uiState.value.phase
                 phase == VoiceChatPhase.AI_SPEAKING || phase == VoiceChatPhase.THINKING ||
-                    ttsPipeline.isSpeaking || isLoading.value
+                    ttsPipeline.isSpeaking || conversation.isLoading.value
             },
             onStart = {
                 speechGate.markActive()

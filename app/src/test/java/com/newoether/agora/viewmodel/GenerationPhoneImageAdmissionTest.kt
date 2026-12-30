@@ -30,7 +30,7 @@ class GenerationPhoneImageAdmissionTest {
         val history = listOf(user("prompt")) + round("history", listOf(call("capture", images)))
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         assertEquals(3, admitted.config.phoneMaxScreenshots)
-        assertEquals(3, admitted.automaticCompact.mainPhoneMaxScreenshots)
+        assertEquals(3, admitted.automaticCompact.accounting.mainPhoneMaxScreenshots)
         assertEquals(3, admitted.automaticCompact.generationConfig.phoneMaxScreenshots)
         assertEquals(images.takeLast(3).map { it.path }.toSet(),
             visibleImages(providerConfigFor(admitted).resolveRequest(history).messages))
@@ -54,7 +54,7 @@ class GenerationPhoneImageAdmissionTest {
         val first = requestConfig.resolveRequest(history)
 
         assertEquals(2, admitted.config.phoneMaxScreenshots)
-        assertEquals(2, admitted.automaticCompact.mainPhoneMaxScreenshots)
+        assertEquals(2, admitted.automaticCompact.accounting.mainPhoneMaxScreenshots)
         assertEquals(2, admitted.automaticCompact.generationConfig.phoneMaxScreenshots)
         assertEquals(images.takeLast(2).map { it.path }.toSet(), visibleImages(first.messages))
 
@@ -66,7 +66,7 @@ class GenerationPhoneImageAdmissionTest {
         val preview = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
 
         assertEquals(1, next.config.phoneMaxScreenshots)
-        assertEquals(1, next.automaticCompact.mainPhoneMaxScreenshots)
+        assertEquals(1, next.automaticCompact.accounting.mainPhoneMaxScreenshots)
         assertEquals(1, next.automaticCompact.generationConfig.phoneMaxScreenshots)
         assertEquals(1, preview.config.phoneMaxScreenshots)
         assertEquals(setOf(images.last().path), visibleImages(providerConfigFor(next).resolveRequest(history).messages))
@@ -87,7 +87,7 @@ class GenerationPhoneImageAdmissionTest {
         val config = providerConfigFor(admitted)
 
         assertEquals(PHONE_MAX_SCREENSHOTS_UNLIMITED, admitted.config.phoneMaxScreenshots)
-        assertEquals(PHONE_MAX_SCREENSHOTS_UNLIMITED, admitted.automaticCompact.mainPhoneMaxScreenshots)
+        assertEquals(PHONE_MAX_SCREENSHOTS_UNLIMITED, admitted.automaticCompact.accounting.mainPhoneMaxScreenshots)
         assertEquals(PHONE_MAX_SCREENSHOTS_UNLIMITED, admitted.automaticCompact.generationConfig.phoneMaxScreenshots)
         assertEquals(paths.take(21).toSet(), visibleImages(config.resolveRequest(history).messages))
 
@@ -170,18 +170,18 @@ class GenerationPhoneImageAdmissionTest {
 
         suspend fun needed(snapshot: GenerationAdmissionSnapshot, limit: Int = threshold): Boolean {
             val compact = snapshot.automaticCompact
-            val prompt = compact.mainPromptTemplate?.let {
-                resolveGenerationPromptTemplate(it, compact.mainModelId.orEmpty())
+            val prompt = compact.accounting.mainPromptTemplate?.let {
+                resolveGenerationPromptTemplate(it, compact.accounting.mainModelId.orEmpty())
             }
             return automaticCompactNeeded(
                 path = path,
                 contextLimit = limit,
                 retainLogicalMessages = 1,
-                userPrepend = prompt?.userPrepend ?: compact.userPrepend,
-                userPostpend = prompt?.userPostpend ?: compact.userPostpend,
-                assistantPrepend = prompt?.assistantPrepend ?: compact.assistantPrepend,
-                assistantPostpend = prompt?.assistantPostpend ?: compact.assistantPostpend,
-                phoneMaxScreenshots = compact.mainPhoneMaxScreenshots,
+                userPrepend = prompt?.userPrepend ?: compact.accounting.userPrepend,
+                userPostpend = prompt?.userPostpend ?: compact.accounting.userPostpend,
+                assistantPrepend = prompt?.assistantPrepend ?: compact.accounting.assistantPrepend,
+                assistantPostpend = prompt?.assistantPostpend ?: compact.accounting.assistantPostpend,
+                phoneMaxScreenshots = compact.accounting.mainPhoneMaxScreenshots,
             )
         }
 
@@ -203,7 +203,7 @@ class GenerationPhoneImageAdmissionTest {
         modelId = snapshot.config.modelId,
         maxContextWindow = 1_000_000,
         includeImages = true,
-        requestResolver = snapshot.config.requestResolver,
+        requestResolver = snapshot.config.prompt.requestResolver,
     )
 
     private fun visibleImages(messages: List<ChatMessage>): Set<String> =

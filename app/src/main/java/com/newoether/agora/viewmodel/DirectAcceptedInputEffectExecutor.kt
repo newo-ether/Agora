@@ -1,10 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.automation.ConversationExecutionCoordinator
-import com.newoether.agora.data.ConversationSettings
-import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.MessageEntity
-import com.newoether.agora.data.local.NewChatPersistEntity
 import com.newoether.agora.data.repository.ConversationRepository
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.ChatMessage
@@ -21,27 +18,35 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
-/** Complete immutable input for executing one reducer-authorized accepted-input effect. */
-internal data class DirectAcceptedInputRequest(
-    val inputEffect: RunEffect.PersistAcceptedInput,
-    val wasNewChat: Boolean,
-    val newConversation: ChatEntity?,
-    val userText: String,
-    val payload: MessagePayloadBuilder.MessagePayload,
-    val modelId: String,
-    val requestKind: String,
-    val touchConversationOnAdmission: Boolean,
-    val newConversationSettings: ConversationSettings? = null,
-    val newChatPersistSnapshot: NewChatPersistEntity? = null,
-    val onFirstInput: (suspend (String) -> Unit)? = null,
-    val alreadyHoldsLock: Boolean,
+internal data class DirectInputDelivery(
     /** Client that issued this Send; null for automatic sends (queue drain, Loop cycle). */
     val origin: ChatClient?,
     val requestScroll: (conversationId: String, messageId: String) -> Unit,
     val onAccepted: suspend (SendAcceptance) -> Unit,
     val onModelMessageCreated: ((String) -> Unit)?,
-    val generationSnapshot: GenerationAdmissionSnapshot? = null,
     val originNewChatEntryId: Long? = null,
+)
+
+internal class DirectInputObservers(
+    val toUiMessage: (MessageEntity) -> ChatMessage,
+    val onUserMessagePersisted: (messageId: String, text: String) -> Unit,
+    /** Title generation for a New Chat send; its notices go to the send's origin client. */
+    val onGenerateTitle: (conversationId: String, origin: ChatClient?) -> Unit,
+)
+
+/** Complete immutable input for executing one reducer-authorized accepted-input effect. */
+internal data class DirectAcceptedInputRequest(
+    val inputEffect: RunEffect.PersistAcceptedInput,
+    val wasNewChat: Boolean,
+    val userText: String,
+    val payload: MessagePayloadBuilder.MessagePayload,
+    val modelId: String,
+    val requestKind: String,
+    val touchConversationOnAdmission: Boolean,
+    val alreadyHoldsLock: Boolean,
+    val generationSnapshot: GenerationAdmissionSnapshot? = null,
+    val creation: NewChatCommit = NewChatCommit(),
+    val delivery: DirectInputDelivery,
 ) {
     val conversationId: String get() = inputEffect.identity.conversationId
     val runId: String get() = inputEffect.identity.runId
@@ -51,12 +56,12 @@ internal data class DirectAcceptedInputRequest(
         require(inputEffect.identity.pass == 0)
         require(modelId.isNotBlank())
         require(requestKind.isNotBlank())
-        require(newConversation == null || newConversation.id == conversationId)
-        require(wasNewChat == (newConversation != null))
-        require(wasNewChat == (originNewChatEntryId != null))
-        require(wasNewChat || newChatPersistSnapshot == null)
+        require(creation.newConversation == null || creation.newConversation.id == conversationId)
+        require(wasNewChat == (creation.newConversation != null))
+        require(wasNewChat == (delivery.originNewChatEntryId != null))
+        require(wasNewChat || creation.newChatPersistSnapshot == null)
         // A New Chat belongs to the client that sent it; only that client can open the result.
-        require(!wasNewChat || origin != null)
+        require(!wasNewChat || delivery.origin != null)
         generationSnapshot?.let { snapshot ->
             require(snapshot.conversationId == conversationId)
             require(snapshot.runId == runId)
@@ -94,12 +99,9 @@ internal class DirectAcceptedInputEffectExecutor(
     private val terminalSettlement: GenerationTerminalSettlementController,
     private val boundRunGenerationLauncher: BoundRunGenerationLauncher,
     private val acceptanceNotifier: SendAcceptanceNotifier,
-    private val toUiMessage: (MessageEntity) -> ChatMessage,
-    private val onUserMessagePersisted: (messageId: String, text: String) -> Unit,
-    /** Title generation for a New Chat send; its notices go to the send's origin client. */
-    private val onGenerateTitle: (conversationId: String, origin: ChatClient?) -> Unit,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val observers: DirectInputObservers,
 ) {
     fun launch(
         request: DirectAcceptedInputRequest,
@@ -108,7 +110,7 @@ internal class DirectAcceptedInputEffectExecutor(
         check(state.conversationId == request.conversationId)
         val acceptance = CompletableDeferred<SendAcceptance?>()
         val job = state.launchGenerationJob(request.uiToken) generation@ {
-            executeInGenerationJob(request, state, acceptance)
+            DirectAdmission(request, state, acceptance).execute()
         }
         if (job == null) {
             acceptance.complete(null)
@@ -118,15 +120,16 @@ internal class DirectAcceptedInputEffectExecutor(
         return DirectAcceptedInputExecution(job, acceptance)
     }
 
-    private suspend fun executeInGenerationJob(
-        request: DirectAcceptedInputRequest,
-        state: ConversationGenerationState,
-        durableAcceptance: CompletableDeferred<SendAcceptance?>,
+    /** Per-job commit evidence. No projection or acknowledgement crosses another admission. */
+    private inner class DirectAdmission(
+        private val request: DirectAcceptedInputRequest,
+        private val state: ConversationGenerationState,
+        private val durableAcceptance: CompletableDeferred<SendAcceptance?>,
     ) {
-        val startedNs = System.nanoTime()
-        var stageNs = startedNs
-        var previousStage = "begin"
-        fun markStage(name: String) {
+        private val startedNs = System.nanoTime()
+        private var stageNs = startedNs
+        private var previousStage = "begin"
+        private fun markStage(name: String) {
             val now = System.nanoTime()
             DebugLog.sendStage(
                 runId = request.runId,
@@ -139,26 +142,26 @@ internal class DirectAcceptedInputEffectExecutor(
             previousStage = name
             stageNs = now
         }
-        val persistId = state.nextPersistId()
-        var runBound = false
-        var bindingOutcome: ConversationGenerationState.RunBindingOutcome =
+        private val persistId = state.nextPersistId()
+        private var runBound = false
+        private var bindingOutcome: ConversationGenerationState.RunBindingOutcome =
             ConversationGenerationState.RunBindingOutcome.Rejected
-        var inputGraphCommitted = false
-        var titleGenerationEnabled = request.generationSnapshot?.titleGenerationEnabled == true
-        var titleGenerationStarted = false
-        var newConversationTransferAttempted = false
-        var newConversationSelectionAttempted = false
-        var newConversationSelected = false
-        var newConversationPresentationPublished = false
-        val userMessageId = idFactory()
-        val modelMessageId = idFactory()
-        var roomProjectionFences: ChatClientRoomFences? = null
+        private var inputGraphCommitted = false
+        private var titleGenerationEnabled = request.generationSnapshot?.titleGenerationEnabled == true
+        private var titleGenerationStarted = false
+        private var newConversationTransferAttempted = false
+        private var newConversationSelectionAttempted = false
+        private var newConversationSelected = false
+        private var newConversationPresentationPublished = false
+        private val userMessageId = idFactory()
+        private val modelMessageId = idFactory()
+        private var roomProjectionFences: ChatClientRoomFences? = null
 
-        suspend fun applyCommittedNewConversationStateIfNeeded() {
+        private suspend fun applyCommittedNewConversationStateIfNeeded() {
             if (request.wasNewChat && !newConversationTransferAttempted) {
                 newConversationTransferAttempted = true
                 try {
-                    checkNotNull(request.origin)
+                    checkNotNull(request.delivery.origin)
                         .applyCommittedNewConversationState(request.conversationId)
                 } catch (error: Exception) {
                     runCatching {
@@ -171,31 +174,31 @@ internal class DirectAcceptedInputEffectExecutor(
                 }
             }
         }
-        suspend fun publishNewChatIfNeeded(acceptance: SendAcceptance.Direct): Boolean {
+        private suspend fun publishNewChatIfNeeded(acceptance: SendAcceptance.Direct): Boolean {
             if (!request.wasNewChat) return false
             if (!newConversationSelectionAttempted) {
-                newConversationSelected = checkNotNull(request.origin).publishAcceptedNewConversation(
+                newConversationSelected = checkNotNull(request.delivery.origin).publishAcceptedNewConversation(
                     request.conversationId,
                     request.modelId,
-                    checkNotNull(request.originNewChatEntryId),
+                    checkNotNull(request.delivery.originNewChatEntryId),
                 )
                 newConversationSelectionAttempted = true
             }
             if (newConversationSelected && !newConversationPresentationPublished) {
-                acceptanceNotifier.publish(acceptance, request.origin)
+                acceptanceNotifier.publish(acceptance, request.delivery.origin)
                 newConversationPresentationPublished = true
             }
             return newConversationSelected
         }
 
-        fun generateNewConversationTitleIfNeeded() {
+        private fun generateNewConversationTitleIfNeeded() {
             if (request.wasNewChat && titleGenerationEnabled && !titleGenerationStarted) {
                 titleGenerationStarted = true
-                onGenerateTitle(request.conversationId, request.origin)
+                observers.onGenerateTitle(request.conversationId, request.delivery.origin)
             }
         }
 
-        suspend fun reconcileCommittedInput(): Boolean = withContext(NonCancellable) {
+        private suspend fun reconcileCommittedInput(): Boolean = withContext(NonCancellable) {
             if (!inputGraphCommitted) {
                 inputGraphCommitted = conversations.getRun(request.runId) != null
             }
@@ -209,206 +212,209 @@ internal class DirectAcceptedInputEffectExecutor(
                 val accepted = SendAcceptance.Direct(userMessageId, request.conversationId)
                 acceptanceNotifier.notify(
                     accepted,
-                    request.onAccepted,
-                    origin = request.origin,
+                    request.delivery.onAccepted,
+                    origin = request.delivery.origin,
                     publishEvent = !request.wasNewChat,
                 )
                 durableAcceptance.complete(accepted)
-                runCatching { request.onModelMessageCreated?.invoke(modelMessageId) }
+                runCatching { request.delivery.onModelMessageCreated?.invoke(modelMessageId) }
             }
             publishNewChatIfNeeded(SendAcceptance.Direct(userMessageId, request.conversationId))
             generateNewConversationTitleIfNeeded()
             true
         }
 
-        try {
-            markStage(if (request.alreadyHoldsLock) "lock-already-owned" else "await-conversation-lock")
-            withOptionalLock(request.conversationId, request.alreadyHoldsLock) generationLock@ {
-                if (!state.acquireGenerationAdmission(request.uiToken, executionCoordinator)) return@generationLock
-                markStage("resolve-generation-snapshot")
-                val generationSnapshot = request.generationSnapshot
-                    ?: requestBuilder.captureAdmissionSnapshot(
-                        conversationId = request.conversationId,
-                        runId = request.runId,
-                        modelId = request.modelId,
-                        conversationOverride = request.newConversation,
-                        conversationSettingsOverride = request.newConversationSettings,
-                        automationCaller = request.requestKind == "task" || request.requestKind == "loop",
-                    )
-                titleGenerationEnabled = generationSnapshot.titleGenerationEnabled
-                markStage("commit-message-graph")
-                val graphCommit = graphWriter.commit(
-                    request = AcceptedInputGraphWriter.Request(
-                        inputEffect = request.inputEffect,
-                        userMessageId = userMessageId,
-                        modelMessageId = modelMessageId,
-                        userText = request.userText,
-                        images = request.payload.allImages,
-                        attachmentMeta = request.payload.attachmentMeta
-                            ?.let(Json::encodeToString),
-                        modelId = generationSnapshot.selectedModelId,
-                        userTimestamp = clock(),
-                        touchConversationOnAdmission = request.touchConversationOnAdmission,
-                        newConversation = request.newConversation,
-                        newConversationSettings = request.newConversationSettings,
-                        newChatPersistSnapshot = request.newChatPersistSnapshot,
-                        onFirstInput = request.onFirstInput,
-                        source = MessageSource.forAutomationRequestKind(request.requestKind),
-                    ),
-                    beforeRoomCommit = {
-                        if (!request.wasNewChat) {
-                            roomProjectionFences =
-                                clients.beginRoomProjectionFences(request.conversationId)
-                        }
-                    },
-                )
-                val userEntity = graphCommit.userMessage
-                val modelEntity = graphCommit.modelMessage
-                inputGraphCommitted = true
-                markStage("graph-committed")
-
-                // Room already committed. A caller cancellation cannot undo this acknowledgement.
-                withContext(NonCancellable) {
-                    markStage("apply-new-chat-state")
-                    applyCommittedNewConversationStateIfNeeded()
-                    markStage("bind-run")
-                    bindingOutcome = state.finishInputPersistence(request.inputEffect.identity)
-                    runBound = bindingOutcome is ConversationGenerationState.RunBindingOutcome.Active
-                    markStage("persist-acceptance-bookkeeping")
-                    notifyPersistedUser(userMessageId, request.userText)
-                    val accepted = SendAcceptance.Direct(userMessageId, request.conversationId)
-                    markStage("notify-acceptance")
-                    acceptanceNotifier.notify(
-                        accepted,
-                        request.onAccepted,
-                        origin = request.origin,
-                        publishEvent = !request.wasNewChat,
-                    )
-                    durableAcceptance.complete(accepted)
-                    markStage("acceptance-delivered")
-                    runCatching { request.onModelMessageCreated?.invoke(modelMessageId) }
-                        .onFailure { error ->
-                            DebugLog.w(
-                                "AcceptedInputExecutor",
-                                "Failed to report created model row $modelMessageId",
-                                error,
-                            )
-                        }
-
-                    markStage("publish-new-chat")
-                    if (
-                        request.wasNewChat &&
-                        publishNewChatIfNeeded(accepted)
-                    ) {
-                        request.requestScroll(request.conversationId, userMessageId)
-                    }
-
-                    markStage("publish-message-projection")
-                    val placeholder = toUiMessage(modelEntity)
-                    if (runBound) {
-                        state.loadingChange(request.uiToken, true)
-                        state.streamUpdate(request.uiToken, placeholder)
-                    }
-                    if (clients.isConversationOpen(request.conversationId)) {
-                        if (!request.wasNewChat) {
-                            request.requestScroll(request.conversationId, userMessageId)
-                        }
-                        clients.commitGraph(
-                            conversationId = request.conversationId,
-                            committedMessages = listOf(
-                                toUiMessage(userEntity),
-                                if (runBound) placeholder
-                                else placeholder.copy(status = MessageStatus.STOPPED),
-                            ),
-                            selectedChildren = graphCommit.messageSelections,
-                            streamingMessage = if (runBound) placeholder else null,
-                            fences = roomProjectionFences,
-                        )
-                        roomProjectionFences = null
-                    }
-                    roomProjectionFences?.let(clients::releaseRoomProjectionFences)
-                    roomProjectionFences = null
-                    generateNewConversationTitleIfNeeded()
+        suspend fun execute() {
+            try {
+                markStage(if (request.alreadyHoldsLock) "lock-already-owned" else "await-conversation-lock")
+                withOptionalLock(request.conversationId, request.alreadyHoldsLock) {
+                    commitAndLaunch()
                 }
-
-                if (!runBound) {
-                    markStage("settle-unbound-run")
+            } catch (error: CancellationException) {
+                markStage("cancelled")
+                if (
+                    !runBound &&
+                    bindingOutcome is ConversationGenerationState.RunBindingOutcome.Rejected
+                ) {
+                    withContext(NonCancellable) {
+                        if (reconcileCommittedInput()) {
+                            val claimed = terminalSettlement.settleCancelledDurableRun(
+                                state,
+                                bindingOutcome,
+                            )
+                            if (!claimed) {
+                                conversations.finishStoppedGeneration(emptyList(), request.runId)
+                            }
+                        }
+                    }
+                }
+                throw error
+            } catch (error: Exception) {
+                markStage("failed")
+                val durable = reconcileCommittedInput()
+                if (!durable) {
+                    withContext(NonCancellable) {
+                        runCatching {
+                            state.commands.inputPersistenceFailed(request.inputEffect.identity)
+                        }
+                    }
+                } else {
                     val stopping = bindingOutcome as?
                         ConversationGenerationState.RunBindingOutcome.Stopping
                     if (stopping != null) {
                         terminalSettlement.settleLateBoundStop(state, stopping)
-                    } else {
-                        withContext(NonCancellable) {
-                            conversations.finishStoppedGeneration(emptyList(), request.runId)
-                        }
                     }
-                    return@generationLock
                 }
-                markStage("execute-generation")
-                boundRunGenerationLauncher.launch(
-                    BoundRunGenerationRequest(
-                        conversationId = request.conversationId,
-                        modelMessageId = modelMessageId,
-                        startTime = modelEntity.timestamp,
-                        snapshot = generationSnapshot,
-                        uiToken = request.uiToken,
-                        persistId = persistId,
-                        runId = request.runId,
-                        pass = 0,
-                        requestKind = request.requestKind,
-                    ),
-                    state,
+                terminalSettlement.failGenerationSetup(
+                    conversationId = request.conversationId,
+                    runId = request.runId,
+                    modelMessageId = modelMessageId,
+                    uiToken = request.uiToken,
+                    state = state,
+                    error = error,
                 )
-                markStage("generation-returned")
+            } finally {
+                markStage("release-input")
+                roomProjectionFences?.let(clients::releaseRoomProjectionFences)
+                if (!durableAcceptance.isCompleted) durableAcceptance.complete(null)
+                markStage("finished")
             }
-        } catch (error: CancellationException) {
-            markStage("cancelled")
-            if (
-                !runBound &&
-                bindingOutcome is ConversationGenerationState.RunBindingOutcome.Rejected
-            ) {
-                withContext(NonCancellable) {
-                    if (reconcileCommittedInput()) {
-                        val claimed = terminalSettlement.settleCancelledDurableRun(
-                            state,
-                            bindingOutcome,
+        }
+
+        private suspend fun commitAndLaunch() {
+            if (!state.acquireGenerationAdmission(request.uiToken, executionCoordinator)) return
+            markStage("resolve-generation-snapshot")
+            val generationSnapshot = request.generationSnapshot
+                ?: requestBuilder.captureAdmissionSnapshot(
+                    conversationId = request.conversationId,
+                    runId = request.runId,
+                    modelId = request.modelId,
+                    conversationOverride = request.creation.newConversation,
+                    conversationSettingsOverride = request.creation.newConversationSettings,
+                    automationCaller = request.requestKind == "task" || request.requestKind == "loop",
+                )
+            titleGenerationEnabled = generationSnapshot.titleGenerationEnabled
+            markStage("commit-message-graph")
+            val graphCommit = graphWriter.commit(
+                request = AcceptedInputGraphWriter.Request(
+                    inputEffect = request.inputEffect,
+                    userMessageId = userMessageId,
+                    modelMessageId = modelMessageId,
+                    userText = request.userText,
+                    images = request.payload.allImages,
+                    attachmentMeta = request.payload.attachmentMeta
+                        ?.let(Json::encodeToString),
+                    modelId = generationSnapshot.selectedModelId,
+                    userTimestamp = clock(),
+                    touchConversationOnAdmission = request.touchConversationOnAdmission,
+                    creation = request.creation,
+                    source = MessageSource.forAutomationRequestKind(request.requestKind),
+                ),
+                beforeRoomCommit = {
+                    if (!request.wasNewChat) {
+                        roomProjectionFences =
+                            clients.beginRoomProjectionFences(request.conversationId)
+                    }
+                },
+            )
+            val userEntity = graphCommit.userMessage
+            val modelEntity = graphCommit.modelMessage
+            inputGraphCommitted = true
+            markStage("graph-committed")
+
+            // Room already committed. A caller cancellation cannot undo this acknowledgement.
+            withContext(NonCancellable) {
+                markStage("apply-new-chat-state")
+                applyCommittedNewConversationStateIfNeeded()
+                markStage("bind-run")
+                bindingOutcome = state.finishInputPersistence(request.inputEffect.identity)
+                runBound = bindingOutcome is ConversationGenerationState.RunBindingOutcome.Active
+                markStage("persist-acceptance-bookkeeping")
+                notifyPersistedUser(userMessageId, request.userText)
+                val accepted = SendAcceptance.Direct(userMessageId, request.conversationId)
+                markStage("notify-acceptance")
+                acceptanceNotifier.notify(
+                    accepted,
+                    request.delivery.onAccepted,
+                    origin = request.delivery.origin,
+                    publishEvent = !request.wasNewChat,
+                )
+                durableAcceptance.complete(accepted)
+                markStage("acceptance-delivered")
+                runCatching { request.delivery.onModelMessageCreated?.invoke(modelMessageId) }
+                    .onFailure { error ->
+                        DebugLog.w(
+                            "AcceptedInputExecutor",
+                            "Failed to report created model row $modelMessageId",
+                            error,
                         )
-                        if (!claimed) {
-                            conversations.finishStoppedGeneration(emptyList(), request.runId)
-                        }
                     }
+
+                markStage("publish-new-chat")
+                if (
+                    request.wasNewChat &&
+                    publishNewChatIfNeeded(accepted)
+                ) {
+                    request.delivery.requestScroll(request.conversationId, userMessageId)
                 }
+
+                markStage("publish-message-projection")
+                val placeholder = observers.toUiMessage(modelEntity)
+                if (runBound) {
+                    state.loadingChange(request.uiToken, true)
+                    state.streamUpdate(request.uiToken, placeholder)
+                }
+                if (clients.isConversationOpen(request.conversationId)) {
+                    if (!request.wasNewChat) {
+                        request.delivery.requestScroll(request.conversationId, userMessageId)
+                    }
+                    clients.commitGraph(
+                        conversationId = request.conversationId,
+                        committedMessages = listOf(
+                            observers.toUiMessage(userEntity),
+                            if (runBound) placeholder
+                            else placeholder.copy(status = MessageStatus.STOPPED),
+                        ),
+                        selectedChildren = graphCommit.messageSelections,
+                        streamingMessage = if (runBound) placeholder else null,
+                        fences = roomProjectionFences,
+                    )
+                    roomProjectionFences = null
+                }
+                roomProjectionFences?.let(clients::releaseRoomProjectionFences)
+                roomProjectionFences = null
+                generateNewConversationTitleIfNeeded()
             }
-            throw error
-        } catch (error: Exception) {
-            markStage("failed")
-            val durable = reconcileCommittedInput()
-            if (!durable) {
-                withContext(NonCancellable) {
-                    runCatching {
-                        state.commands.inputPersistenceFailed(request.inputEffect.identity)
-                    }
-                }
-            } else {
+
+            if (!runBound) {
+                markStage("settle-unbound-run")
                 val stopping = bindingOutcome as?
                     ConversationGenerationState.RunBindingOutcome.Stopping
                 if (stopping != null) {
                     terminalSettlement.settleLateBoundStop(state, stopping)
+                } else {
+                    withContext(NonCancellable) {
+                        conversations.finishStoppedGeneration(emptyList(), request.runId)
+                    }
                 }
+                return
             }
-            terminalSettlement.failGenerationSetup(
-                conversationId = request.conversationId,
-                runId = request.runId,
-                modelMessageId = modelMessageId,
-                uiToken = request.uiToken,
-                state = state,
-                error = error,
+            markStage("execute-generation")
+            boundRunGenerationLauncher.launch(
+                BoundRunGenerationRequest(
+                    conversationId = request.conversationId,
+                    modelMessageId = modelMessageId,
+                    startTime = modelEntity.timestamp,
+                    snapshot = generationSnapshot,
+                    uiToken = request.uiToken,
+                    persistId = persistId,
+                    runId = request.runId,
+                    pass = 0,
+                    requestKind = request.requestKind,
+                ),
+                state,
             )
-        } finally {
-            markStage("release-input")
-            roomProjectionFences?.let(clients::releaseRoomProjectionFences)
-            if (!durableAcceptance.isCompleted) durableAcceptance.complete(null)
-            markStage("finished")
+            markStage("generation-returned")
         }
     }
 
@@ -421,7 +427,7 @@ internal class DirectAcceptedInputEffectExecutor(
 
     private suspend fun notifyPersistedUser(messageId: String, text: String) {
         if (text.isNotBlank()) {
-            runCatching { onUserMessagePersisted(messageId, text) }
+            runCatching { observers.onUserMessagePersisted(messageId, text) }
                 .onFailure { error ->
                     DebugLog.w(
                         "AcceptedInputExecutor",

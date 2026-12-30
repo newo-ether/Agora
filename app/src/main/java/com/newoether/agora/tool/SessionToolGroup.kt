@@ -69,9 +69,9 @@ internal fun SessionToolGroup.featureEnabled(
     SessionToolGroup.TERMINAL -> context.shell.shellEnabled
     SessionToolGroup.IMAGE -> context.imageEnabled
     SessionToolGroup.TODO -> context.plans.todoEnabled || context.plans.goalEnabled
-    SessionToolGroup.PHONE -> context.phone.phoneEnabled
-    SessionToolGroup.SUBAGENT -> context.subagents.subagentToolsEnabled
-    SessionToolGroup.AUTOMATION -> context.automationToolsEnabled
-    SessionToolGroup.ASK_USER -> context.ask.askUserEnabled
-    SessionToolGroup.MCP -> context.mcpToolsEnabled
+    SessionToolGroup.PHONE -> context.actions.phone.phoneEnabled
+    SessionToolGroup.SUBAGENT -> context.actions.subagents.subagentToolsEnabled
+    SessionToolGroup.AUTOMATION -> context.actions.automationToolsEnabled
+    SessionToolGroup.ASK_USER -> context.actions.ask.askUserEnabled
+    SessionToolGroup.MCP -> context.actions.mcpToolsEnabled
 }

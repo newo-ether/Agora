@@ -88,10 +88,12 @@ class SubagentCompletionQueueDeliveryTest {
                 id = row.id, text = row.text, participant = row.participant,
                 status = row.status, runId = row.runId, runSequence = row.runSequence,
             ) },
-            isConversationOpen = { false },
+            observers = QueuedInputObservers(
+                isConversationOpen = { false },
+                onScrollToAbsoluteBottomAfter = { _, _ -> },
+                onUserMessagePersisted = { _, _ -> },
+            ),
             projectGraph = { _, _, _, _ -> },
-            onScrollToAbsoluteBottomAfter = { _, _ -> },
-            onUserMessagePersisted = { _, _ -> },
         )
     }
 

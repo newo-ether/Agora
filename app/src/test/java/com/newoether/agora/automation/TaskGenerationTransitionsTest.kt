@@ -296,19 +296,18 @@ class TaskGenerationTransitionsTest {
             val callbackSlot = slot<GenerationCallbacks>()
             coEvery {
                 manager.generate(
-                    conversationId = any(), modelMessageId = any(), startTime = any(), modelName = any(),
-                    runId = any(), pass = any(), ownerToken = any(),
-                    config = any(), ctx = any(), imageTranscription = any(), managedExternally = any(),
-                    providerInstances = any(), generationJob = any(), callbacks = capture(callbackSlot),
+                    request = any(),
+                    generationJob = any(), callbacks = capture(callbackSlot),
                     streamScope = any(), requestTrace = any(),
                 )
             } coAnswers {
+                val request = arg<com.newoether.agora.viewmodel.BoundRunGenerationRequest>(0)
                 val identity = RunEffectIdentity(
-                    conversationId = arg(0), ownerToken = arg(6), runId = arg(4),
-                    pass = arg(5), effectId = "finalize-${arg<String>(4)}-0",
+                    conversationId = request.conversationId, ownerToken = request.uiToken, runId = request.runId,
+                    pass = request.pass, effectId = "finalize-${request.runId}-0",
                 )
                 val callbacks = callbackSlot.captured
-                checkNotNull(callbacks.onRunFinalizationRequested(
+                checkNotNull(callbacks.effects.onRunFinalizationRequested(
                     identity, RunStatus.COMPLETED, RunEndReason.CONTINUATION_PENDING, false,
                 ))
                 val assistant = Assistant(identity, requireNotNull(currentCoroutineContext()[Job]))
@@ -322,7 +321,7 @@ class TaskGenerationTransitionsTest {
                 // Model an already chosen terminal write that survives cancellation and returns late.
                 withContext(NonCancellable) {
                     returnGeneration.await()
-                    if (!deferPersistence) check(callbacks.onRunFinalizationCompleted(identity, true))
+                    if (!deferPersistence) check(callbacks.effects.onRunFinalizationCompleted(identity, true))
                 }
                 // The production BoundRun launcher, not the fixture, retains and publishes the request.
                 GenerationExecutionResult(followUpParentMessageId = "next-tool-boundary")
@@ -416,10 +415,8 @@ class TaskGenerationTransitionsTest {
             }
             coVerify(exactly = 1) {
                 manager.generate(
-                    conversationId = any(), modelMessageId = any(), startTime = any(), modelName = any(),
-                    runId = any(), pass = any(), ownerToken = any(),
-                    config = any(), ctx = any(), imageTranscription = any(), managedExternally = any(),
-                    providerInstances = any(), generationJob = any(), callbacks = any(),
+                    request = any(),
+                    generationJob = any(), callbacks = any(),
                     streamScope = any(), requestTrace = any(),
                 )
             }

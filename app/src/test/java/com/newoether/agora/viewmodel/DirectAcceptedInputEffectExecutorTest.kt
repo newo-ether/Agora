@@ -257,7 +257,7 @@ class DirectAcceptedInputEffectExecutorTest {
         assertTrue(acceptanceIndex > transferIndex)
         assertTrue(publicationIndex > acceptanceIndex)
         assertTrue(presentationIndex > publicationIndex)
-        assertEquals(NEW_CHAT_PERSIST, graphRequest.captured.newChatPersistSnapshot)
+        assertEquals(NEW_CHAT_PERSIST, graphRequest.captured.creation.newChatPersistSnapshot)
         state.dispose()
         Unit
     }
@@ -500,11 +500,13 @@ class DirectAcceptedInputEffectExecutorTest {
                 terminalSettlement = terminalSettlement,
                 boundRunGenerationLauncher = boundLauncher,
                 acceptanceNotifier = SendAcceptanceNotifier(clients),
-                toUiMessage = ::toUiMessage,
-                onUserMessagePersisted = { messageId, _ ->
-                    events += "persist-user:$messageId"
-                },
-                onGenerateTitle = { _, _ -> events += "generate-title" },
+                observers = DirectInputObservers(
+                    toUiMessage = ::toUiMessage,
+                    onUserMessagePersisted = { messageId, _ ->
+                        events += "persist-user:$messageId"
+                    },
+                    onGenerateTitle = { _, _ -> events += "generate-title" },
+                ),
                 idFactory = ids::removeFirst,
                 clock = { 100L },
             )
@@ -521,21 +523,25 @@ class DirectAcceptedInputEffectExecutorTest {
         ) = DirectAcceptedInputRequest(
             inputEffect = effect,
             wasNewChat = wasNewChat,
-            newConversation = newConversation,
+            creation = NewChatCommit(
+                newConversation = newConversation,
+                newConversationSettings = newConversationSettings,
+                newChatPersistSnapshot = newChatPersistSnapshot,
+            ),
             userText = "hello",
             payload = PAYLOAD,
             modelId = "provider:model",
             requestKind = "chat",
             touchConversationOnAdmission = touchConversationOnAdmission,
-            newConversationSettings = newConversationSettings,
-            newChatPersistSnapshot = newChatPersistSnapshot,
             alreadyHoldsLock = false,
-            origin = client,
-            requestScroll = { _, messageId -> events += "scroll:$messageId" },
-            onAccepted = { events += "accept-callback:${it.messageId}" },
-            onModelMessageCreated = null,
+            delivery = DirectInputDelivery(
+                origin = client,
+                requestScroll = { _, messageId -> events += "scroll:$messageId" },
+                onAccepted = { events += "accept-callback:${it.messageId}" },
+                onModelMessageCreated = null,
+                originNewChatEntryId = ENTRY_ID.takeIf { wasNewChat },
+            ),
             generationSnapshot = generationSnapshot,
-            originNewChatEntryId = ENTRY_ID.takeIf { wasNewChat },
         )
     }
 

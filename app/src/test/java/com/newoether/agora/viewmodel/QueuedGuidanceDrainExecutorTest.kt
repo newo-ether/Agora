@@ -333,10 +333,12 @@ class QueuedGuidanceDrainExecutorTest {
             terminalSettlement = terminalSettlement,
             boundRunGenerationLauncher = boundLauncher,
             toUiMessage = ::toUiMessage,
-            isConversationOpen = { true },
+            observers = QueuedInputObservers(
+                isConversationOpen = { true },
+                onScrollToAbsoluteBottomAfter = { _, messageId -> events += "scroll:$messageId" },
+                onUserMessagePersisted = { messageId, text -> events += "indexed:$messageId:$text" },
+            ),
             projectGraph = { _, _, _, _ -> Unit },
-            onScrollToAbsoluteBottomAfter = { _, messageId -> events += "scroll:$messageId" },
-            onUserMessagePersisted = { messageId, text -> events += "indexed:$messageId:$text" },
             idFactory = ids::removeFirst,
             clock = { 100L },
         )

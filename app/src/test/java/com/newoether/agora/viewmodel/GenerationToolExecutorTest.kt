@@ -267,7 +267,12 @@ class GenerationToolExecutorTest {
                     callId = "ask-timeout",
                     name = "ask_user",
                     arguments = """{"question":"Choose?","options":["A"]}""",
-                    context = ToolAdmission(ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1), toolTimeoutMs = 25L),
+                    context = ToolAdmission(
+                        actions = InteractiveToolGrants(
+                            ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1),
+                        ),
+                        toolTimeoutMs = 25L,
+                    ),
                     authorizedToolNames = setOf("ask_user"),
                 ),
                 onEvent = events::add,
@@ -307,7 +312,12 @@ class GenerationToolExecutorTest {
                     callId = "ask-cancelled",
                     name = "ask_user",
                     arguments = """{"questions":[{"question":"First?"},{"question":"Second?"}]}""",
-                    context = ToolAdmission(ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1), toolTimeoutMs = 25L),
+                    context = ToolAdmission(
+                        actions = InteractiveToolGrants(
+                            ask = AskUserGrant(askUserEnabled = true, askUserTimeoutMinutes = 1),
+                        ),
+                        toolTimeoutMs = 25L,
+                    ),
                     authorizedToolNames = setOf("ask_user"),
                 ),
                 onEvent = events::add,
@@ -453,7 +463,11 @@ class GenerationToolExecutorTest {
     fun `a disabled tool group leaves the request and is refused on execution`() = runTest {
         val controller = AskUserController()
         val executor = GenerationToolExecutor.forTest(listOf(AskUserToolProvider(controller)))
-        val enabledContext = ToolAdmission(ask = AskUserGrant(askUserEnabled = true))
+        val enabledContext = ToolAdmission(
+            actions = InteractiveToolGrants(
+                ask = AskUserGrant(askUserEnabled = true),
+            ),
+        )
         assertTrue(executor.definitions(enabledContext).any { it.function.name == "ask_user" })
 
         val disabledContext = enabledContext.copy(

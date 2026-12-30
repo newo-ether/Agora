@@ -76,10 +76,12 @@ class SubagentQueueHandoffTest {
                 terminalSettlement = mockk(),
                 boundRunGenerationLauncher = boundLauncher,
                 toUiMessage = ::toUiMessage,
-                isConversationOpen = { false },
+                observers = QueuedInputObservers(
+                    isConversationOpen = { false },
+                    onScrollToAbsoluteBottomAfter = { _, _ -> Unit },
+                    onUserMessagePersisted = { _, _ -> Unit },
+                ),
                 projectGraph = { _, _, _, _ -> Unit },
-                onScrollToAbsoluteBottomAfter = { _, _ -> Unit },
-                onUserMessagePersisted = { _, _ -> Unit },
                 idFactory = ids::removeFirst,
                 clock = { 100L },
             )

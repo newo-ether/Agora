@@ -122,13 +122,15 @@ class AcceptedInputGraphWriterTest {
                 modelId = "OpenAI:model",
                 userTimestamp = 100L,
                 touchConversationOnAdmission = true,
-                newConversation = com.newoether.agora.data.local.ChatEntity(
-                    id = "conversation",
-                    title = "New",
+                creation = NewChatCommit(
+                    newConversation = com.newoether.agora.data.local.ChatEntity(
+                        id = "conversation",
+                        title = "New",
+                    ),
+                    newConversationSettings = capturedSettings,
+                    newChatPersistSnapshot = persistSnapshot,
+                    onFirstInput = { shared = it },
                 ),
-                newConversationSettings = capturedSettings,
-                newChatPersistSnapshot = persistSnapshot,
-                onFirstInput = { shared = it },
             )
         )
 

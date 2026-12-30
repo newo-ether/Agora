@@ -10,6 +10,14 @@ import com.newoether.agora.tool.SkillAccess
 import com.newoether.agora.tool.SubagentGrant
 import com.newoether.agora.tool.WebSearchAccess
 
+internal data class InteractiveToolGrants(
+    val phone: PhoneGrant = PhoneGrant(),
+    val subagents: SubagentGrant = SubagentGrant(),
+    val ask: AskUserGrant = AskUserGrant(),
+    val automationToolsEnabled: Boolean = false,
+    val mcpToolsEnabled: Boolean = false,
+)
+
 /** Plan replay is frozen at admission and can be suppressed independently from tool dispatch. */
 internal data class PlanAccess(
     val todoEnabled: Boolean = true,
@@ -22,8 +30,6 @@ internal data class PlanAccess(
 internal data class ToolAdmission(
     val conversationId: String? = null,
     val disabledToolGroups: Set<String> = emptySet(),
-    val phone: PhoneGrant = PhoneGrant(),
-    val subagents: SubagentGrant = SubagentGrant(),
     val plans: PlanAccess = PlanAccess(),
     val memory: MemoryAccess = MemoryAccess(),
     val skills: SkillAccess = SkillAccess(),
@@ -31,18 +37,16 @@ internal data class ToolAdmission(
     val web: WebSearchAccess = WebSearchAccess(),
     val image: ImageGenerationSettings? = null,
     val imageEnabled: Boolean = image != null,
-    val ask: AskUserGrant = AskUserGrant(),
-    val automationToolsEnabled: Boolean = false,
-    val mcpToolsEnabled: Boolean = false,
     val shell: ShellGrant = ShellGrant(),
     val toolTimeoutMs: Long = GenerationDefaults.TOOL_EXECUTION_TIMEOUT_MS,
+    val actions: InteractiveToolGrants = InteractiveToolGrants(),
 ) {
     val shellAccess get() = ShellToolAccess(shell, conversationId, toolTimeoutMs)
     val planInput get() = if ("todo" in disabledToolGroups) plans.copy(planAfterCompact = false) else plans
 
     fun forConversation(plan: ConversationPlan?, isSubagent: Boolean) = copy(
         plans = plans.copy(plan = plan),
-        subagents = if (isSubagent) SubagentGrant() else subagents,
+        actions = actions.copy(subagents = if (isSubagent) SubagentGrant() else actions.subagents),
         history = if (isSubagent) HistorySearchAccess(conversationId, accessPastConversations = false) else history,
     )
 
@@ -72,7 +76,7 @@ internal class ChildAdmission(
                 goalEnabled = parent.plans.goalEnabled && child.plans.goalEnabled,
                 planAfterCompact = parent.plans.planAfterCompact && child.plans.planAfterCompact,
             ),
-            subagents = SubagentGrant(),
+            actions = parent.actions.copy(subagents = SubagentGrant()),
             history = HistorySearchAccess(child.conversationId, accessPastConversations = false),
         )
         return captured.withExecutionInputs(tools, transcription, managedExternally)

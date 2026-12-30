@@ -58,17 +58,10 @@ internal class GenerationTranscriptionStage(
                 request.conversationId,
                 request.runId,
                 request.pass,
-                context.transcriptionProviderName,
-                context.transcriptionModelId,
-                context.transcriptionApiKey,
-                context.transcriptionBaseUrl,
-                context.imageTranscriptionPrompt,
+                context,
                 request.generationJob,
                 request.modelMessageId,
                 request.startTime,
-                context.transcriptionAnthropicCacheEnabled,
-                context.transcriptionAnthropicCacheTtl,
-                context.transcriptionUserCa,
             ) { snapshot ->
                 latestSnapshot = snapshot
                 onSnapshot(snapshot, false)

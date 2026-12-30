@@ -32,6 +32,8 @@ import com.newoether.agora.service.AskUserNotifier
 import com.newoether.agora.service.ShellConfirmationNotifier
 import com.newoether.agora.service.TaskWorker
 import com.newoether.agora.viewmodel.ChatRuntime
+import com.newoether.agora.viewmodel.ChatLifecycleHooks
+import com.newoether.agora.viewmodel.ChatToolBindings
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ChatViewModelFactory
 import com.newoether.agora.viewmodel.PhoneAutomation
@@ -459,37 +461,40 @@ class AppContainer(
             speechStore = settingsManager.speechRecognition,
             conversations = conversationRepository,
             settings = settingsRepository,
-            memoryManager = memoryManager,
-            skillManager = skillManager,
-            sandboxFactory = sandboxManagerFactory,
-            additionalToolProviders = run {
-                // Capture the same process owners now; build the list and Ask User wrapper lazily.
-                val phone = if (PHONE_USE_SUPPORTED) phoneUse.provider else null
-                val automation = automationToolProvider
-                val subagent = subagentToolProvider
-                val mcp = mcpToolProvider
-                val askUser = askUserController
-                return@run {
-                    listOfNotNull(
-                        phone,
-                        automation,
-                        subagent,
-                        mcp,
-                        com.newoether.agora.tool.AskUserToolProvider(askUser),
-                    )
-                }
-            },
-            phoneReady = { PHONE_USE_SUPPORTED && phoneUse.readiness(it) },
+            tools = ChatToolBindings(
+                memoryManager = memoryManager,
+                skillManager = skillManager,
+                sandboxFactory = sandboxManagerFactory,
+                additionalToolProviders = run {
+                    // Capture the same process owners now; build the list and Ask User wrapper lazily.
+                    val phone = if (PHONE_USE_SUPPORTED) phoneUse.provider else null
+                    val automation = automationToolProvider
+                    val subagent = subagentToolProvider
+                    val mcp = mcpToolProvider
+                    val askUser = askUserController
+                    return@run {
+                        listOfNotNull(
+                            phone,
+                            automation,
+                            subagent,
+                            mcp,
+                            com.newoether.agora.tool.AskUserToolProvider(askUser),
+                        )
+                    }
+                },
+                phoneReady = { PHONE_USE_SUPPORTED && phoneUse.readiness(it) },
+                onConfirmShellCommand = { server, summary, conversationId, detail, description ->
+                    shellConfirmationController.confirm(server, summary, conversationId, detail, description)
+                },
+            ),
             onConversationOpened = subagentManager::conversationOpened,
-            onConversationIdle = subagentManager::conversationIdle,
-            onConfirmShellCommand = { server, summary, conversationId, detail, description ->
-                shellConfirmationController.confirm(server, summary, conversationId, detail, description)
-            },
+            lifecycle = ChatLifecycleHooks(
+                onConversationIdle = subagentManager::conversationIdle,
+                stopConversationLoop = { loopManager.stopLoop(it) },
+            ),
             registry = conversationStateRegistry,
             providerRegistry = providerRegistry,
-            localProvider = localProvider,
             executionCoordinator = conversationExecutionCoordinator,
-            stopConversationLoop = { loopManager.stopLoop(it) },
             scope = appScope,
         ).also { runtime ->
             // Capture this completed runtime; do not re-enter the chatRuntime lazy initializer.

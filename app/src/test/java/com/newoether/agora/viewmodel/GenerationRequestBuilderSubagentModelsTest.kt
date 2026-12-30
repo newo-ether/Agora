@@ -21,8 +21,8 @@ class GenerationRequestBuilderSubagentModelsTest {
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val projected = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(admitted.context, projected.context)) {
-            assertEquals(listOf("A:first", "Z:last"), context.subagents.subagentModelIds)
-            assertEquals("Z:last", context.subagents.subagentRecommendedModel)
+            assertEquals(listOf("A:first", "Z:last"), context.actions.subagents.subagentModelIds)
+            assertEquals("Z:last", context.actions.subagents.subagentRecommendedModel)
             val description = SubagentToolProvider(mockk()).definitionsFor(context).first().function.description
             assertFalse(description.contains(fixture.modelId))
             assertFalse(description.contains("Disabled:model"))
@@ -31,11 +31,11 @@ class GenerationRequestBuilderSubagentModelsTest {
         configured.value = emptySet()
         recommendation.value = null
         enabled.value = setOf(fixture.modelId)
-        assertEquals(listOf("A:first", "Z:last"), admitted.context.subagents.subagentModelIds)
-        assertEquals("Z:last", projected.context.subagents.subagentRecommendedModel)
+        assertEquals(listOf("A:first", "Z:last"), admitted.context.actions.subagents.subagentModelIds)
+        assertEquals("Z:last", projected.context.actions.subagents.subagentRecommendedModel)
         val next = fixture.builder.captureAdmissionSnapshot("conversation", "next-run", fixture.modelId)
-        assertEquals(emptyList<String>(), next.context.subagents.subagentModelIds)
-        assertNull(next.context.subagents.subagentRecommendedModel)
+        assertEquals(emptyList<String>(), next.context.actions.subagents.subagentModelIds)
+        assertNull(next.context.actions.subagents.subagentRecommendedModel)
     }
 
     @Test fun unsetAndEmptyNeverInheritEnabledModelsAndInvalidateRecommendation() = runTest {
@@ -47,19 +47,19 @@ class GenerationRequestBuilderSubagentModelsTest {
         val unconfigured = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         val unconfiguredProjection = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
         for (context in listOf(unconfigured.context, unconfiguredProjection.context)) {
-            assertEquals(emptyList<String>(), context.subagents.subagentModelIds)
-            assertNull(context.subagents.subagentRecommendedModel)
+            assertEquals(emptyList<String>(), context.actions.subagents.subagentModelIds)
+            assertNull(context.actions.subagents.subagentRecommendedModel)
         }
         configured.value = emptySet()
         val empty = fixture.builder.captureContextProjectionSnapshot("conversation", fixture.modelId)
-        assertEquals(emptyList<String>(), empty.context.subagents.subagentModelIds)
-        assertNull(empty.context.subagents.subagentRecommendedModel)
+        assertEquals(emptyList<String>(), empty.context.actions.subagents.subagentModelIds)
+        assertNull(empty.context.actions.subagents.subagentRecommendedModel)
         configured.value = setOf(fixture.modelId)
         recommendation.value = "Disabled:model"
         val invalid = fixture.builder.captureAdmissionSnapshot("conversation", "invalid", fixture.modelId)
-        assertEquals(listOf(fixture.modelId), invalid.context.subagents.subagentModelIds)
-        assertNull(invalid.context.subagents.subagentRecommendedModel)
-        assertTrue(invalid.context.subagents.subagentToolsEnabled)
+        assertEquals(listOf(fixture.modelId), invalid.context.actions.subagents.subagentModelIds)
+        assertNull(invalid.context.actions.subagents.subagentRecommendedModel)
+        assertTrue(invalid.context.actions.subagents.subagentToolsEnabled)
     }
 
     @Test
@@ -70,7 +70,7 @@ class GenerationRequestBuilderSubagentModelsTest {
         every { fixture.settings.models.subagentEnabled } returns MutableStateFlow(models.value)
         val admitted = fixture.builder.captureAdmissionSnapshot("conversation", "run", fixture.modelId)
         models.value = emptySet()
-        assertEquals(listOf("A:first", fixture.modelId, "Z:last"), admitted.context.subagents.subagentModelIds)
-        assertTrue(admitted.context.subagents.subagentToolsEnabled)
+        assertEquals(listOf("A:first", fixture.modelId, "Z:last"), admitted.context.actions.subagents.subagentModelIds)
+        assertTrue(admitted.context.actions.subagents.subagentToolsEnabled)
     }
 }

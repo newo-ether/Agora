@@ -189,9 +189,11 @@ internal class ConversationCompactController(
                 conversationModelId = null,
                 touchConversationOnAdmission = touchConversationOnAdmission,
                 alreadyHoldsConversationLock = alreadyHoldsConversationLock,
-                queueDrainRequiresSuccess = true,
-                continuesAfterSuccess = continuesAfterSuccess,
-                transformFinalText = transform,
+                delivery = ContinuationDelivery(
+                    queueDrainRequiresSuccess = true,
+                    continuesAfterSuccess = continuesAfterSuccess,
+                    transformFinalText = transform,
+                ),
             ),
             state,
         ) ?: return null to CompactResult.Failed(CompactFailureReason.GENERATION_BUSY)
@@ -258,7 +260,9 @@ internal class ConversationCompactController(
         // the prefix keeps hitting the prompt cache, but every call is refused and kept in memory.
         copy(
             config = config.copy(
-                initialUserPrompt = request.prompt + "\n\n" + BuiltInPrompts.CONTEXT_COMPACT_USER,
+                prompt = config.prompt.copy(
+                    initialUserPrompt = request.prompt + "\n\n" + BuiltInPrompts.CONTEXT_COMPACT_USER,
+                ),
                 rejectToolCalls = true,
             ),
             automaticCompact = automaticCompact.copy(enabled = false),
@@ -266,19 +270,22 @@ internal class ConversationCompactController(
         )
     } else copy(
         config = config.copy(
-            // The Compact Prompt replaces the system prompt and leads the summary request.
-            effectiveSystemPrompt = request.prompt,
-            initialUserPrompt = BuiltInPrompts.CONTEXT_COMPACT_USER,
-            userPrepend = null,
-            userPostpend = null,
-            assistantPrepend = null,
-            assistantPostpend = null,
-            promptTemplate = null,
-            requestResolver = null,
-            codeExecutionEnabled = false,
-            googleSearchEnabled = false,
-            openAiWebSearchEnabled = false,
-            // Keep the admitted reasoning and sampling controls, including explicit thinking-off.
+            prompt = config.prompt.copy(
+                // The Compact Prompt replaces the system prompt and leads the summary request.
+                effectiveSystemPrompt = request.prompt,
+                initialUserPrompt = BuiltInPrompts.CONTEXT_COMPACT_USER,
+                userPrepend = null,
+                userPostpend = null,
+                assistantPrepend = null,
+                assistantPostpend = null,
+                promptTemplate = null,
+                requestResolver = null,
+            ),
+            providerOptions = config.providerOptions.copy(
+                codeExecutionEnabled = false,
+                googleSearchEnabled = false,
+                openAiWebSearchEnabled = false,
+            ),
         ),
         context = context.withoutTools(),
         automaticCompact = automaticCompact.copy(enabled = false),

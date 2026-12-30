@@ -35,18 +35,7 @@ class BoundRunGenerationLauncherTest {
         val callbacks = slot<GenerationCallbacks>()
         coEvery {
             fixture.manager.generate(
-                conversationId = "conversation",
-                modelMessageId = "model-message",
-                startTime = 100L,
-                modelName = "provider:model",
-                runId = "run",
-                pass = 3,
-                ownerToken = fixture.uiToken,
-                config = fixture.config,
-                ctx = fixture.generationContext,
-                imageTranscription = fixture.snapshot.transcription,
-                managedExternally = false,
-                providerInstances = fixture.snapshot.providerInstances,
+                request = fixture.request,
                 generationJob = capture(generationJob),
                 callbacks = capture(callbacks),
                 streamScope = fixture.state.streamScope,
@@ -68,7 +57,9 @@ class BoundRunGenerationLauncherTest {
                 contextLimit = 4096,
                 // The threshold measures the main request, so it carries the main model id.
                 config = fixture.snapshot.automaticCompact.copy(
-                    mainModelId = fixture.config.modelId,
+                    accounting = fixture.snapshot.automaticCompact.accounting.copy(
+                        mainModelId = fixture.config.modelId,
+                    ),
                 ),
             )
         }
@@ -83,8 +74,7 @@ class BoundRunGenerationLauncherTest {
             val callbacks = slot<GenerationCallbacks>()
             coEvery {
                 fixture.manager.generate(
-                    any(), any(), any(), any(), any(), any(), any(),
-                    any(), any(), any(), any(), any(), any(), capture(callbacks), any(), any(),
+                    any(), any(), capture(callbacks), any(), any(),
                 )
             } returns GenerationExecutionResult()
             mockDebugLog()
@@ -112,8 +102,7 @@ class BoundRunGenerationLauncherTest {
         val callbacks = slot<GenerationCallbacks>()
         coEvery {
             fixture.manager.generate(
-                any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any(), any(), capture(callbacks), any(), any(),
+                any(), any(), capture(callbacks), any(), any(),
             )
         } coAnswers {
             assertEquals(
@@ -144,18 +133,7 @@ class BoundRunGenerationLauncherTest {
         val fixture = Fixture()
         coEvery {
             fixture.manager.generate(
-                conversationId = any(),
-                modelMessageId = any(),
-                startTime = any(),
-                modelName = any(),
-                runId = any(),
-                pass = any(),
-                ownerToken = any(),
-                config = any(),
-                ctx = any(),
-                imageTranscription = any(),
-                managedExternally = any(),
-                providerInstances = any(),
+                request = any(),
                 generationJob = any(),
                 callbacks = any(),
                 streamScope = any(),
@@ -189,18 +167,7 @@ class BoundRunGenerationLauncherTest {
         assertEquals("Error: configuration failed", failedMessage.captured.text)
         coVerify(exactly = 1) {
             fixture.manager.generate(
-                conversationId = any(),
-                modelMessageId = any(),
-                startTime = any(),
-                modelName = any(),
-                runId = any(),
-                pass = any(),
-                ownerToken = any(),
-                config = any(),
-                ctx = any(),
-                imageTranscription = any(),
-                managedExternally = any(),
-                providerInstances = any(),
+                request = any(),
                 generationJob = any(),
                 callbacks = any(),
                 streamScope = any(),
@@ -216,8 +183,7 @@ class BoundRunGenerationLauncherTest {
         val fixture = Fixture()
         coEvery {
             fixture.manager.generate(
-                any(), any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(),
             )
         } throws
             CancellationException("stop")

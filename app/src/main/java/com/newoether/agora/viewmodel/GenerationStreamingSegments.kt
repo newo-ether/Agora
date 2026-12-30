@@ -10,6 +10,28 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.model.TokenUsage
 import com.newoether.agora.model.StreamingTextDelta
 
+internal data class FinalGenerationContent(
+    val text: String,
+    val images: List<String>,
+    val thoughts: String,
+    val thoughtTitle: String?,
+    val tokenCount: Int,
+    val tokenUsage: TokenUsage?,
+    val thoughtTimeMs: Long?,
+)
+
+internal data class PendingGenerationSegments(
+    val flushedSegments: List<MessageSegment>,
+    val answerBuffer: String,
+    val thoughtBuffer: String,
+    val thoughtSignature: String?,
+    val thoughtSignatureProvider: String?,
+    val thoughtDurationMs: Long?,
+    val errorMessage: String?,
+    val errorCode: String? = null,
+    val answerDeltas: List<StreamingTextDelta> = emptyList(),
+)
+
 internal class GenerationThoughtTiming(
     /**
      * Monotonic by default. A wall clock can jump backwards (network time sync) and would turn a
@@ -231,54 +253,40 @@ internal fun ChatMessage.withBoundedOutputTextTransform(
 internal data class GenerationFinalSnapshot(
     val messageId: String,
     val parentId: String?,
-    val text: String,
-    val images: List<String>,
-    val thoughts: String,
-    val thoughtTitle: String?,
-    val tokenCount: Int,
-    val tokenUsage: TokenUsage?,
     val status: MessageStatus,
     val timestamp: Long,
-    val thoughtTimeMs: Long?,
     val modelName: String,
-    val flushedSegments: List<MessageSegment>,
-    val answerBuffer: String,
-    val thoughtBuffer: String,
-    val thoughtSignature: String?,
-    val thoughtSignatureProvider: String?,
-    val thoughtDurationMs: Long?,
-    val errorMessage: String?,
-    val errorCode: String? = null,
     val runId: String,
     val runSequence: Long,
-    val answerDeltas: List<StreamingTextDelta> = emptyList(),
+    val content: FinalGenerationContent,
+    val tail: PendingGenerationSegments,
 )
 
 internal fun GenerationFinalSnapshot.toMessage(): ChatMessage = ChatMessage(
     id = messageId,
     parentId = parentId,
-    text = MessagePersistenceGuard.clipText(text),
-    images = images,
-    thoughts = thoughts.ifBlank { null },
-    thoughtTitle = thoughtTitle,
-    tokenCount = tokenCount,
-    tokenUsage = tokenUsage,
+    text = MessagePersistenceGuard.clipText(content.text),
+    images = content.images,
+    thoughts = content.thoughts.ifBlank { null },
+    thoughtTitle = content.thoughtTitle,
+    tokenCount = content.tokenCount,
+    tokenUsage = content.tokenUsage,
     status = status,
     participant = Participant.MODEL,
     timestamp = timestamp,
-    thoughtTimeMs = thoughtTimeMs,
+    thoughtTimeMs = content.thoughtTimeMs,
     modelName = modelName,
     segments = buildLiveSegments(
-        flushedSegments,
-        answerBuffer,
-        thoughtBuffer,
-        thoughtSignature,
-        thoughtSignatureProvider,
-        thoughtDurationMs,
-        errorMessage,
-        errorCode,
-        answerDeltas = answerDeltas,
-    ) ?: flushedSegments.ifEmpty { null },
+        tail.flushedSegments,
+        tail.answerBuffer,
+        tail.thoughtBuffer,
+        tail.thoughtSignature,
+        tail.thoughtSignatureProvider,
+        tail.thoughtDurationMs,
+        tail.errorMessage,
+        tail.errorCode,
+        answerDeltas = tail.answerDeltas,
+    ) ?: tail.flushedSegments.ifEmpty { null },
     runId = runId,
     runSequence = runSequence,
 )

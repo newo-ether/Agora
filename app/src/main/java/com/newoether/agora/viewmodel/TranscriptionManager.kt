@@ -385,27 +385,21 @@ class TranscriptionManager(
      *
      * @return Pair of (segments list, error message or null)
      */
-    suspend fun transcribe(
+    internal suspend fun transcribe(
         targets: List<TranscriptionTarget>,
         conversationId: String,
         runId: String,
         pass: Int,
-        providerName: String,
-        modelId: String,
-        apiKey: String,
-        baseUrl: String?,
-        prompt: String,
+        transcription: ImageTranscription,
         generationJob: Job?,
         modelMessageId: String,
         startTime: Long,
-        anthropicCacheEnabled: Boolean = true,
-        anthropicCacheTtl: String = "1h",
-        userCa: com.newoether.agora.api.ProviderUserCa? = null,
         onProgress: suspend (ChatMessage) -> Unit
     ): Pair<List<MessageSegment>, String?> {
         if (generationJob?.isCancelled == true || !currentCoroutineContext().isActive) {
             throw CancellationException("Transcription cancelled")
         }
+        val providerName = transcription.transcriptionProviderName
         val availableTargets = targets.filter { target ->
             target.imagePath.isNotBlank() && target.imageArtifact?.unavailable != true &&
                 target.imageArtifact?.let { it.path == target.imagePath } != false
@@ -417,14 +411,14 @@ class TranscriptionManager(
             ?: return Pair(emptyList(), "Transcription provider \"$providerName\" is not available. Check the image transcription settings.")
         val transcriptionConfig = ProviderConfig(
             retries = retries,
-            apiKey = apiKey,
-            modelId = modelId,
+            apiKey = transcription.transcriptionApiKey,
+            modelId = transcription.transcriptionModelId,
             systemPrompt = BuiltInPrompts.IMAGE_TRANSCRIPTION_SYSTEM,
             thinkingEnabled = false,
-            baseUrl = baseUrl,
-            userCa = userCa,
-            anthropicCacheEnabled = anthropicCacheEnabled,
-            anthropicCacheTtl = anthropicCacheTtl,
+            baseUrl = transcription.transcriptionBaseUrl,
+            userCa = transcription.transcriptionUserCa,
+            anthropicCacheEnabled = transcription.transcriptionAnthropicCacheEnabled,
+            anthropicCacheTtl = transcription.transcriptionAnthropicCacheTtl,
             sessionId = conversationId.takeIf {
                 providerName == Constants.PROVIDER_OPENCODE_GO ||
                     providerName == Constants.PROVIDER_OPENCODE_ACCOUNT
@@ -461,7 +455,7 @@ class TranscriptionManager(
             ))
 
             val promptMessages = listOf(ChatMessage(
-                text = prompt.ifBlank { BuiltInPrompts.IMAGE_TRANSCRIPTION_USER },
+                text = transcription.imageTranscriptionPrompt.ifBlank { BuiltInPrompts.IMAGE_TRANSCRIPTION_USER },
                 images = listOf(target.imagePath),
                 imageArtifacts = target.imageArtifact?.let { mapOf(target.imagePath to it) }.orEmpty(),
                 participant = Participant.USER,
@@ -477,11 +471,11 @@ class TranscriptionManager(
                     runId = runId,
                     pass = pass,
                     provider = providerName,
-                    model = modelId,
+                    model = transcription.transcriptionModelId,
                     requestKind = "transcription",
                 ),
             )
-            val transcription = StringBuilder()
+            val generatedText = StringBuilder()
             var streamError: String? = null
             val usage = com.newoether.agora.data.RequestUsageTracker()
             try {
@@ -494,8 +488,8 @@ class TranscriptionManager(
                     usage.observe(event)
                     when (event) {
                         is StreamEvent.TextChunk -> {
-                            transcription.append(event.text)
-                            transcriptionSegments[transcriptionSegments.lastIndex] = currentSegment.copy(content = transcription.toString())
+                            generatedText.append(event.text)
+                            transcriptionSegments[transcriptionSegments.lastIndex] = currentSegment.copy(content = generatedText.toString())
                             onProgress(ChatMessage(
                                 id = modelMessageId, parentId = parentId, text = "",
                                 participant = Participant.MODEL, status = MessageStatus.TRANSCRIBING, timestamp = startTime,
@@ -507,7 +501,7 @@ class TranscriptionManager(
                             ))
                         }
                         is StreamEvent.Retrying -> if (event.resetCurrentAttempt) {
-                            transcription.setLength(0)
+                            generatedText.setLength(0)
                             streamError = null
                             transcriptionSegments[transcriptionSegments.lastIndex] = currentSegment
                             onProgress(ChatMessage(
@@ -525,12 +519,12 @@ class TranscriptionManager(
             } finally {
                 usage.record(
                     provider = providerName,
-                    model = com.newoether.agora.model.ModelId(providerName, modelId).prefixed,
+                    model = com.newoether.agora.model.ModelId(providerName, transcription.transcriptionModelId).prefixed,
                     source = com.newoether.agora.data.local.UsageLedgerSource.TRANSCRIPTION,
                 )
             }
             if (streamError != null) return Pair(transcriptionSegments, streamError)
-            val text = transcription.toString().trim()
+            val text = generatedText.toString().trim()
             if (text.isEmpty()) return Pair(transcriptionSegments, "The transcription stream produced no text.")
             transcriptionSegments[transcriptionSegments.lastIndex] = currentSegment.copy(content = text)
             results += target to text

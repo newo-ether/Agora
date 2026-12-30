@@ -457,18 +457,20 @@ class ConversationGenerationState(
         onLoadingChange = { loadingChange(uiToken, it) },
         onStreamClear = { streamClear(uiToken) },
         isLatestPersist = { isLatestPersist(persistId) },
-        onProviderPassRequested = commands::requestProviderPass,
-        onProviderPassCompleted = commands::finishProviderPass,
-        onRunFinalizationRequested = commands::requestRunFinalization,
-        onRunFinalizationCompleted = { identity, success ->
-            finishRunFinalization(identity, success).accepted
-        },
+        effects = RunEffectCallbacks(
+            onProviderPassRequested = commands::requestProviderPass,
+            onProviderPassCompleted = commands::finishProviderPass,
+            onRunFinalizationRequested = commands::requestRunFinalization,
+            onRunFinalizationCompleted = { identity, success ->
+                finishRunFinalization(identity, success).accepted
+            },
+            onToolBatchRequested = commands::requestToolBatch,
+            onToolBatchCompleted = commands::completeToolBatch,
+            onToolRoundCommitted = commands::finishToolRoundCommit,
+        ),
         // Steering: lets the tool loop see a mid-generation queued send and end at the next
         // round boundary, so the queue flushes without waiting out the whole tool loop.
         hasQueuedSends = { queuedSends.value.isNotEmpty() },
-        onToolBatchRequested = commands::requestToolBatch,
-        onToolBatchCompleted = commands::completeToolBatch,
-        onToolRoundCommitted = commands::finishToolRoundCommit,
     )
 
     // ── Stop / finalization ───────────────────────────────────────────────

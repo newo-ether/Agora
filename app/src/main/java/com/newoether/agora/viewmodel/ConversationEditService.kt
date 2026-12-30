@@ -128,19 +128,24 @@ internal class ConversationEditService(
     private val onUserMessagePersisted: (messageId: String, text: String) -> Unit,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
 ) {
-    suspend fun edit(
+    private data class EditTransition(
+        val uiToken: Long,
+        val transition: BranchReplacementTransitionRequest,
+    )
+
+    private fun beginEdit(
         request: ConversationEditRequest,
         state: ConversationGenerationState,
-    ): Boolean {
-        if (request.newText.isBlank()) return false
+    ): EditTransition? {
+        if (request.newText.isBlank()) return null
         val boundary = MessageGenerationBoundaryResolver.containing(
             request.visiblePath,
             request.messageId,
-        ) ?: return false
-        val input = boundary.input ?: return false
-        if (input.id != request.messageId || input.source != null) return false
+        ) ?: return null
+        val input = boundary.input ?: return null
+        if (input.id != request.messageId || input.source != null) return null
 
-        val uiToken = state.tryAcquireForReplacement() ?: return false
+        val uiToken = state.tryAcquireForReplacement() ?: return null
         val transitions = request.origin.branchTransitions
         val transition = transitions.begin(
             conversationId = request.conversationId,
@@ -150,8 +155,17 @@ internal class ConversationEditService(
             state.scope.launch {
                 guidanceDrain.releaseUnlaunchedSlotAndDrain(state, uiToken)
             }
-            return false
+            return null
         }
+        return EditTransition(uiToken, transition)
+    }
+
+    suspend fun edit(
+        request: ConversationEditRequest,
+        state: ConversationGenerationState,
+    ): Boolean {
+        val (uiToken, transition) = beginEdit(request, state) ?: return false
+        val transitions = request.origin.branchTransitions
         val runId = idFactory()
         val committed = CompletableDeferred<Boolean>()
         val job = state.launchGenerationJob(uiToken) generation@{

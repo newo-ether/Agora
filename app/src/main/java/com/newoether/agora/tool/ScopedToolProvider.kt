@@ -26,12 +26,12 @@ internal class ToolProjection<C> private constructor(
         val goal = ToolProjection { tools, identity, _ ->
             PlanToolAccess(tools.conversationId, tools.plans.goalEnabled && "todo" !in tools.disabledToolGroups, identity)
         }
-        val phone = ToolProjection { tools, identity, _ -> PhoneAccess(tools.phone, identity) }
-        val ask = ToolProjection { tools, identity, _ -> AskUserAccess(tools.ask, tools.conversationId, identity) }
-        val automation = ToolProjection { tools, _, _ -> AutomationAccess(tools.automationToolsEnabled, tools.conversationId) }
-        val mcp = ToolProjection { tools, _, _ -> McpAccess(tools.mcpToolsEnabled) }
+        val phone = ToolProjection { tools, identity, _ -> PhoneAccess(tools.actions.phone, identity) }
+        val ask = ToolProjection { tools, identity, _ -> AskUserAccess(tools.actions.ask, tools.conversationId, identity) }
+        val automation = ToolProjection { tools, _, _ -> AutomationAccess(tools.actions.automationToolsEnabled, tools.conversationId) }
+        val mcp = ToolProjection { tools, _, _ -> McpAccess(tools.actions.mcpToolsEnabled) }
         val subagent = ToolProjection { tools, identity, child ->
-            SubagentAccess(tools.subagents, tools.conversationId, identity, child)
+            SubagentAccess(tools.actions.subagents, tools.conversationId, identity, child)
         }
         val identity = ToolProjection { _, effect, _ -> effect }
     }

@@ -123,16 +123,7 @@ internal class GenerationOutputAccumulator(
         return toolOverlay.upsert(streamKey, toolCallId, name, arguments, signature)
     }
 
-    suspend fun handleStreamEvent(
-        event: StreamEvent,
-        providerAnswerStart: Int,
-        provider: LlmProvider,
-        context: Context,
-        completedToolCalls: Map<String, StreamEvent.ToolCallRequest>,
-        uiUpdateGate: StreamingUiUpdateGate,
-        publishStreamUpdate: suspend (Boolean) -> Unit,
-        publishRetrySnapshot: suspend () -> Unit,
-    ) {
+    private fun observeAttempt(event: StreamEvent) {
         val resumesOutput = when (event) {
             is StreamEvent.TextChunk -> event.text.isNotEmpty()
             is StreamEvent.ThoughtChunk -> event.thought.isNotEmpty()
@@ -157,6 +148,19 @@ internal class GenerationOutputAccumulator(
             }
             else -> Unit
         }
+    }
+
+    suspend fun handleStreamEvent(
+        event: StreamEvent,
+        providerAnswerStart: Int,
+        provider: LlmProvider,
+        context: Context,
+        completedToolCalls: Map<String, StreamEvent.ToolCallRequest>,
+        uiUpdateGate: StreamingUiUpdateGate,
+        publishStreamUpdate: suspend (Boolean) -> Unit,
+        publishRetrySnapshot: suspend () -> Unit,
+    ) {
+        observeAttempt(event)
         when (event) {
             is StreamEvent.TextChunk -> {
                 val answerText = if (currentStatus == MessageStatus.THINKING) event.text.trimStart() else event.text

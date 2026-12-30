@@ -31,6 +31,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+public class RestoreAutomation(
+    val automationExecutionGate: AutomationExecutionGate,
+    val quiesceAutomation: suspend () -> Unit,
+    val resumeAutomationScheduling: () -> Unit,
+)
+
 private data class PlannedImportGraph(
     val runs: List<RunEntity>,
     val messages: List<MessageEntity>,
@@ -125,9 +131,7 @@ class ImportExportManager(
     private val scope: CoroutineScope,
     private val emitSnackbar: suspend (SnackbarEvent) -> Unit,
     private val onDataChanged: suspend () -> Unit,
-    private val automationExecutionGate: AutomationExecutionGate,
-    private val quiesceAutomation: suspend () -> Unit,
-    private val resumeAutomationScheduling: () -> Unit,
+    private val automation: RestoreAutomation,
 ) {
     private val _exportProgress = MutableStateFlow<Float?>(null)
     val exportProgress: StateFlow<Float?> = _exportProgress.asStateFlow()
@@ -495,11 +499,11 @@ class ImportExportManager(
                     ?.let { it != DataImporter.ImportStrategy.SKIP } == true
                 val result = if (importsConversationGraph) {
                     try {
-                        automationExecutionGate.withExclusiveImport(
-                            onQuiescing = quiesceAutomation,
+                        automation.automationExecutionGate.withExclusiveImport(
+                            onQuiescing = automation.quiesceAutomation,
                         ) { performImport() }
                     } finally {
-                        resumeAutomationScheduling()
+                        automation.resumeAutomationScheduling()
                     }
                 } else {
                     performImport()
