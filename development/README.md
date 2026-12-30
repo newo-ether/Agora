@@ -345,3 +345,9 @@ invalidation. A [remote media read](remote-sessions.md) rechecks its
 device and message slot on cache hits as well as downloads.
 [Navigation](navigation-ownership.md), [settings](settings-presentation.md)
 and [chat presentation](chat-presentation-boundary.md) define the UI lifetimes.
+
+## Choosing a consumer boundary
+
+Use the [settings route map](settings-capabilities.md) and the
+[chat consumer and lifetime rules](chat-consumers.md) when selecting a UI dependency.
+Review the [architecture gate](architecture-enforcement.md) when moving a boundary.

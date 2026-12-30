@@ -661,3 +661,13 @@ invalidation. A [remote media read](development/remote-sessions.md) rechecks its
 device and message slot on cache hits as well as downloads.
 [Navigation](development/navigation-ownership.md), [settings](development/settings-presentation.md)
 and [chat presentation](development/chat-presentation-boundary.md) define the UI lifetimes.
+
+## UI capability ownership
+
+SettingsScreen is the [settings assembly point](development/settings-capabilities.md).
+A leaf receives its own preference domain, controller or operation. Two-pane
+layout hosts the same destination. Chat routes bind [focused consumers](development/chat-consumers.md)
+for input, scrolling, search, remote management and approvals. A process builder
+holds at most one voice prompt registration. A late detach can only release its
+own registration. The [architecture checks](development/architecture-enforcement.md)
+track consumer paths and extensions independently of file size.
