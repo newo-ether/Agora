@@ -14,7 +14,7 @@ class ConversationRepositoryRecoveryTest {
     fun recoveryTargetsOnlyTheRequestedOwner() = runTest {
         val dao = mockk<ChatDao>()
         coEvery { dao.recoverConversationRuntime("owner-a", 99L) } returns 3
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
 
         assertEquals(3, repository.recoverConversationRuntime("owner-a", 99L))
 
@@ -28,7 +28,7 @@ class ConversationRepositoryRecoveryTest {
         coEvery { dao.recoverConversationRuntime("owner-a", 99L) } throws
             IllegalStateException("owner-a failed")
         coEvery { dao.recoverConversationRuntime("owner-b", 100L) } returns 1
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
 
         val failure = runCatching {
             repository.recoverConversationRuntime("owner-a", 99L)

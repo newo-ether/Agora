@@ -12,6 +12,7 @@ import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.ProviderContextTopologySnapshot
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.model.AttachmentItem
 import com.newoether.agora.model.AttachmentMeta
 import com.newoether.agora.model.ChatMessage
@@ -70,7 +71,7 @@ class ImageArtifactHydrationTest {
                 consumedAtPass = row.consumedAtPass,
             )),
         )
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         try {
             val ui = ConversationMessagePayloadHydration(repository, app)
                 .loadMessages("selected", listOf(row.id)).single()

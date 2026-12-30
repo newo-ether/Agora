@@ -5,6 +5,7 @@ import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.ProviderEditorCommitResult
 import com.newoether.agora.data.ProviderEditorStore
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.SettingsModelPreferenceStore
 import com.newoether.agora.data.repository.ProviderSettings
 import io.mockk.coEvery
@@ -26,7 +27,7 @@ class CustomModelConfigurationControllerTest {
         runTest {
             val settings = ModelFixture(setOf("Old:model"))
             val dao = mockk<ChatDao>(relaxed = true)
-            val conversations = ConversationRepository(dao, null)
+            val conversations = ConversationRepository(dao, null, scheduleMaintenance = failOnMaintenance)
             val callbacks = mutableListOf<Pair<String, String?>>()
             val controller = controller(
                 conversations = conversations,
@@ -55,7 +56,7 @@ class CustomModelConfigurationControllerTest {
         runTest {
             val settings = ModelFixture(setOf("Old:model", "New:duplicate"))
             val dao = mockk<ChatDao>(relaxed = true)
-            val conversations = ConversationRepository(dao, null)
+            val conversations = ConversationRepository(dao, null, scheduleMaintenance = failOnMaintenance)
             val callbacks = mutableListOf<Pair<String, String?>>()
             val controller = controller(
                 conversations = conversations,
@@ -82,7 +83,7 @@ class CustomModelConfigurationControllerTest {
         val settings = ModelFixture(setOf(oldModel))
         every { settings.providers.stableReference("Relay X") } returns providerId
         val dao = mockk<ChatDao>(relaxed = true)
-        val conversations = ConversationRepository(dao, null)
+        val conversations = ConversationRepository(dao, null, scheduleMaintenance = failOnMaintenance)
         val controller = controller(
             conversations = conversations,
             settings = settings,
@@ -102,7 +103,7 @@ class CustomModelConfigurationControllerTest {
         val providers = mockk<ProviderEditorStore>()
         val settings = ModelFixture(setOf("Custom:model"))
         val dao = mockk<ChatDao>(relaxed = true)
-        val conversations = ConversationRepository(dao, null)
+        val conversations = ConversationRepository(dao, null, scheduleMaintenance = failOnMaintenance)
         val original = CustomProviderConfig("Old")
         coEvery { providers.rename(original, "New") } returns ProviderEditorCommitResult.SAVED
         val callbacks = mutableListOf<Pair<String, String?>>()
@@ -133,7 +134,7 @@ class CustomModelConfigurationControllerTest {
         val dao = mockk<ChatDao>(relaxed = true)
         val callbacks = mutableListOf<String>()
         val controller = controller(
-            conversations = ConversationRepository(dao, null),
+            conversations = ConversationRepository(dao, null, scheduleMaintenance = failOnMaintenance),
             settings = settings,
             onReplaced = { old, _ -> callbacks += old },
         )

@@ -37,7 +37,7 @@ class ConversationReadSnapshotTest {
     @Before fun open() = runBlocking {
         context.deleteDatabase(ChatDatabase.DB_NAME)
         database = ChatDatabase.build(context)
-        repository = ConversationRepository(database.chatDao(), database, snapshotContext = context)
+        repository = ConversationRepository(database.chatDao(), database, snapshotContext = context, scheduleMaintenance = failOnMaintenance)
         val dao = database.chatDao()
         dao.upsertConversation(ChatEntity("owner", "Before", selectedBranchesJson = "{\"null\":\"m\"}"))
         dao.upsertRun(RunEntity("run", "owner", parentRunId = null, status = RunStatus.COMPLETED,

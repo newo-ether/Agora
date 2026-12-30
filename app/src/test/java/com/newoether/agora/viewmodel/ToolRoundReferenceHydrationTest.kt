@@ -4,6 +4,7 @@ import android.content.Context
 import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.toStreamCheckpoint
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageSegment
@@ -41,7 +42,7 @@ class ToolRoundReferenceHydrationTest {
         coEvery { dao.getMessagesByIds(listOf("tool_round")) } returns listOf(round)
         every { dao.observeMessage("root") } returns flowOf(root)
         every { dao.observeMessagesByIds("conversation", listOf("root")) } returns flowOf(listOf(root))
-        val hydration = ConversationMessagePayloadHydration(ConversationRepository(dao, database = null),
+        val hydration = ConversationMessagePayloadHydration(ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance),
             mockk<Context>(relaxed = true), StandardTestDispatcher(testScheduler))
         val expected = listOf(body.copy(toolRoundId = "tool_round"))
         assertEquals(expected, hydration.loadMessages("conversation", listOf("root")).single().segments)
@@ -58,7 +59,7 @@ class ToolRoundReferenceHydrationTest {
         val dao = mockk<ChatDao>()
         coEvery { dao.getMessagesByIds(listOf("root")) } returns listOf(root)
         coEvery { dao.getMessagesByIds(listOf("tool_round")) } throws CancellationException("cancel")
-        val hydration = ConversationMessagePayloadHydration(ConversationRepository(dao, database = null),
+        val hydration = ConversationMessagePayloadHydration(ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance),
             mockk<Context>(relaxed = true), StandardTestDispatcher(testScheduler))
         var transforms = 0
         val failure = runCatching {

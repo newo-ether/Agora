@@ -18,6 +18,7 @@ import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.data.local.SemanticIndexLedgerEntity
 import com.newoether.agora.data.local.semanticSourceFingerprint
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunStatus
 import io.mockk.coEvery
@@ -112,7 +113,7 @@ class EmbeddingDatabaseConcurrencyTest {
         val caching = async(Dispatchers.IO) { worker().cacheModel(model.id, database, settings) }
         try {
             withTimeout(5_000) { entered.await() }
-            val repository = ConversationRepository(database.chatDao(), database)
+            val repository = ConversationRepository(database.chatDao(), database, scheduleMaintenance = failOnMaintenance)
             withTimeout(5_000) {
                 repeat(8) { index ->
                     assertEquals("Searchable source", repository.getMessage("source")?.text)

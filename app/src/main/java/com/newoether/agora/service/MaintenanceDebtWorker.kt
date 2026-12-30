@@ -158,11 +158,11 @@ class MaintenanceDebtWorker(
         private const val RECONCILE_PAGE_SIZE = 64
         private const val CLAIM_STALE_AFTER_MS = 15 * 60 * 1000L
 
-        fun schedule(workManager: WorkManager = WorkManager.getInstance()) {
+        fun schedule(context: Context) {
             val request = OneTimeWorkRequestBuilder<MaintenanceDebtWorker>()
                 .addTag(TAG)
                 .build()
-            workManager.enqueueUniqueWork(
+            WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request,

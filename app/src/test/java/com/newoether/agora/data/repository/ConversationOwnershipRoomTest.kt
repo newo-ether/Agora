@@ -116,7 +116,7 @@ class ConversationOwnershipRoomTest {
             "owner", "Title", lastUpdated = 13L, dataChangedAt = 15L, draftText = "pending",
             selectedRunBranchesJson = """{"elsewhere":"existing"}""",
         ))
-        val branches = ConversationRepository(dao, database).branchSelections
+        val branches = ConversationRepository(dao, database, scheduleMaintenance = failOnMaintenance).branchSelections
         branches.selectRunBranch("owner", null, "new", mapOf(null to "message"))
         assertEquals(mapOf(null to "message"), branches.restoreBranchSelections("owner"))
         assertEquals(mapOf(null to "new", "elsewhere" to "existing"), branches.restoreRunBranchSelections("owner"))

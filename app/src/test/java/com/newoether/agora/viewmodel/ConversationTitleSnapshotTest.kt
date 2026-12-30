@@ -10,6 +10,7 @@ import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.AttachmentItem
 import com.newoether.agora.model.AttachmentMeta
@@ -304,7 +305,7 @@ class ConversationTitleSnapshotTest {
 
     private class Fixture(initialMessages: List<MessageEntity>) {
         val dao = mockk<ChatDao>(relaxed = true)
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         val settings = mockk<SettingsRepository>(relaxed = true)
         val registry = mockk<ProviderRegistry>(relaxed = true)
         val provider = mockk<LlmProvider>()

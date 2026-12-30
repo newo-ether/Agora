@@ -86,7 +86,7 @@ class SemanticMetadataWorker(
         internal const val PAGE_SIZE = 16
 
         /** Callers check the durable completion row before requesting this one-time worker. */
-        suspend fun schedule(workManager: WorkManager = WorkManager.getInstance()) {
+        suspend fun schedule(workManager: WorkManager) {
             val request = OneTimeWorkRequestBuilder<SemanticMetadataWorker>()
                 .addTag(TAG)
                 .build()

@@ -8,6 +8,7 @@ import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.LoopEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.TaskRepository
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -61,7 +62,7 @@ class LoopScheduleOwnershipRoomTest {
             }
         }
         return LoopManager(
-            TaskRepository(racing), ConversationRepository(dao, database), mockk(),
+            TaskRepository(racing), ConversationRepository(dao, database, scheduleMaintenance = failOnMaintenance), mockk(),
             cancelWork = { cancellations++ }, clock = { now }, executionGate = gate,
         )
     }

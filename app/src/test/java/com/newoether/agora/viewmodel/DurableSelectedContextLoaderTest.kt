@@ -8,6 +8,7 @@ import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.ProviderContextTopologySnapshot
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
@@ -357,7 +358,7 @@ class DurableSelectedContextLoaderTest {
             firstArg<List<String>>().mapNotNull(byId::get)
         }
         val loader = DurableSelectedContextLoader(
-            conversations = ConversationRepository(dao, database = null),
+            conversations = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance),
             generationErrorFormatter = { it },
         )
         val request = DurableSelectedContextRequest(
@@ -456,7 +457,7 @@ class DurableSelectedContextLoaderTest {
             firstArg<List<String>>().also { requestedIds += it }.mapNotNull(byId::get)
         }
         return DurableSelectedContextLoader(
-            conversations = ConversationRepository(dao, database = null),
+            conversations = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance),
             generationErrorFormatter = generationErrorFormatter,
         )
     }

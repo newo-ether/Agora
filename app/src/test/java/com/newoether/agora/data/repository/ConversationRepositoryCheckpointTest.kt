@@ -42,7 +42,7 @@ class ConversationRepositoryCheckpointTest {
         }
         coEvery { dao.updateMessageCheckpoint(capture(captured)) } returns 1
         coEvery { dao.touchConversationData("conversation", any()) } returns 1
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         val answer = "partial answer"
         val citation = requireNotNull(
             CitationPolicy.create(
@@ -117,7 +117,7 @@ class ConversationRepositoryCheckpointTest {
     fun missingPlaceholderIsNotRecreated() = runTest {
         val dao = mockk<ChatDao>()
         coEvery { dao.getMessage("deleted-message") } returns null
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
 
         val updated = repository.updateStreamingMessageCheckpoint(
             ChatMessage(

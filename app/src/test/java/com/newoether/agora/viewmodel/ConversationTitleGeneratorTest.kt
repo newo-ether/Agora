@@ -11,6 +11,7 @@ import com.newoether.agora.data.local.ChatDao
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.MessageContextTopology
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.SettingsRepository
 
 import com.newoether.agora.model.AttachmentItem
@@ -39,7 +40,7 @@ class ConversationTitleGeneratorTest {
         )
         val settings = mockk<SettingsRepository>(relaxed = true)
         val dao = mockk<ChatDao>(relaxed = true)
-        val conversations = ConversationRepository(dao, database = null)
+        val conversations = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         val registry = mockk<ProviderRegistry>(relaxed = true)
         val provider = mockk<LlmProvider>()
         val captured = mutableListOf<ProviderConfig>()
@@ -85,7 +86,7 @@ class ConversationTitleGeneratorTest {
     fun titleResetRetryDiscardsTheFailedPrefixAndErrorBeforePersisting() = runTest {
         val settings = mockk<SettingsRepository>(relaxed = true)
         val dao = mockk<ChatDao>(relaxed = true)
-        val conversations = ConversationRepository(dao, database = null)
+        val conversations = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         val registry = mockk<ProviderRegistry>(relaxed = true)
         val provider = mockk<LlmProvider>()
         val user = MessageEntity(
@@ -265,7 +266,7 @@ class ConversationTitleGeneratorTest {
     fun manualTitleReadsTheFirstReplyWhileAutomaticTitleUsesThePrompt() = runTest {
         val settings = mockk<SettingsRepository>(relaxed = true)
         val dao = mockk<ChatDao>(relaxed = true)
-        val conversations = ConversationRepository(dao, database = null)
+        val conversations = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
         val registry = mockk<ProviderRegistry>(relaxed = true)
         val provider = mockk<LlmProvider>()
         val prompts = mutableListOf<List<ChatMessage>>()

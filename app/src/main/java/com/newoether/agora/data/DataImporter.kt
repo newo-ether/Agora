@@ -12,6 +12,7 @@ import com.newoether.agora.data.local.invalidateSemanticModel
 import com.newoether.agora.data.local.semanticModelSnapshot
 import com.newoether.agora.data.local.TaskEntity
 import com.newoether.agora.data.repository.ConversationSettingsTransferCoordinator
+import com.newoether.agora.service.MaintenanceDebtWorker
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -122,6 +123,7 @@ class DataImporter(
         chatDao = chatDao,
         importJson = importJson,
         mediaRestorer = conversationMediaRestorer,
+        scheduleMaintenance = { MaintenanceDebtWorker.schedule(context) },
     )
 
     private suspend fun reconcileImportedEmbeddingModels(change: EmbeddingChange) {
@@ -155,7 +157,7 @@ class DataImporter(
                 }
             }
         }
-        if (invalidated) com.newoether.agora.service.MaintenanceDebtWorker.schedule()
+        if (invalidated) MaintenanceDebtWorker.schedule(context)
     }
 
     @Serializable

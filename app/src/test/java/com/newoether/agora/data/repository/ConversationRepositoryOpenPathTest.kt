@@ -76,7 +76,7 @@ class ConversationRepositoryOpenPathTest {
         coEvery { dao.updateMessageBranchSelections(any(), any(), any()) } returns 1
         coEvery { dao.updateRunBranchSelections(any(), any(), any()) } returns 1
         coEvery { dao.updateBranchSelections(any(), any(), any(), any()) } returns 1
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
 
         repository.branchSelections.saveBranchSelections(conversation.id, mapOf(null to "message"))
         repository.branchSelections.saveRunBranchSelections(conversation.id, mapOf(null to "run"))
@@ -117,7 +117,7 @@ class ConversationRepositoryOpenPathTest {
     fun `exact runtime recovery stays inside the DAO transaction`() = runTest {
         val dao = mockk<ChatDao>(relaxed = true)
         coEvery { dao.recoverConversationRuntime("conversation", 99L) } returns 2
-        val repository = ConversationRepository(dao, database = null)
+        val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
 
         repository.recoverConversationRuntime("conversation", 99L)
 

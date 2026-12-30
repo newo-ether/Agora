@@ -109,6 +109,7 @@ class AppContainer(
         ConversationRepository(
             chatDao = chatDao,
             database = database,
+            scheduleMaintenance = { MaintenanceDebtWorker.schedule(appContext) },
             snapshotContext = appContext,
             subagentGenerationIds = conversationExecutionCoordinator.admittedGenerationIds,
             generationErrorFormatter = { raw ->
@@ -153,7 +154,7 @@ class AppContainer(
         }
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                if (database.maintenanceDebtDao().hasDebt()) MaintenanceDebtWorker.schedule()
+                if (database.maintenanceDebtDao().hasDebt()) MaintenanceDebtWorker.schedule(appContext)
             } catch (error: Exception) {
                 com.newoether.agora.util.DebugLog.e(
                     "AppContainer",

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.RunEndReason
 import com.newoether.agora.model.RunStatus
@@ -28,6 +29,7 @@ class RunStatusSemanticIsolationTest {
             val dao = database.chatDao()
             val semantic = database.semanticIndexDao()
             val repository = ConversationRepository(dao, database,
+                scheduleMaintenance = failOnMaintenance,
                 semanticModelSnapshotProvider = { error("Status changes must not admit semantic work") })
             listOf("stop", "fail").forEach { id ->
                 dao.upsertConversation(ChatEntity(id = id, title = id, dataChangedAt = 1L))

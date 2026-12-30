@@ -9,6 +9,7 @@ import com.newoether.agora.data.local.EmbeddingEntity
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.model.CitationPolicy
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.toMessageSegment
@@ -42,7 +43,7 @@ class SubagentHistoryIsolationTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext<Context>(), ChatDatabase::class.java,
         ).allowMainThreadQueries().build()
-        repository = ConversationRepository(database.chatDao(), database)
+        repository = ConversationRepository(database.chatDao(), database, scheduleMaintenance = failOnMaintenance)
         provider = RagToolProvider(repository)
         insert("parent", 1L)
         insert("other", 2L)

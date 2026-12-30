@@ -13,6 +13,7 @@ import com.newoether.agora.data.local.ChatEntity
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.TaskTitleTarget
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.model.Participant
@@ -109,7 +110,7 @@ class TaskTitleOwnershipRoomTest {
                 emit(StreamEvent.TextChunk(generated))
             }
         }
-        val generator = ConversationTitleGenerator(ConversationRepository(dao, database), settings, registry)
+        val generator = ConversationTitleGenerator(ConversationRepository(dao, database, scheduleMaintenance = failOnMaintenance), settings, registry)
         if (manual) generator.generateAndPersist(original.id, includeReply = true)
         else generator.updateTaskTitle(TaskTitleTarget(original, "answer"), reply)
     }

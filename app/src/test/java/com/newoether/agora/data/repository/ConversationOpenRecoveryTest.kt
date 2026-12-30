@@ -34,7 +34,7 @@ class ConversationOpenRecoveryTest {
         coEvery { getLiveRun(any()) } returns null
         coEvery { getValidatedSubagentStatus(any()) } returns null
     }
-    private val repository = ConversationRepository(dao, database = null)
+    private val repository = ConversationRepository(dao, database = null, scheduleMaintenance = failOnMaintenance)
     private val coordinator = ConversationExecutionCoordinator()
 
     @Test

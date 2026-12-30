@@ -3,6 +3,7 @@ package com.newoether.agora.data.local
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.data.repository.failOnMaintenance
 import com.newoether.agora.data.repository.updateConversationModel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -70,7 +71,7 @@ class ConversationModelWriteTest {
         val database = ChatDatabase.build(context)
         try {
             val dao = database.chatDao()
-            val repository = ConversationRepository(dao, database)
+            val repository = ConversationRepository(dao, database, scheduleMaintenance = failOnMaintenance)
             val before = ChatEntity(
                 id = "conversation", title = "latest title", modelId = "old:model",
                 draftText = "later draft", draftAttachments = "[]", selectedBranchesJson = "{}",

@@ -34,7 +34,6 @@ import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.RunEndReason
 import com.newoether.agora.model.RunStatus
-import com.newoether.agora.service.MaintenanceDebtWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
@@ -45,7 +44,7 @@ class ConversationRepository(
     internal val chatDao: ChatDao,
     /** Non-null in production; null is an explicit DAO-isolated unit-test seam. */
     internal val database: ChatDatabase?,
-    internal val scheduleMaintenance: () -> Unit = { MaintenanceDebtWorker.schedule() },
+    internal val scheduleMaintenance: () -> Unit,
     internal val maintenanceDebtDao: MaintenanceDebtDao? = database?.maintenanceDebtDao(),
     internal val generationErrorFormatter: (String) -> String = { it.ifBlank { "Failed to generate" } },
     private val semanticModelSnapshotProvider: suspend () -> SemanticModelSnapshot = {
