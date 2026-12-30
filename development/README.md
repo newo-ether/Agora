@@ -129,6 +129,20 @@ functional tests alone are not load-performance evidence.
   non-mutation guarantees rather than source spelling.
 - Simpler architecture means fewer authorities and paths, not fewer safety checks.
 
+### Class ownership across Kotlin files
+
+Kotlin has no C#-style `partial class`. Keep each class and its state transitions together
+by default. Do not simulate a partial class by widening visibility, passing a mutable state
+holder to unrelated helpers or scattering writes across receiver extensions to meet a file
+limit. For example, a new `ConversationRepository` extension must not expose a DAO or move
+part of a transaction outside its owner.
+
+Keep focused extensions such as pure projections and operations on a narrow public contract.
+When one responsibility must span files, explain the necessity in review and identify the
+single owner of mutation, cancellation and transaction boundaries. Apply the extraction
+criteria above to new behavior and to changes in existing groups. Review direct members,
+extensions and shared writers together, including those outside the architecture check.
+
 ## 6. Universal prohibited behaviors
 
 Never:
