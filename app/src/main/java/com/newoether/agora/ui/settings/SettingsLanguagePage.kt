@@ -1,7 +1,10 @@
 package com.newoether.agora.ui.settings
 
+import android.app.ActivityOptions
 import androidx.compose.foundation.clickable
 import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +28,7 @@ private data class LanguageOption(val code: String, val label: String)
 fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val appLanguage by viewModel.settings.application.appLanguage.collectAsState()
     val activity = LocalActivity.current
+    val lifetime = LocalLifecycleOwner.current.lifecycleScope
 
     val restartMessage = stringResource(R.string.language_restart_message)
     val restartAction = stringResource(R.string.language_restart_action)
@@ -46,27 +50,34 @@ fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
         LanguageOption("pl", "Polski")
     )
 
-    CollapsingSettingsScaffold(
-        title = stringResource(R.string.language_title),
-        onBack = onBack
-    ) {
-            val changeLanguage: (String) -> Unit = { code ->
-                if (code != appLanguage) {
-                    viewModel.settings.application.setAppLanguage(code)
-                    viewModel.emitSnackbar(message = restartMessage, actionLabel = restartAction) {
-                        activity?.let {
-                            it.finish()
-                            it.startActivity(it.intent)
-                            it.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-                        }
-                    }
+    fun changeLanguage(code: String) {
+        val application = viewModel.settings.application
+        if (code == application.selectedLanguage()) return
+        val write = application.setAppLanguage(code)
+        lifetime.launch {
+            write.join()
+            if (write.isCancelled || application.selectedLanguage() != code) return@launch
+            viewModel.emitSnackbar(message = restartMessage, actionLabel = restartAction) {
+                if (activity != null && !activity.isFinishing && !activity.isDestroyed &&
+                    application.selectedLanguage() == code) {
+                    val fade = ActivityOptions.makeCustomAnimation(
+                        activity, android.R.anim.fade_in, android.R.anim.fade_out,
+                    )
+                    activity.finish()
+                    activity.startActivity(activity.intent, fade.toBundle())
                 }
             }
+        }
+    }
 
-            SettingsGroupColumn {
-                SettingsGroup(
-                    title = stringResource(R.string.language_title),
-                    items = languages.map { lang ->
+    CollapsingSettingsScaffold(
+        title = stringResource(R.string.language_title),
+        onBack = onBack,
+    ) {
+        SettingsGroupColumn {
+            SettingsGroup(
+                title = stringResource(R.string.language_title),
+                items = languages.map { lang ->
                     {
                         Row(
                             modifier = Modifier
@@ -89,6 +100,6 @@ fun SettingsLanguagePage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     }
                 }
             )
-            }
+        }
     }
 }

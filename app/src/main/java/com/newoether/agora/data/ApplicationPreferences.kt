@@ -10,8 +10,19 @@ internal class ApplicationPreferences(private val context: Context) {
 
     suspend fun saveAppLanguage(language: String) {
         mirrorAppLanguage(language)
-        context.dataStore.edit { it[APP_LANGUAGE] = language }
+        persistMirroredLanguage(language)
     }
+
+    // The foreground selector already mirrored this choice at tap time. An older
+    // queued disk write must never reapply its language to the new activity.
+    suspend fun persistMirroredLanguage(language: String) {
+        context.dataStore.edit { values ->
+            // Portable import and reset also replace the synchronous mirror.
+            if (mirroredLanguage() == language) values[APP_LANGUAGE] = language
+        }
+    }
+
+    fun mirroredLanguage() = com.newoether.agora.ActivityLanguage.readPersisted(context)
 
     fun mirrorAppLanguage(language: String) = com.newoether.agora.ActivityLanguage.persist(context, language)
 

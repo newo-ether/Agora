@@ -227,6 +227,13 @@ The store remains the publication source. Never expose the manager, publication
 barrier or coroutine scope to page code. Read the selected model, protocol and
 permissions at [generation admission](message-generation.md).
 
+Preserve gesture order at the application boundary. Use `EditableSetting`
+for independent Plan toggles and `SettingWrites` for the notification
+collection. The language selector updates its cold-start mirror immediately.
+Only the current mirrored choice may persist or offer an activity restart.
+The restart action rechecks both its activity and language. An earlier
+queued choice cannot replace a later import or reset.
+
 | Consumer | Responsibility |
 |---|---|
 | Attachments | `AttachmentSettings` separates routing from encoding writes. |

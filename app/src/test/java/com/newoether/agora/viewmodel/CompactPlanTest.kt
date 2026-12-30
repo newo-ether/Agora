@@ -10,8 +10,8 @@ import org.junit.Test
 
 internal fun RequestBuilderFixture.stubPlan() {
     every { settings.plan } returns mockk {
-        every { goalEnabled } returns MutableStateFlow(true)
-        every { planAfterCompact } returns MutableStateFlow(true)
+        every { goalEnabled.state } returns MutableStateFlow(true)
+        every { planAfterCompact.state } returns MutableStateFlow(true)
     }
     every { memoryManager.catalog() } returns "memory catalog"
 }

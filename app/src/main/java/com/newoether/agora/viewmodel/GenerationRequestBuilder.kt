@@ -535,8 +535,8 @@ class GenerationRequestBuilder(
             ),
             plans = PlanAccess(
                 todoEnabled = settings.tools.todoEnabled.state.value,
-                goalEnabled = settings.plan.goalEnabled.value,
-                planAfterCompact = settings.plan.planAfterCompact.value && !lowContextModeEnabled,
+                goalEnabled = settings.plan.goalEnabled.state.value,
+                planAfterCompact = settings.plan.planAfterCompact.state.value && !lowContextModeEnabled,
             ),
             subagents = SubagentGrant(
                 subagentToolsEnabled = settings.automation.subagentToolsEnabled.state.value,

@@ -42,7 +42,7 @@ class SettingsRepository(
     internal val attachments = AttachmentSettings(
         settingsManager.attachmentStore, settingsManager.imageQuality, publication, scope,
     )
-    val plan = PlanSettings(settingsManager.plan, publication, scope)
+    internal val plan = PlanSettings(settingsManager.plan, publication)
     internal val shell = ShellDeviceSettings(settingsManager.tools.shell, publication, scope)
     internal val mcp = McpSettings(settingsManager.tools.mcp, publication, scope)
     internal val conversationEdits = ConversationSettingsEditor(

@@ -2,14 +2,14 @@ package com.newoether.agora.data.repository
 
 import com.newoether.agora.data.ApplicationPreferences
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 internal class ApplicationSettings(
     private val store: ApplicationPreferences,
     publication: SettingsFlowPublication,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) {
     val appLanguage: StateFlow<String> = publication.hot(store.appLanguage, "system")
     val autoCacheEnabled = publication.editable(store.autoCacheEnabled, true, store::saveAutoCacheEnabled)
@@ -27,7 +27,16 @@ internal class ApplicationSettings(
         store.voicePhaseLabelEnabled, false, store::saveVoicePhaseLabelEnabled,
     )
 
-    fun setAppLanguage(language: String) = scope.launch { store.saveAppLanguage(language) }.also { store.mirrorAppLanguage(language) }
+    private val languageWrites = SettingWrites(scope)
+
+    // Compare against the synchronous mirror. The published flow can still
+    // show the first language when the user taps away and immediately back.
+    fun selectedLanguage() = store.mirroredLanguage()
+
+    fun setAppLanguage(language: String): Job {
+        store.mirrorAppLanguage(language)
+        return languageWrites.enqueue { store.persistMirroredLanguage(language) }
+    }
 
     suspend fun getAutoUpdateCheck(): Boolean = store.autoUpdateCheck.first()
 
