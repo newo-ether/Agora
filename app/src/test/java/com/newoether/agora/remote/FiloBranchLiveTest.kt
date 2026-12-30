@@ -183,6 +183,22 @@ class FiloBranchLiveTest {
         assertTrue(hydrated.segments.isNullOrEmpty())
         println("Android hydration preserved the compact detail")
         assertTrue(groups.mapNotNull { it.actionGrant() }.any { it.regenerate && it.fork })
+        val original = requireNotNull(compactGroup.actionGrant())
+        assertTrue(original.regenerate && original.delete && !original.fork)
+        val run = requireNotNull(queue.messageAction(queueId, original, "regenerate", null).turnId)
+        assertNotEquals(marker.turnId, run)
+        val replaced = queue.await(queueId) { page ->
+            page.runtime?.status == "idle" && page.nodes.any {
+                it.id == marker.id && it.turnId == run && it.compaction == "completed"
+            }
+        }
+        assertEquals(fresh.nodes.map { it.id }, replaced.nodes.map { it.id })
+        val renewed = replaced.grant()
+        assertNotEquals(original.revision, renewed.revision)
+        assertTrue(queue.messageAction(queueId, renewed, "delete", null).accepted)
+        val removed = queue.await(queueId) { page -> page.nodes.none { it.id == marker.id } }
+        assertEquals(complete.nodes.map { it.id }, removed.nodes.map { it.id })
+        println("Compact menu replaced the same marker and deleted only that marker")
     }
 
     private fun RemoteConversationPage.grant() = requireNotNull(

@@ -388,13 +388,15 @@ internal fun MessageItem(
                             .then(contextAlpha),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val showDetails = !selectionMode && (!readOnlyActions || desktopDetails)
+                        val enabled = compactActionsEnabled && !compactInProgress && permissions?.pending != true
                         ContextCompactPill(
                             presentation = compactPresentation,
-                            actionsEnabled = compactActionsEnabled && !compactInProgress,
-                            showMenu = !readOnlyActions && !selectionMode,
-                            showDetails = desktopDetails,
-                            onClick = if (!selectionMode && (!readOnlyActions || desktopDetails))
-                                ({ showCompactDetail = true }) else null,
+                            actionsEnabled = enabled && permissions?.regenerate != false,
+                            deleteEnabled = enabled && permissions?.delete != false,
+                            actionRevision = permissions?.revision,
+                            showDetails = showDetails,
+                            onClick = if (showDetails) ({ showCompactDetail = true }) else null,
                             onRecompact = { onRecompact(message.id) },
                             onDelete = onShowDelete,
                         )
@@ -554,21 +556,22 @@ internal fun MessageItem(
 @Composable
 internal fun ContextCompactPill(
     presentation: ContextCompactPillPresentation,
-    showMenu: Boolean = true,
+    showDetails: Boolean = true,
     actionsEnabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     onRecompact: () -> Unit = {},
     onDelete: () -> Unit = {},
-    showDetails: Boolean = false,
+    deleteEnabled: Boolean = actionsEnabled,
+    actionRevision: String? = null,
 ) {
-    var actionsExpanded by remember(showMenu) { mutableStateOf(false) }
+    var actionsExpanded by remember(showDetails, actionRevision) { mutableStateOf(false) }
     val motionPolicy = LocalAgoraMotionPolicy.current
     val pillShape = RoundedCornerShape(100.dp)
     val sideSlot = 32.dp
     // Desktop shares the native stopped state. Other adapters keep their
     // read-only failed presentation without exposing local actions.
     val presentationTransition = updateTransition(
-        targetState = if (!showMenu && !showDetails && presentation == ContextCompactPillPresentation.STOPPED)
+        targetState = if (!showDetails && presentation == ContextCompactPillPresentation.STOPPED)
             ContextCompactPillPresentation.ERROR else presentation,
         label = "compactPillPresentation",
     )
@@ -603,7 +606,7 @@ internal fun ContextCompactPill(
         }
     }
     val destructiveActionTint = MaterialTheme.colorScheme.error.copy(
-        alpha = if (actionsEnabled) 1f else 0.38f,
+        alpha = if (deleteEnabled) 1f else 0.38f,
     )
     val presentationCrossfadeSpec = tween<Float>(durationMillis = 240)
     Surface(
@@ -676,7 +679,7 @@ internal fun ContextCompactPill(
                 Text(
                     when (renderedPresentation) {
                         ContextCompactPillPresentation.ERROR ->
-                            stringResource(if (showMenu || showDetails) R.string.context_compact_error else R.string.context_compact_failed)
+                            stringResource(if (showDetails) R.string.context_compact_error else R.string.context_compact_failed)
                         ContextCompactPillPresentation.STOPPED ->
                             stringResource(R.string.context_compact_stopped)
                         ContextCompactPillPresentation.IN_PROGRESS ->
@@ -688,18 +691,18 @@ internal fun ContextCompactPill(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            if (showMenu || (showDetails && onClick != null)) Box {
+            if (showDetails) Box {
                 IconButton(
-                    onClick = { if (showMenu) actionsExpanded = true else onClick?.invoke() },
+                    onClick = { actionsExpanded = true },
                     modifier = Modifier.size(sideSlot),
                 ) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(if (showMenu) R.string.more else R.string.info),
+                        contentDescription = stringResource(R.string.more),
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                if (showMenu) AgoraDropdownMenu(
+                AgoraDropdownMenu(
                     expanded = actionsExpanded,
                     onDismissRequest = { actionsExpanded = false },
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -737,7 +740,7 @@ internal fun ContextCompactPill(
                                 tint = destructiveActionTint,
                             )
                         },
-                        enabled = actionsEnabled,
+                        enabled = deleteEnabled,
                         onClick = {
                             actionsExpanded = false
                             onDelete()

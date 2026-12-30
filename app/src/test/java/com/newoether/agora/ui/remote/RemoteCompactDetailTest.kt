@@ -21,16 +21,19 @@ import org.robolectric.annotation.Config
 internal class RemoteCompactDetailTest : RemoteConversationFixture() {
     private val payload = MutableStateFlow<ChatMessage?>(null)
 
+    private var grant: RemoteMessageActions? = null
+
     private fun frame(status: String, detail: String?) {
         val busy = status == "running"
         val runtime = if (busy) RemoteRuntime("active", "turn", compacting = true) else RemoteRuntime("idle")
-        val caps = RemoteCapabilities(history = true, live = true, idleSend = true)
+        val caps = RemoteCapabilities(history = true, live = true, idleSend = true,
+            controls = RemoteControls(messageActions = true))
         val adapter = RemoteAdapter("agora-desktop", "agora", "desktop", "connected",
             nativeScopeId = "scope", capabilities = caps)
         val session = RemoteSession("chat", "Chat", "", 0,
             access = RemoteSessionAccess("scope", "canonical", "binding", caps))
         val nodes = listOf(RemoteMessageNode("compact_c", "turn", null, "assistant", 2, status + detail, 0,
-            compaction = status, hasCompactDetail = detail != null))
+            compaction = status, hasCompactDetail = detail != null, actions = grant))
         val groups = projectRemoteTopology(nodes, runtime)
         payload.value = groups.single().stub.copy(text = detail.orEmpty())
         state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
@@ -83,7 +86,7 @@ internal class RemoteCompactDetailTest : RemoteConversationFixture() {
     @Test fun realStreamingSheetKeepsReadingPositionThroughMultipleUpdatesAndCompletion() {
         val base = (1..48).joinToString("\n\n") { "Paragraph $it." }
         open("running", base)
-        compose.onNodeWithContentDescription(text(R.string.info)).performClick()
+        compose.onNodeWithText(text(R.string.context_compacting)).performClick()
         settle()
         awaitBody("Paragraph 48.")
         val viewport = compose.onNode(hasScrollAction() and
@@ -112,18 +115,64 @@ internal class RemoteCompactDetailTest : RemoteConversationFixture() {
         }
     }
 
-    @Test fun detailsButtonOpensAStoppedSummaryWithoutLocalMutationControls() {
+    @Test fun pillOpensAStoppedSummaryWithoutLocalMutationControls() {
         open("stopped", "Partial summary")
-        compose.onNodeWithText(text(R.string.context_compact_stopped)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(text(R.string.info)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(text(R.string.context_compact_stopped)).assertIsDisplayed().performClick()
         settle()
         awaitBody("Partial summary")
         compose.onNodeWithText(text(R.string.recompact)).assertDoesNotExist()
     }
 
+    private fun menu() {
+        compose.onNodeWithContentDescription(text(R.string.more)).performClick()
+        settle()
+    }
+
+    @Test fun runningMenuDisplaysBothDisabledActionsWithoutOpeningDetails() {
+        open("running", null)
+        menu()
+        compose.onNodeWithText(text(R.string.recompact)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.delete)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.context_compact_streaming)).assertDoesNotExist()
+    }
+
+    @Test fun stoppedMarkerWithoutBodyCanRecompactAndDeleteOnlyAfterConfirmation() {
+        val native = RemoteMessageActions("compact_c", "revision", regenerate = true, delete = true)
+        grant = native
+        open("stopped", null)
+        val calls = mutableListOf<String>()
+        every { vm.messageAction(state.accessOwner!!, state.messageGroups.single().stub.id, native, any(), null, any()) } answers {
+            calls += arg<String>(3)
+            true
+        }
+        menu()
+        compose.onNodeWithText(text(R.string.recompact)).assertIsEnabled().performClick()
+        settle()
+        assertEquals(listOf("regenerate"), calls)
+        menu()
+        compose.onNodeWithText(text(R.string.delete)).assertIsEnabled().performClick()
+        settle()
+        compose.onNodeWithText(text(R.string.delete_compact_message_confirm)).assertIsDisplayed()
+        assertEquals(listOf("regenerate"), calls)
+        compose.onNodeWithText(text(R.string.delete)).performClick()
+        settle()
+        assertEquals(listOf("regenerate", "delete"), calls)
+    }
+
+    @Test fun menuClosesWhenTheSameMarkerGetsANewRevision() {
+        grant = RemoteMessageActions("compact_c", "old", delete = true)
+        open("completed", "First")
+        menu()
+        compose.onNodeWithText(text(R.string.recompact)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.delete)).assertIsEnabled()
+        grant = grant!!.copy(revision = "new")
+        update("completed", "Second")
+        compose.onNodeWithText(text(R.string.delete)).assertDoesNotExist()
+    }
+
     @Test fun oldDesktopMarkerHasAnExplicitEmptyState() {
         open("completed", null)
-        compose.onNodeWithContentDescription(text(R.string.info)).performClick()
+        compose.onNodeWithText(text(R.string.context_compact)).performClick()
         settle()
         awaitBody(text(R.string.remote_compact_detail_unavailable))
     }

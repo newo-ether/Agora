@@ -39,13 +39,13 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         runCurrent()
     }
 
-    private fun TestScope.open(rows: List<RemoteMessage> = listOf(row)): RemoteViewModel {
+    private fun TestScope.open(rows: List<RemoteMessage> = listOf(row), initial: RemoteConversationPage = page(rows)): RemoteViewModel {
         every { client.adapters } returns listOf(source)
         every { client.scoped(any()) } returns client
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(chat), null)
-        coEvery { client.conversation(any(), any()) } returns page(rows)
+        coEvery { client.conversation(any(), any()) } returns initial
         every { client.events(any()) } returns kotlinx.coroutines.flow.flow {
-            emit(page(rows))
+            emit(initial)
             kotlinx.coroutines.awaitCancellation()
         }
         val vm = RemoteViewModel(connections, projectionDispatcher = dispatcher) { _, _ -> client }
@@ -145,6 +145,29 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
             runCurrent()
             assertEquals(other.id, vm.state.value.session?.id)
             coVerify(exactly = 1) { client.messageAction(chat.id, tail, "forkConversation", null) }
+        } finally { vm.setVisible(false) }
+    }
+
+    @Test fun recompactDispatchesOnceWithoutWaitingForTheMarkerToDisappear() = runTest(dispatcher) {
+        val actions = RemoteMessageActions("compact_c", "version", regenerate = true, delete = true)
+        val marker = row.copy(id = actions.messageId, nativeId = actions.messageId, text = "", actions = actions)
+        val page = page(listOf(marker))
+        val vm = open(initial = page.copy(nodes = listOf(page.nodes.single().copy(compaction = "stopped"))))
+        try {
+            val current = vm.state.value
+            val id = current.messageGroups.single().stub.id
+            val result = CompletableDeferred<RemoteMessageActionReceipt>()
+            coEvery { client.messageAction(chat.id, actions, "regenerate", null) } coAnswers { result.await() }
+            val owner = requireNotNull(current.accessOwner)
+            assertTrue(vm.messageAction(owner, id, actions, "regenerate"))
+            runCurrent()
+            assertNull(vm.regenerationTransitions.request.value)
+            assertFalse(vm.messageAction(owner, id, actions, "delete"))
+            coVerify(exactly = 1) { client.messageAction(chat.id, actions, "regenerate", null) }
+            result.complete(RemoteMessageActionReceipt(true, turnId = "replacement"))
+            runCurrent()
+            assertNull(vm.regenerationTransitions.request.value)
+            assertFalse(vm.state.value.controlling)
         } finally { vm.setVisible(false) }
     }
 

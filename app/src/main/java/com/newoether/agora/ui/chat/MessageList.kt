@@ -627,7 +627,9 @@ internal fun MessageList(
             onRegenerate = externalActions?.regenerate ?: onRegenerate,
             onFork = externalActions?.fork ?: onFork,
             onShare = if (externalActions == null) onShare else ({ _ -> externalActions.share(message) }),
-            onRecompact = onRecompact,
+            onRecompact = { id ->
+                if (externalActions != null) externalActions.regenerate(id) else onRecompact(id)
+            },
             deleteTargetMessageId = deleteTargetMessageId,
             onDelete = externalActions?.delete ?: onDelete,
             conversationMessages = { allMessages.list },

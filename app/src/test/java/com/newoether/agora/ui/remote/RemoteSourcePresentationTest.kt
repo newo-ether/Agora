@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -51,7 +53,7 @@ class RemoteSourcePresentationTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun desktopCompactUsesTheMainChatThreeDotsAndOpensOnlyTheDetail() {
+    fun desktopCompactUsesTheMainChatThreeDotsAndOpensTheSameMenu() {
         lateinit var host: View
         var state by mutableStateOf(ContextCompactPillPresentation.IN_PROGRESS)
         var main by mutableStateOf(true)
@@ -60,17 +62,16 @@ class RemoteSourcePresentationTest {
             host = LocalView.current
             MaterialTheme {
                 key(main, state) {
-                    ContextCompactPill(state, showMenu = main, showDetails = !main, onClick = { opens++ })
+                    ContextCompactPill(state, showDetails = true, actionsEnabled = main, onClick = { opens++ })
                 }
             }
         }
-        val local = compose.onNodeWithContentDescription("More")
-        val remote = compose.onNodeWithContentDescription("Info")
+        val more = compose.onNodeWithContentDescription("More")
         // Draw both variants at the exact same origin. Changing the screen
         // position can change antialiasing by one color level at a glyph edge.
         fun capture(isMain: Boolean, presentation: ContextCompactPillPresentation): IntArray {
             compose.runOnIdle { main = isMain; state = presentation }
-            val center = (if (isMain) local else remote).fetchSemanticsNode().boundsInRoot.center
+            val center = more.fetchSemanticsNode().boundsInRoot.center
             return compose.runOnIdle {
                 val frame = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
                 host.draw(Canvas(frame))
@@ -84,13 +85,13 @@ class RemoteSourcePresentationTest {
             val expected = capture(true, presentation)
             assertTrue("Missing reference glyph", expected.toSet().size > 1)
             assertArrayEquals(presentation.name, expected, capture(false, presentation))
-            remote.performClick()
-            compose.onNodeWithText("Delete").assertDoesNotExist()
         }
-        assertEquals(ContextCompactPillPresentation.entries.size, opens)
+        more.performClick()
+        compose.onNodeWithText("Delete").assertIsNotEnabled()
+        assertEquals(0, opens)
         compose.runOnIdle { main = true }
-        local.performClick()
-        compose.onNodeWithText("Delete").assertExists()
+        more.performClick()
+        compose.onNodeWithText("Delete").assertIsEnabled()
     }
 
     @Test fun interruptedRemoteCompactCrossfadesInOnePillAndLeavesLocalStoppedAlone() {
@@ -99,7 +100,7 @@ class RemoteSourcePresentationTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.testTag("compact-bounds")) {
-                    ContextCompactPill(presentation, showMenu = main, actionsEnabled = main)
+                    ContextCompactPill(presentation, showDetails = main, actionsEnabled = main)
                 }
             }
         }
@@ -135,7 +136,7 @@ class RemoteSourcePresentationTest {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.testTag("compact-bounds")) {
-                    ContextCompactPill(ContextCompactPillPresentation.IN_PROGRESS, showMenu = main, actionsEnabled = main)
+                    ContextCompactPill(ContextCompactPillPresentation.IN_PROGRESS, showDetails = main, actionsEnabled = main)
                 }
             }
         }

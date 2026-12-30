@@ -1,5 +1,6 @@
 package com.newoether.agora.remote
 
+import com.newoether.agora.model.isContextCompact
 import com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -122,7 +123,10 @@ internal class RemoteControl(
         val selected = selectionEpoch()
         if (replacements.request.value != null || branches.request.value != null) return false
         val branch = if (action == "next" || action == "previous") branches.begin(snapshot.owner ?: return false) else null
-        val transition = if (action == "regenerate" || action == "edit") {
+        // A native compact regenerates in place. Its row never leaves the timeline.
+        val recompact = action == "regenerate" &&
+            snapshot.messageGroups.single { it.stub.id == rowId }.stub.isContextCompact()
+        val transition = if (!recompact && (action == "regenerate" || action == "edit")) {
             replacements.beginRemoteReplacement(snapshot, rowId, edit = action == "edit") ?: return false
         } else null
         var turn: String? = null

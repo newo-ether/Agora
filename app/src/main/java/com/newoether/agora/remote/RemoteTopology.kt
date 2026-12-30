@@ -92,7 +92,7 @@ private fun compactGroup(
         parentId = previous?.takeIf { it.displayPageId == page }?.id,
         text = "", participant = Participant.MODEL, status = status, runId = turn,
         timestamp = node?.timestamp ?: previous?.timestamp ?: 0L, displayPageId = page,
-    ), listOfNotNull(node?.takeIf { it.hasCompactDetail }))
+    ), listOfNotNull(node?.takeIf { it.hasCompactDetail || it.actions != null }))
 }
 
 private fun ChatMessage.isActiveCompact(turnId: String?) =

@@ -590,8 +590,11 @@ Older sources without a grant still show their queued previews.
 Use the shared `ContextCompactPill` with the explicit `showDetails` flag for
 verified Agora Desktop sessions. Render the same 18 dp vertical three-dot glyph
 in the same 32 dp action slot as main chat, including during compaction.
-The remote button and the pill both open the same read-only detail sheet.
-Only the local three-dot button opens the recompact and delete menu. A compact
+Tap the pill to open the streaming detail sheet. The three-dot button opens
+the shared Recompact and Delete menu. Keep both items visible but disabled
+while busy or without the corresponding native grant. On a compact marker
+only, regenerate replaces that exact summary in place without branch motion.
+Delete requires confirmation and removes only that marker. A compact
 marker can identify a separate revision-bound detail even with empty visible
 text. Fetch it on demand and degrade to the available state on older owners.
 
