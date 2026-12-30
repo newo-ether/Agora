@@ -571,6 +571,11 @@ native anchor and its layout settle. An older owner without an anchor must still
 remove the outgoing path before reveal. Clear the request on navigation or error.
 An idle subagent with native message grants uses the same action row and guards
 as the main conversation. Scope all actions to the selected child.
+While a session or draft switch still paints the outgoing history under the cover,
+keep its assistant buttons, branch positions and Compact affordance in place.
+The retained list accepts no commands, even if the incoming session reuses a row
+ID. Replace presentation and commands together when the incoming list takes over.
+A history-only source still has no assistant action row.
 Render pending sends in ComposerStatusColumn keyed to the current owner and
 ordered input IDs, with attachment counts when supplied. Queue changes must not
 move the text field or carry an outgoing stack into a different chat. For every

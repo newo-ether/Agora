@@ -25,11 +25,14 @@ internal sealed interface MessageCommands {
         val deleteConversation: (Set<String>, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
     ) : MessageCommands
 
-    class Remote(val binding: ExternalMessageActions?) : MessageCommands
+    class Remote(
+        val binding: ExternalMessageActions?,
+        val display: ((String) -> MessagePermissions)? = binding?.permissions,
+    ) : MessageCommands
 
     fun permissions(id: String): MessagePermissions? = when (this) {
         is Local -> null
-        is Remote -> binding?.permissions?.invoke(id) ?: MessagePermissions.HistoryOnly
+        is Remote -> display?.invoke(id) ?: MessagePermissions.HistoryOnly
     }
 }
 

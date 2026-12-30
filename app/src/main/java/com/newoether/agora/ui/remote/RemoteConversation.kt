@@ -133,20 +133,24 @@ internal fun RemoteConversation(
                     label = "RemoteChatContent",
                 ) { (draft, _) ->
                     if (!draft) {
-                        val frame = rememberRemoteHistoryFrame(state.isDraft || entering) {
+                        val retaining = state.isDraft || entering
+                        val frame = rememberRemoteHistoryFrame(retaining) {
+                            val history = StableMessageList(messages)
+                            val timeline = MessageTimeline(
+                                owner, StableMessageList(viewport.rows.value), history, history,
+                                source.observe, source.initialMessage,
+                            )
                             RemoteHistoryFrame(
-                                owner, source, viewport.rows.value, messages, scroll, navigation, interaction,
-                                streaming, generationVisible, switching, viewport.leadingSpace, messageInset,
+                                timeline, source, scroll, navigation, interaction,
+                                streaming, generationVisible, switching, viewport.leadingSpace, messageInset, actions?.permissions,
                             )
                         } ?: return@AnimatedContent
                         val search = frame.interaction
-                        val historyModifier = if (state.isDraft || entering) exitingContent else Modifier
+                        val interactiveOwner = owner.takeIf { active && !retaining }
+                        val historyModifier = if (frame.owner == interactiveOwner) Modifier else exitingContent
                         RemoteHistoryProviders(frame.source, vm, state.accessOwner, playback) {
                             MessageList(
-                                timeline = MessageTimeline(
-                                    frame.owner, StableMessageList(frame.rows), StableMessageList(frame.messages),
-                                    StableMessageList(frame.messages), frame.source.observe, frame.source.initialMessage,
-                                ),
+                                timeline = frame.timeline,
                                 viewport = MessageViewport(
                                     frame.scroll, frame.navigation, barHeight + frame.messageInset,
                                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp,
@@ -155,7 +159,7 @@ internal fun RemoteConversation(
                                     stickToBottom = !state.isDraft && stickToBottom && !navigation.seeking,
                                     request = viewport.request?.takeIf { it.conversationId == frame.owner },
                                 ),
-                                commands = MessageCommands.Remote(actions?.takeIf { frame.owner == owner }),
+                                commands = frame.commands(interactiveOwner, actions),
                                 interaction = search,
                                 media = MessageMedia(onMediaClick),
                                 overscrollEffect = historyOverscroll,

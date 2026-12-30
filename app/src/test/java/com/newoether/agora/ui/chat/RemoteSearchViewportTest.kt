@@ -13,6 +13,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.newoether.agora.R
+import com.newoether.agora.model.MessagePermissions
+import com.newoether.agora.ui.remote.RemoteHistoryFrame
+import com.newoether.agora.ui.remote.RemoteHistorySource
+import com.newoether.agora.ui.remote.rememberRemoteHistoryFrame
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
@@ -32,6 +38,83 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = android.app.Application::class)
 class RemoteSearchViewportTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun outgoingAnswerKeepsItsButtonsWithoutDispatchingToTheNextSession() {
+        val row = ChatMessage(id = "shared", text = "answer", participant = Participant.MODEL)
+        val rows = listOf(row)
+        val source = RemoteHistorySource("parent", { flowOf(row) }, { row }, { _, _ -> error("image") })
+        val parent = MessagePermissions(revision = "original", agoraDesktop = true,
+            regenerate = true, fork = true, branchIndex = 1, branchCount = 3)
+        val actions = ExternalMessageActions({ parent }, { _, _ -> error("edit") },
+            { _, _ -> error("switch") }, { error("regenerate") }, { error("fork") },
+            { error("share") }, { _, _ -> error("delete") })
+        val child = ExternalMessageActions({ parent.copy(revision = "child", branchIndex = 0) },
+            actions.edit, actions.switch, actions.regenerate, actions.fork, actions.share, actions.delete)
+        var owner by mutableStateOf("parent")
+        var retaining by mutableStateOf(false)
+        lateinit var commands: MessageCommands.Remote
+        lateinit var fork: String
+        compose.setContent {
+            fork = androidx.compose.ui.res.stringResource(R.string.conversation_fork_from_here)
+            val scroll = rememberChatScrollCoordinator(owner, 0)
+            val interaction = rememberConversationInteractionState(owner, rememberUpdatedState(rows), scroll.listState)
+            val live = when (owner) {
+                "parent" -> actions
+                "child" -> child
+                else -> null
+            }
+            val frame = rememberRemoteHistoryFrame(retaining) {
+                val timeline = MessageTimeline(owner, StableMessageList(rows),
+                    initialMessage = source.initialMessage, observeMessage = source.observe)
+                RemoteHistoryFrame(timeline, source, scroll, MessageNavigation(), interaction,
+                    null, false, false, 0, 0.dp, live?.permissions)
+            }!!
+            commands = frame.commands(owner.takeUnless { retaining }, live)
+            MaterialTheme {
+                MessageList(
+                    timeline = frame.timeline,
+                    viewport = MessageViewport(frame.scroll), commands = commands,
+                    modifier = Modifier.width(360.dp).height(500.dp),
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(fork).assertExists()
+        compose.runOnIdle { retaining = true; owner = "child" }
+        compose.onNodeWithContentDescription(fork).assertExists()
+        compose.runOnIdle {
+            assertNull(commands.binding)
+            assertEquals(1, commands.permissions(row.id)?.branchIndex)
+            val outgoing = MessageRowActions(row, commands = commands)
+            assertFalse(outgoing.regenerate(row.id))
+            outgoing.fork()
+            outgoing.share()
+            assertFalse(outgoing.delete(outgoing.requestDeletion()) {})
+            owner = "parent"
+        }
+        compose.runOnIdle {
+            assertNull(commands.binding)
+            assertTrue(commands.permissions(row.id)?.showFork == true)
+            owner = "child"
+            retaining = false
+        }
+        compose.runOnIdle {
+            assertSame(child, commands.binding)
+            assertEquals(0, commands.permissions(row.id)?.branchIndex)
+            owner = "history"
+            retaining = true
+        }
+        compose.onNodeWithContentDescription(fork).assertExists()
+        compose.runOnIdle {
+            assertNull(commands.binding)
+            assertEquals(0, commands.permissions(row.id)?.branchIndex)
+            retaining = false
+        }
+        compose.onNodeWithContentDescription(fork).assertDoesNotExist()
+        compose.runOnIdle { owner = "parent" }
+        compose.onNodeWithContentDescription(fork).assertExists()
+        compose.runOnIdle { assertSame(actions, commands.binding) }
+    }
 
     @Test fun pagesDoNotPullTheActualMessageListBackAfterTheReaderMovesAway() {
         var rows by mutableStateOf((0..24).map { index ->

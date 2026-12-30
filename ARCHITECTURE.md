@@ -383,7 +383,9 @@ state. `MessageEditor` isolates pending edits by conversation and revision.
 [Message action presentation](development/chat-presentation-boundary.md) binds
 RunUiProjection and external grants to one visible row. Compose receives the
 presentation and emits events. RemoteMessageActionBinding checks the original
-grant again on dispatch. A selected sibling or cached menu confers no authority.
+grant again on dispatch. A retained RemoteHistoryFrame keeps its own row display
+lookup behind the cover with no command binding. A selected sibling or cached
+menu confers no authority.
 
 The two screens share a presentation layer. Their sources of truth differ.
 

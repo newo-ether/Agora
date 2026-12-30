@@ -7,6 +7,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.MessagePermissions
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.ui.chat.*
 import kotlinx.coroutines.flow.Flow
@@ -14,10 +15,8 @@ import kotlinx.coroutines.flow.Flow
 // Selecting another session clears the live message groups immediately. Keep the last displayed rows
 // and their original hydration bindings only for the lifetime of the outgoing list.
 internal class RemoteHistoryFrame(
-    val owner: String,
+    val timeline: MessageTimeline,
     val source: RemoteHistorySource,
-    val rows: List<ChatMessage>,
-    val messages: List<ChatMessage>,
     val scroll: ChatScrollCoordinator,
     val navigation: MessageNavigation,
     val interaction: ConversationInteractionProjection,
@@ -26,7 +25,16 @@ internal class RemoteHistoryFrame(
     val switching: Boolean,
     val leadingSpace: Int,
     val messageInset: Dp,
-)
+    private val actionHints: ((String) -> MessagePermissions)?,
+) {
+    val owner = requireNotNull(timeline.conversationId)
+
+    // The old rows still paint under the cover. Never borrow commands from another
+    // page, even for a fast return to the same owner or an identical message ID.
+    fun commands(interactiveOwner: String?, actions: ExternalMessageActions?) =
+        if (owner == interactiveOwner) MessageCommands.Remote(actions)
+        else MessageCommands.Remote(binding = null, display = actionHints)
+}
 
 internal class RemoteHistorySource(
     val payloadOwner: String,

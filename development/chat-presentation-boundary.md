@@ -52,7 +52,10 @@ and [citations](citations.md). This contract owns their Android integration.
   `MessageStyle` controls provider labels, Markdown and disclosure. Neither
   starts jobs. Use `MessageCommands.Local` for local actions and
   `MessageCommands.Remote` even when a frame has no binding. Local branch
-  switches use the anchor and parent. Remote switches use the visible ID and
+  switches use the anchor and parent. While the Remote cover is entering,
+  `RemoteHistoryFrame` retains only the original permission lookup for display.
+  Its `MessageCommands.Remote` has no executable binding. See the transition
+  regression in `RemoteSearchViewportTest`. Remote switches use the visible ID and
   sharing uses the hydrated row. Keep the live grant checks in Remote control.
 * `MessageViewport` uses one host scroll coordinator for position, hydration,
   entrance and streaming follow. Feed the existing conversation interaction
