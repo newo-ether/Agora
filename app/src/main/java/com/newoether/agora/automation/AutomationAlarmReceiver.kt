@@ -14,19 +14,32 @@ import com.newoether.agora.util.DebugLog
  * advances the task's nextRunAt, which re-drives [AutomationScheduler] to arm the next alarm.
  */
 class AutomationAlarmReceiver : BroadcastReceiver() {
+    @Suppress("DEPRECATION") // Bundle.get distinguishes an absent field from a mistyped zero.
     override fun onReceive(context: Context, intent: Intent) {
+        val extras = intent.extras ?: return
+        val hasTaskOwner = extras.containsKey(EXTRA_TASK_CREATED_AT)
+        val hasLoopOwner = extras.containsKey(EXTRA_LOOP_REVISION) || extras.containsKey(EXTRA_LOOP_CYCLE)
+        val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, 0L)
+        if ((hasTaskOwner || hasLoopOwner) && scheduledAt <= 0L) return
         when (intent.action) {
             ACTION_FIRE_TASK -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-                val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, 0L)
+                if (hasLoopOwner) return
+                val createdAt = if (hasTaskOwner) extras[EXTRA_TASK_CREATED_AT] as? Long ?: return else null
                 DebugLog.d("AutomationAlarmReceiver", "fired task=$taskId")
-                TaskWorker.enqueue(context.applicationContext, taskId, scheduledAt)
+                TaskWorker.enqueue(context.applicationContext, taskId, scheduledAt, createdAt)
             }
             ACTION_FIRE_LOOP -> {
                 val conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID) ?: return
-                val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, 0L)
+                if (hasTaskOwner) return
+                val occurrence = if (hasLoopOwner) {
+                    LoopOccurrence(
+                        extras[EXTRA_LOOP_REVISION] as? Long ?: return,
+                        extras[EXTRA_LOOP_CYCLE] as? Int ?: return,
+                    )
+                } else null
                 DebugLog.d("AutomationAlarmReceiver", "fired loop=$conversationId")
-                LoopWorker.enqueue(context.applicationContext, conversationId, scheduledAt)
+                LoopWorker.enqueue(context.applicationContext, conversationId, scheduledAt, occurrence)
             }
         }
     }
@@ -37,5 +50,8 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_CONVERSATION_ID = "conversation_id"
         const val EXTRA_SCHEDULED_AT = "scheduled_at"
+        const val EXTRA_TASK_CREATED_AT = "task_created_at"
+        const val EXTRA_LOOP_REVISION = "loop_revision"
+        const val EXTRA_LOOP_CYCLE = "loop_cycle"
     }
 }

@@ -11,7 +11,6 @@ import com.newoether.agora.model.Participant
 import com.newoether.agora.util.Constants
 import com.newoether.agora.util.DebugLog
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -28,7 +27,7 @@ import kotlinx.coroutines.launch
  * App-scoped orchestrator for saved automation [TaskEntity]s.
  *
  * Every mutation and execution for the same task is serialized. Scheduled workers additionally
- * carry the persisted occurrence timestamp, so a queued worker becomes harmless as soon as the
+ * carry the task creation and persisted occurrence time, so a queued worker becomes harmless as soon as the
  * user disables, edits, or deletes its Task. Manual jobs and WorkManager jobs share one reservation
  * set; this closes the run-now double-tap window and makes the running indicator exact.
  */
@@ -88,13 +87,14 @@ class TaskManager(
         }
     }
 
+    private class Reservation(val createdAt: Long, val manualJob: Job?)
+
     private val reservationMonitor = Any()
-    private val reservedTaskIds = mutableSetOf<String>()
+    private val reservations = mutableMapOf<String, Reservation>()
     private val _runningTaskIds = MutableStateFlow<Set<String>>(emptySet())
     val runningTaskIds: StateFlow<Set<String>> = _runningTaskIds.asStateFlow()
 
     private val taskCoordinator = ConversationExecutionCoordinator()
-    private val manualJobs = ConcurrentHashMap<String, Job>()
 
     /** A scheduled occurrence delayed beyond this window is dropped (not made up). Prevents a
      *  "9am daily" from firing at 3am after the phone was off; a few-minute Doze lag still runs. */
@@ -301,10 +301,11 @@ class TaskManager(
         preservePersistedEnabled: Boolean = true,
         isNew: Boolean = false,
     ) {
-        if (task.name.isBlank() || task.prompt.isBlank() || !reserve(task.id)) return
+        if (task.name.isBlank() || task.prompt.isBlank()) return
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
             withTaskExecution<Unit>(task.id) {
+                if (manualJob(task.id) !== coroutineContext[Job]) return@withTaskExecution
                 val current = taskRepository.getTask(task.id)
                 if (!canSave(task, current, isNew)) return@withTaskExecution
                 // A list action refers to a saved task. Only the editor can save a new draft.
@@ -329,11 +330,9 @@ class TaskManager(
                 Unit
             }
         }
-        manualJobs[task.id] = job
+        val reservation = reserve(task, job) ?: return job.cancel()
         // Cancellation can win before the lazy coroutine enters its body.
-        job.invokeOnCompletion {
-            if (manualJobs.remove(task.id, job)) release(task.id)
-        }
+        job.invokeOnCompletion { release(task.id, reservation) }
         job.start()
     }
 
@@ -342,12 +341,20 @@ class TaskManager(
         id: String,
         executionId: String,
         expectedRunAt: Long = 0L,
+        expectedCreatedAt: Long? = null,
         onTaskResolved: (createdAt: Long) -> Unit = {},
     ): ExecutionResult = withTaskExecution(id) {
-        if (!reserve(id)) return@withTaskExecution ExecutionResult.Skipped("Task is already running")
+        val task = taskRepository.getTask(id)
+            ?: return@withTaskExecution ExecutionResult.Skipped("Task no longer exists")
+        // An old alarm must not reserve a replacement, disable it as incomplete, or grant
+        // the worker a finalization identity. Pre-upgrade requests only have the deadline.
+        if (expectedCreatedAt != null && (
+                task.createdAt != expectedCreatedAt || expectedRunAt <= 0L || task.nextRunAt != expectedRunAt
+            )
+        ) return@withTaskExecution ExecutionResult.Skipped("Scheduled occurrence was replaced")
+        val reservation = reserve(task, manualJob = null)
+            ?: return@withTaskExecution ExecutionResult.Skipped("Task is already running")
         try {
-            val task = taskRepository.getTask(id)
-                ?: return@withTaskExecution ExecutionResult.Skipped("Task no longer exists")
             onTaskResolved(task.createdAt)
             if (task.name.isBlank() || task.prompt.isBlank()) {
                 taskRepository.updateTaskScheduleIfCurrent(task, enabled = false, nextRunAt = 0L)
@@ -382,7 +389,7 @@ class TaskManager(
                 finishManualSchedule = false,
             )
         } finally {
-            release(id)
+            release(id, reservation)
         }
     }
 
@@ -608,7 +615,7 @@ class TaskManager(
     }
 
     private suspend fun cancelExecutions(taskId: String) {
-        manualJobs[taskId]?.cancel()
+        manualJob(taskId)?.cancel()
         try {
             cancelScheduledExecution(taskId)
         } catch (cancelled: CancellationException) {
@@ -618,15 +625,27 @@ class TaskManager(
         }
     }
 
-    private fun reserve(taskId: String): Boolean = synchronized(reservationMonitor) {
-        if (!reservedTaskIds.add(taskId)) return@synchronized false
-        _runningTaskIds.value = reservedTaskIds.toSet()
-        true
+    private fun manualJob(taskId: String): Job? = synchronized(reservationMonitor) {
+        reservations[taskId]?.manualJob
     }
 
-    private fun release(taskId: String) = synchronized(reservationMonitor) {
-        reservedTaskIds.remove(taskId)
-        _runningTaskIds.value = reservedTaskIds.toSet()
+    private fun reserve(task: TaskEntity, manualJob: Job?): Reservation? = synchronized(reservationMonitor) {
+        val previous = reservations[task.id]
+        // Only the scheduled caller holds the task lock and has checked the persisted creation.
+        // It may displace a queued manual action for a creation that no longer exists.
+        if (previous != null && (manualJob != null || previous.createdAt == task.createdAt)) {
+            return@synchronized null
+        }
+        val reservation = Reservation(task.createdAt, manualJob)
+        reservations[task.id] = reservation
+        _runningTaskIds.value = reservations.keys.toSet()
+        reservation
+    }
+
+    private fun release(taskId: String, reservation: Reservation) = synchronized(reservationMonitor) {
+        if (reservations[taskId] !== reservation) return@synchronized
+        reservations.remove(taskId)
+        _runningTaskIds.value = reservations.keys.toSet()
     }
 
     /**

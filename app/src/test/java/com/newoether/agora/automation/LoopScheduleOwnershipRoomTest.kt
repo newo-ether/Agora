@@ -195,4 +195,34 @@ class LoopScheduleOwnershipRoomTest {
         importing.join()
         assertEquals(restored, current())
     }
+
+    @Test fun oldAlarmCannotNormalizeARestartedLoopWithTheSameDeadline() = runTest {
+        val replacement = original.copy(revision = 9, maxCycles = 1)
+        val manager = manager(replacement)
+        val result = manager.executeByConversationId(
+            original.conversationId, original.nextFireAt, LoopOccurrence(original),
+        )
+        assertEquals(replacement, current())
+        assertTrue(result is LoopManager.ExecutionResult.Superseded)
+    }
+
+    @Test fun exhaustedBeforeReadingCannotDeferAnotherRevisionWithTheSameDeadline() = runTest {
+        val replacement = original.copy(revision = 9)
+        val manager = manager(replacement)
+        val deferred = manager.deferAfterInfrastructureFailure(
+            original.conversationId, original.nextFireAt, null, LoopOccurrence(original),
+        )
+        assertFalse(deferred)
+        assertEquals(replacement, current())
+    }
+
+    @Test fun exhaustedBeforeReadingCannotDeferAnotherCycleWithTheSameDeadline() = runTest {
+        val replacement = original.copy(cycleCount = 2)
+        val manager = manager(replacement)
+        val deferred = manager.deferAfterInfrastructureFailure(
+            original.conversationId, original.nextFireAt, null, LoopOccurrence(original),
+        )
+        assertFalse(deferred)
+        assertEquals(replacement, current())
+    }
 }

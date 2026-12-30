@@ -14,6 +14,12 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -193,6 +199,124 @@ class TaskManagerTest {
         val conversations = mockk<ConversationRepository>()
         val engine = mockk<TaskExecutionEngine>()
         val stored = task()
+        stubTerminalAssistant(conversations)
+        every { repository.getAllTasks() } returns MutableStateFlow(listOf(stored))
+        coEvery { repository.getTask(stored.id) } returns stored
+        coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
+        coEvery { conversations.getConversation("execution") } returns ChatEntity(
+            id = "execution",
+            title = "Task",
+            taskId = stored.id,
+        )
+        val manager = TaskManager(repository, conversations, engine, backgroundScope)
+
+        val result = manager.executeById(stored.id, "execution")
+
+        val success = result as TaskManager.ExecutionResult.Success
+        assertEquals("execution", success.conversationId)
+        assertEquals("done", success.response)
+        coVerify(exactly = 0) { engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun currentScheduledRunReplacesAQueuedManualReservationButRetainsItsOwnLease() = runTest {
+        val old = task().copy(createdAt = 1L, nextRunAt = System.currentTimeMillis())
+        var saved = old
+        val current = old.copy(createdAt = 2L)
+        val manual = CoroutineScope(coroutineContext + SupervisorJob())
+        val repository = mockk<TaskRepository>()
+        val conversations = mockk<ConversationRepository>()
+        val engine = mockk<TaskExecutionEngine>()
+        coEvery { repository.getTask(old.id) } coAnswers { saved }
+        coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
+        coEvery { conversations.getConversation(any()) } returns null
+        coEvery { conversations.upsertConversation(any()) } returns Unit
+        val release = CompletableDeferred<Unit>()
+        coEvery {
+            engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            release.await()
+            TaskExecutionEngine.Result.Success("assistant", "done")
+        }
+        val manager = TaskManager(repository, conversations, engine, manual)
+        try {
+            manager.runNow(old)
+            assertEquals(setOf(old.id), manager.runningTaskIds.value)
+            saved = current
+            val valid = async(start = CoroutineStart.UNDISPATCHED) {
+                manager.executeById(current.id, "execution", current.nextRunAt, current.createdAt)
+            }
+            assertFalse(valid.isCompleted)
+            manual.cancel()
+            runCurrent()
+            assertEquals(setOf(current.id), manager.runningTaskIds.value)
+            release.complete(Unit)
+            assertTrue(valid.await() is TaskManager.ExecutionResult.Success)
+            assertTrue(manager.runningTaskIds.value.isEmpty())
+        } finally {
+            release.complete(Unit)
+            manual.cancel()
+        }
+    }
+
+    @Test fun currentManualReservationStillExcludesItsScheduledDuplicate() = runTest {
+        val stored = task().copy(nextRunAt = System.currentTimeMillis())
+        val manual = CoroutineScope(coroutineContext + SupervisorJob())
+        val repository = mockk<TaskRepository>()
+        coEvery { repository.getTask(stored.id) } returns stored
+        val manager = TaskManager(repository, mockk(), mockk(), manual)
+        try {
+            manager.runNow(stored)
+            manager.runNow(stored)
+            val duplicate = manager.executeById(stored.id, "execution", stored.nextRunAt, stored.createdAt)
+            assertTrue(duplicate is TaskManager.ExecutionResult.Skipped && !duplicate.advancesSchedule)
+            assertEquals(setOf(stored.id), manager.runningTaskIds.value)
+        } finally {
+            manual.cancel()
+            runCurrent()
+        }
+        assertTrue(manager.runningTaskIds.value.isEmpty())
+    }
+
+    @Test fun legacyAndBoundDeliveriesShareTheTerminalExecutionBeforeEitherWorkerFinalizes() = runTest {
+        val stored = task().copy(nextRunAt = System.currentTimeMillis())
+        val repository = mockk<TaskRepository>()
+        val conversations = mockk<ConversationRepository>()
+        val engine = mockk<TaskExecutionEngine>()
+        coEvery { repository.getTask(stored.id) } returns stored
+        var execution: ChatEntity? = null
+        coEvery { conversations.recoverConversationRuntime("execution", any()) } returns 0
+        coEvery { conversations.getConversation("execution") } coAnswers { execution }
+        coEvery { conversations.upsertConversation(any()) } coAnswers { execution = firstArg() }
+        stubTerminalAssistant(conversations)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        coEvery {
+            engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            entered.complete(Unit)
+            release.await()
+            TaskExecutionEngine.Result.Success("assistant", "done")
+        }
+        val manager = TaskManager(repository, conversations, engine, backgroundScope)
+        val first = async { manager.executeById(stored.id, "execution", stored.nextRunAt) }
+        entered.await()
+        val next = async(start = CoroutineStart.UNDISPATCHED) {
+            manager.executeById(stored.id, "execution", stored.nextRunAt, stored.createdAt)
+        }
+        try {
+            assertFalse(next.isCompleted)
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals(TaskManager.ExecutionResult.Success("execution", "done"), first.await())
+        assertEquals(first.await(), next.await())
+        coVerify(exactly = 1) {
+            engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { conversations.deleteConversation(any()) }
+    }
+
+    private fun stubTerminalAssistant(conversations: ConversationRepository) {
         val assistant = MessageEntity(
             id = "assistant",
             conversationId = "execution",
@@ -202,14 +326,6 @@ class TaskManagerTest {
             timestamp = 2L,
             runId = "run",
             runSequence = 1L,
-        )
-        every { repository.getAllTasks() } returns MutableStateFlow(listOf(stored))
-        coEvery { repository.getTask(stored.id) } returns stored
-        coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
-        coEvery { conversations.getConversation("execution") } returns ChatEntity(
-            id = "execution",
-            title = "Task",
-            taskId = stored.id,
         )
         val reader = mockk<com.newoether.agora.data.local.ChatDao>()
         coEvery {
@@ -237,14 +353,6 @@ class TaskManagerTest {
         } coAnswers {
             firstArg<suspend (com.newoether.agora.data.local.ChatProviderContextDao) -> Any?>().invoke(reader)
         }
-        val manager = TaskManager(repository, conversations, engine, backgroundScope)
-
-        val result = manager.executeById(stored.id, "execution")
-
-        val success = result as TaskManager.ExecutionResult.Success
-        assertEquals("execution", success.conversationId)
-        assertEquals("done", success.response)
-        coVerify(exactly = 0) { engine.runOnceWithAutomationGuardsHeld(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

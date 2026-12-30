@@ -149,4 +149,20 @@ class TaskScheduleOwnershipTest {
         assertTrue(result is TaskManager.ExecutionResult.Skipped && !result.advancesSchedule)
         assertEquals(0, f.writes)
     }
+
+    @Test fun oldCronTriggerCannotResolveAReplacementWithTheSameNextRun() = runTest {
+        val f = Fixture(this)
+        f.saved = f.task.copy(createdAt = 84)
+        var resolved: Long? = null
+        val result = f.manager.executeById(f.task.id, "run", f.scheduledAt, f.task.createdAt) { resolved = it }
+        assertEquals(null, resolved)
+        assertTrue(result is TaskManager.ExecutionResult.Skipped && !result.advancesSchedule)
+    }
+
+    @Test fun oldCronTriggerCannotDisableAnIncompleteReplacement() = runTest {
+        val f = Fixture(this)
+        f.saved = f.task.copy(createdAt = 84, prompt = "")
+        f.manager.executeById(f.task.id, "run", f.scheduledAt, f.task.createdAt)
+        assertEquals(0, f.writes)
+    }
 }

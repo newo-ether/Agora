@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.core.net.toUri
 import com.newoether.agora.data.local.LoopEntity
@@ -46,20 +45,22 @@ class AutomationScheduler(
         val appInForeground: Boolean,
     )
 
-    private data class ArmedAlarm(
+    private data class ArmedAlarm<T>(
+        val owner: T,
         val logicalFireAt: Long,
         val exact: Boolean,
     )
 
     private data class ForegroundLoopTimer(
+        val occurrence: LoopOccurrence,
         val logicalFireAt: Long,
         val job: Job,
     )
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val schedulingMutex = Mutex()
-    private val armedTasks = mutableMapOf<String, ArmedAlarm>()
-    private val armedLoops = mutableMapOf<String, ArmedAlarm>()
+    private val armedTasks = mutableMapOf<String, ArmedAlarm<Long>>()
+    private val armedLoops = mutableMapOf<String, ArmedAlarm<LoopOccurrence>>()
     private val foregroundLoopTimers = mutableMapOf<String, ForegroundLoopTimer>()
     private var started = false
 
@@ -135,7 +136,9 @@ class AutomationScheduler(
                 null -> it.cronExpr.isNotBlank() && CronExpression.isValid(it.cronExpr)
                 // Doze can delay an armed one-shot past its due time. A Room or foreground
                 // emission must not cancel that pending broadcast while it is still valid.
-                else -> runAt > now || (it.nextRunAt == runAt && armedTasks[it.id]?.logicalFireAt == runAt)
+                else -> runAt > now || (it.nextRunAt == runAt && armedTasks[it.id]?.let { armed ->
+                    armed.logicalFireAt == runAt && armed.owner == it.createdAt
+                } == true)
             }
         }
         val activeTaskIds = activeTasks.mapTo(mutableSetOf()) { it.id }
@@ -151,16 +154,10 @@ class AutomationScheduler(
                     ?: CronExpression.parse(task.cronExpr)?.next(now))?.takeIf { next ->
                     taskRepository.updateTaskNextRunAtIfUnchanged(task, next)
                 } ?: return@forEach
-            val desired = ArmedAlarm(logicalFireAt, useExact)
-            if (armedTasks[task.id] == desired) return@forEach
-
-            val actualFireAt = logicalFireAt.coerceAtLeast(now + MIN_TRIGGER_DELAY_MS)
-            arm(actualFireAt, taskPendingIntent(task.id, logicalFireAt), desired, armedTasks[task.id])?.let { actual ->
-                armedTasks[task.id] = actual
-                DebugLog.d(
-                    "AutomationScheduler",
-                    "armed task=${task.id} logical=$logicalFireAt actual=$actualFireAt exact=${actual.exact}",
-                )
+            arm(
+                task.id, ArmedAlarm(task.createdAt, logicalFireAt, useExact), armedTasks, now,
+            ) {
+                taskIntent(task.id).putExtra(AutomationAlarmReceiver.EXTRA_TASK_CREATED_AT, task.createdAt)
             }
         }
 
@@ -168,39 +165,85 @@ class AutomationScheduler(
         (armedLoops.keys - activeLoopIds).toList().forEach(::cancelLoopLocked)
         (foregroundLoopTimers.keys - activeLoopIds).toList().forEach(::cancelForegroundLoopTimerLocked)
         snapshot.loops.forEach { loop ->
-            val logicalFireAt = loop.nextFireAt
-            if (logicalFireAt <= 0L) return@forEach
-
-            if (snapshot.appInForeground) {
-                cancelLoopAlarmLocked(loop.conversationId)
-                scheduleForegroundLoopTimerLocked(loop.conversationId, logicalFireAt)
-                return@forEach
-            }
-
-            cancelForegroundLoopTimerLocked(loop.conversationId)
-            val desired = ArmedAlarm(logicalFireAt, useExact)
-            if (armedLoops[loop.conversationId] == desired) return@forEach
-
-            val actualFireAt = logicalFireAt.coerceAtLeast(now + MIN_TRIGGER_DELAY_MS)
-            arm(
-                actualFireAt, loopPendingIntent(loop.conversationId, logicalFireAt),
-                desired, armedLoops[loop.conversationId],
-            )?.let { actual ->
-                armedLoops[loop.conversationId] = actual
-                DebugLog.d(
-                    "AutomationScheduler",
-                    "armed loop=${loop.conversationId} logical=$logicalFireAt actual=$actualFireAt exact=${actual.exact}",
-                )
-            }
+            scheduleLoopLocked(loop, snapshot.appInForeground, useExact, now)
         }
     }
 
-    private fun arm(
+    /** An early delivery consumed this occurrence only. Read before touching a live token. */
+    internal suspend fun rearmEarlyLoop(observed: LoopEntity) = schedulingMutex.withLock {
+        val current = taskRepository.getLoop(observed.conversationId).first() ?: return@withLock
+        if (!current.active || !LoopOccurrence(observed).matches(current, observed.nextFireAt)) return@withLock
+        scheduleLoopLocked(
+            current,
+            AppForegroundTracker.isInForeground,
+            settings.automation.exactExecutionEnabled.state.value && canScheduleExactAlarms(),
+            nowMillis(),
+            consumed = true,
+        )
+    }
+
+    private fun scheduleLoopLocked(
+        loop: LoopEntity,
+        foreground: Boolean,
+        useExact: Boolean,
+        now: Long,
+        consumed: Boolean = false,
+    ) {
+        if (loop.nextFireAt <= 0L) return
+        val occurrence = LoopOccurrence(loop)
+        if (foreground) {
+            cancelLoopAlarmLocked(loop.conversationId)
+            if (consumed) cancelForegroundLoopTimerLocked(loop.conversationId)
+            scheduleForegroundLoopTimerLocked(loop.conversationId, loop.nextFireAt, occurrence)
+            return
+        }
+
+        cancelForegroundLoopTimerLocked(loop.conversationId)
+        arm(
+            loop.conversationId, ArmedAlarm(occurrence, loop.nextFireAt, useExact), armedLoops, now, consumed,
+        ) {
+            loopIntent(loop.conversationId)
+                .putExtra(AutomationAlarmReceiver.EXTRA_LOOP_REVISION, loop.revision)
+                .putExtra(AutomationAlarmReceiver.EXTRA_LOOP_CYCLE, loop.cycleCount)
+        }
+    }
+
+    private inline fun <T> arm(
+        id: String,
+        desired: ArmedAlarm<T>,
+        armed: MutableMap<String, ArmedAlarm<T>>,
+        now: Long,
+        consumed: Boolean = false,
+        intent: () -> Intent,
+    ) {
+        val previous = armed[id]
+        if (!consumed && previous == desired) return
+        // Extras do not participate in PendingIntent identity. Replace an unknown (cold start)
+        // or different occurrence atomically. A permission-only upgrade must keep the existing
+        // token and its fallback alarm live in case Android denies the exact request.
+        val replace = previous == null || previous.owner != desired.owner || previous.logicalFireAt != desired.logicalFireAt
+        val flags = if (replace) PendingIntent.FLAG_CANCEL_CURRENT else 0
+        val token = PendingIntent.getBroadcast(
+            context, 0, intent().putExtra(AutomationAlarmReceiver.EXTRA_SCHEDULED_AT, desired.logicalFireAt),
+            flags or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (replace || consumed) armed.remove(id)
+        val triggerAt = desired.logicalFireAt.coerceAtLeast(now + MIN_TRIGGER_DELAY_MS)
+        // A consumed inexact alarm cannot serve as fallback for a failed upgrade.
+        val actual = setAlarm(triggerAt, token, desired, previous.takeUnless { consumed }) ?: return
+        armed[id] = actual
+        DebugLog.d(
+            "AutomationScheduler",
+            "armed id=$id logical=${actual.logicalFireAt} actual=$triggerAt exact=${actual.exact}",
+        )
+    }
+
+    private fun <T> setAlarm(
         triggerAt: Long,
         pendingIntent: PendingIntent,
-        desired: ArmedAlarm,
-        previous: ArmedAlarm?,
-    ): ArmedAlarm? = try {
+        desired: ArmedAlarm<T>,
+        previous: ArmedAlarm<T>?,
+    ): ArmedAlarm<T>? = try {
         if (desired.exact) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
         } else {
@@ -213,7 +256,7 @@ class AutomationScheduler(
         if (desired.exact) {
             DebugLog.w("AutomationScheduler", "Exact alarm permission changed; using inexact", e)
             val fallback = desired.copy(exact = false)
-            if (previous == fallback) previous else arm(triggerAt, pendingIntent, fallback, previous)
+            if (previous == fallback) previous else setAlarm(triggerAt, pendingIntent, fallback, previous)
         } else {
             DebugLog.e("AutomationScheduler", "Failed to arm inexact alarm", e)
             null
@@ -235,7 +278,7 @@ class AutomationScheduler(
     }
 
     private fun cancelTaskLocked(taskId: String) {
-        alarmManager.cancel(taskPendingIntent(taskId, 0L))
+        cancelAlarm(taskIntent(taskId))
         armedTasks.remove(taskId)
     }
 
@@ -245,7 +288,7 @@ class AutomationScheduler(
     }
 
     private fun cancelLoopAlarmLocked(conversationId: String) {
-        alarmManager.cancel(loopPendingIntent(conversationId, 0L))
+        cancelAlarm(loopIntent(conversationId))
         armedLoops.remove(conversationId)
     }
 
@@ -254,63 +297,46 @@ class AutomationScheduler(
     }
 
     /** Foreground loops use a process timer so a 60-second cadence is not degraded to an hour. */
-    private fun scheduleForegroundLoopTimerLocked(conversationId: String, logicalFireAt: Long) {
-        if (foregroundLoopTimers[conversationId]?.logicalFireAt == logicalFireAt) return
+    private fun scheduleForegroundLoopTimerLocked(
+        conversationId: String,
+        logicalFireAt: Long,
+        occurrence: LoopOccurrence,
+    ) {
+        val previous = foregroundLoopTimers[conversationId]
+        if (previous?.logicalFireAt == logicalFireAt && previous.occurrence == occurrence) return
         cancelForegroundLoopTimerLocked(conversationId)
         val job = scope.launch {
             delay((logicalFireAt - nowMillis()).coerceAtLeast(MIN_TRIGGER_DELAY_MS))
             schedulingMutex.withLock {
                 val current = foregroundLoopTimers[conversationId]
-                if (
-                    current?.logicalFireAt == logicalFireAt &&
-                    AppForegroundTracker.isInForeground
-                ) {
+                if (current?.job === coroutineContext[Job] && AppForegroundTracker.isInForeground) {
                     // Keep the completed timer marker until Room advances the occurrence. This
                     // prevents unrelated DB emissions from enqueueing the same due cycle again.
-                    LoopWorker.enqueue(context, conversationId, logicalFireAt)
+                    LoopWorker.enqueue(context, conversationId, logicalFireAt, occurrence)
                 }
             }
         }
-        foregroundLoopTimers[conversationId] = ForegroundLoopTimer(logicalFireAt, job)
+        foregroundLoopTimers[conversationId] = ForegroundLoopTimer(occurrence, logicalFireAt, job)
     }
 
-    private fun taskPendingIntent(taskId: String, scheduledAt: Long): PendingIntent =
-        receiverPendingIntent(
-            action = AutomationAlarmReceiver.ACTION_FIRE_TASK,
-            data = "agora://automation/task/$taskId".toUri(),
-            key = AutomationAlarmReceiver.EXTRA_TASK_ID,
-            value = taskId,
-            scheduledAt = scheduledAt,
-        )
+    private fun taskIntent(taskId: String) = Intent(context, AutomationAlarmReceiver::class.java).apply {
+        action = AutomationAlarmReceiver.ACTION_FIRE_TASK
+        data = "agora://automation/task/$taskId".toUri()
+        putExtra(AutomationAlarmReceiver.EXTRA_TASK_ID, taskId)
+    }
 
-    private fun loopPendingIntent(conversationId: String, scheduledAt: Long): PendingIntent =
-        receiverPendingIntent(
-            action = AutomationAlarmReceiver.ACTION_FIRE_LOOP,
-            data = "agora://automation/loop/$conversationId".toUri(),
-            key = AutomationAlarmReceiver.EXTRA_CONVERSATION_ID,
-            value = conversationId,
-            scheduledAt = scheduledAt,
-        )
+    private fun loopIntent(conversationId: String) = Intent(context, AutomationAlarmReceiver::class.java).apply {
+        action = AutomationAlarmReceiver.ACTION_FIRE_LOOP
+        data = "agora://automation/loop/$conversationId".toUri()
+        putExtra(AutomationAlarmReceiver.EXTRA_CONVERSATION_ID, conversationId)
+    }
 
-    private fun receiverPendingIntent(
-        action: String,
-        data: Uri,
-        key: String,
-        value: String,
-        scheduledAt: Long,
-    ): PendingIntent {
-        val intent = Intent(context, AutomationAlarmReceiver::class.java).apply {
-            this.action = action
-            this.data = data
-            putExtra(key, value)
-            putExtra(AutomationAlarmReceiver.EXTRA_SCHEDULED_AT, scheduledAt)
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun cancelAlarm(intent: Intent) {
+        val token = PendingIntent.getBroadcast(
+            context, 0, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) ?: return
+        alarmManager.cancel(token)
+        token.cancel()
     }
 
     private companion object {

@@ -245,6 +245,24 @@ class LoopManagerTest {
         }
     }
 
+    @Test fun boundCycleCanRunAndItsLegacyDuplicateCannotClaimAgain() = runTest {
+        val current = loop(nextFireAt = now, maxCycles = 3)
+        stored.value = current
+        coEvery {
+            engine.runOnceWithAutomationGuardsHeld("conversation", "Continue.", "OpenAI:model", null, true, any(), "loop")
+        } returns TaskExecutionEngine.Result.Success("model-message", "done")
+        val manager = manager()
+        val occurrence = LoopOccurrence(current)
+        assertTrue(
+            manager.executeByConversationId("conversation", now, occurrence) is LoopManager.ExecutionResult.Finished,
+        )
+        assertTrue(manager.executeByConversationId("conversation", now) is LoopManager.ExecutionResult.Superseded)
+        assertEquals(1, stored.value!!.cycleCount)
+        coVerify(exactly = 1) {
+            engine.runOnceWithAutomationGuardsHeld("conversation", "Continue.", "OpenAI:model", null, true, any(), "loop")
+        }
+    }
+
     @Test
     fun exhaustedInfrastructureFailureCanDeferAndRearmLoop() = runTest {
         stored.value = loop(nextFireAt = now - 1L, maxCycles = 3)

@@ -15,6 +15,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** A restarted timer or a later cycle can reuse the same wall-clock deadline. */
+internal data class LoopOccurrence(val revision: Long, val cycleCount: Int) {
+    constructor(loop: LoopEntity) : this(loop.revision, loop.cycleCount)
+
+    fun matches(loop: LoopEntity, fireAt: Long) =
+        fireAt > 0L && loop.nextFireAt == fireAt && loop.revision == revision && loop.cycleCount == cycleCount
+}
+
 /**
  * App-scoped owner of persistent per-conversation Loops.
  *
@@ -198,24 +206,30 @@ class LoopManager(
      * as a cycle; only infrastructure exceptions escape for [com.newoether.agora.service.LoopWorker]
      * to retry. This avoids replaying a model turn that may already have been persisted.
      */
-    suspend fun executeByConversationId(
+    internal suspend fun executeByConversationId(
         conversationId: String,
         expectedFireAt: Long = 0L,
+        expectedOccurrence: LoopOccurrence? = null,
         onOccurrence: (LoopEntity) -> Unit = {},
     ): ExecutionResult = executionGate.withExecution {
         executionCoordinator.withAutomationConversationLock(conversationId) {
-            executeWithAutomationGuardsHeld(conversationId, expectedFireAt, onOccurrence)
+            executeWithAutomationGuardsHeld(conversationId, expectedFireAt, expectedOccurrence, onOccurrence)
         }
     }
 
     private suspend fun executeWithAutomationGuardsHeld(
         conversationId: String,
         expectedFireAt: Long,
+        expectedOccurrence: LoopOccurrence?,
         onOccurrence: (LoopEntity) -> Unit,
     ): ExecutionResult {
         val snapshot = stateMutex.withLock {
             val loop = taskRepository.getLoop(conversationId).first()
                 ?: return@withLock null
+            // Validate before even normalizing a legacy or exhausted row.
+            if (expectedOccurrence != null && !expectedOccurrence.matches(loop, expectedFireAt)) {
+                return ExecutionResult.Superseded(loop)
+            }
             if (!loop.active) return@withLock loop
 
             val maxCycles = loop.maxCycles ?: LoopPolicy.DEFAULT_MAX_CYCLES
@@ -337,15 +351,19 @@ class LoopManager(
      * Ensures a one-shot Loop alarm is never lost when infrastructure fails before a cycle can be
      * claimed. Called only after WorkManager exhausts its bounded retry budget.
      */
-    suspend fun deferAfterInfrastructureFailure(
+    internal suspend fun deferAfterInfrastructureFailure(
         conversationId: String,
         expectedFireAt: Long,
         observed: LoopEntity?,
+        expectedOccurrence: LoopOccurrence? = null,
     ): Boolean = executionGate.withExecution {
         stateMutex.withLock {
             val latest = taskRepository.getLoop(conversationId).first()
                 ?: return@withLock false
             if (!latest.active) return@withLock false
+            if (expectedOccurrence != null && !expectedOccurrence.matches(latest, expectedFireAt)) {
+                return@withLock false
+            }
             // A failure before the first read can still repair a timestamped alarm. A legacy
             // unqualified trigger must have observed a specific row before it can defer it.
             if (expectedFireAt > 0L && latest.nextFireAt != expectedFireAt) return@withLock false
