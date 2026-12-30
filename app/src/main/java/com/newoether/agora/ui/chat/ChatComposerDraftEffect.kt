@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import com.newoether.agora.util.DebugLog
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ConversationComposerController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -31,14 +30,12 @@ internal fun preservesDisplayedTextAfterAcceptedProjection(
 internal fun rememberComposerDraftSnapshot(
     ownerId: String,
     controller: ConversationComposerController,
-    viewModel: ChatViewModel,
     textFieldState: TextFieldState,
 ): androidx.compose.runtime.State<com.newoether.agora.viewmodel.ConversationComposerSnapshot> {
     val snapshot = remember(ownerId) {
         mutableStateOf(com.newoether.agora.viewmodel.ConversationComposerSnapshot())
     }
-    LaunchedEffect(ownerId) {
-        viewModel.scrollRequests.loadingDraft = true
+    LaunchedEffect(ownerId, controller, textFieldState) {
         val loaded = try {
             controller.loadSelected(ownerId)
         } catch (cancelled: CancellationException) {
@@ -46,8 +43,6 @@ internal fun rememberComposerDraftSnapshot(
         } catch (failure: Exception) {
             DebugLog.e("AgoraUI", "Failed to load composer draft for $ownerId", failure)
             return@LaunchedEffect
-        } finally {
-            viewModel.scrollRequests.loadingDraft = false
         }
         try {
             if (!loaded.loaded) return@LaunchedEffect

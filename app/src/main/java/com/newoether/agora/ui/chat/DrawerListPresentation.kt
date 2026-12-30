@@ -55,7 +55,6 @@ import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.util.verticalEdgeFade
-import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -80,7 +79,8 @@ private val DrawerListTopInset = DrawerHeaderBarHeight + 8.dp
 
 @Composable
 internal fun rememberDrawerListScroll(
-    viewModel: ChatViewModel,
+    firstCommit: kotlinx.coroutines.flow.Flow<String>,
+    selectedId: kotlinx.coroutines.flow.StateFlow<String?>,
     conversationListState: LazyListState,
     conversations: List<ChatConversation>,
     conversationKeys: List<String>,
@@ -91,16 +91,16 @@ internal fun rememberDrawerListScroll(
     val latestConversations by rememberUpdatedState(conversations)
     val latestConversationKeys by rememberUpdatedState(conversationKeys)
     val latestMotionPolicy by rememberUpdatedState(motionPolicy)
-    LaunchedEffect(viewModel, conversationListState) {
-        viewModel.firstMessageCommitted.collect { conversationId ->
-            if (viewModel.selection.currentConversationId.value != conversationId) return@collect
+    LaunchedEffect(firstCommit, selectedId, conversationListState) {
+        firstCommit.collect { conversationId ->
+            if (selectedId.value != conversationId) return@collect
             snapshotFlow {
                 val currentConversations = latestConversations
                 currentConversations.firstOrNull()?.id == conversationId &&
                     conversationListState.layoutInfo.totalItemsCount ==
                         latestConversationKeys.size + DrawerActionRows
             }.first { ready -> ready }
-            if (viewModel.selection.currentConversationId.value != conversationId) return@collect
+            if (selectedId.value != conversationId) return@collect
             if (latestMotionPolicy.allowProgrammaticScrollMotion) {
                 conversationListState.animateToAbsoluteTop(
                     estimatedItemSizePx = with(density) { 44.dp.toPx() },

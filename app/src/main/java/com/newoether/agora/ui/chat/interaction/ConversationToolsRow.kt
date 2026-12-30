@@ -70,7 +70,7 @@ internal fun BoxScope.ChatConversationToolsOverlay(
     val loaded by viewModel.indicators.loadedMessagesConversationId.collectAsState()
     val subagents = family.forSelection(conversationId)
     val scope = rememberCoroutineScope()
-    ChatUserInteractionBarHost(viewModel, conversationId, autoWrapCodeBlocks) { waiting, revealKey, expanded, expansion, interaction ->
+    ChatUserInteractionBarHost(viewModel.askUser, viewModel.shellConfirmation, conversationId, autoWrapCodeBlocks) { waiting, revealKey, expanded, expansion, interaction ->
         ConversationToolsRow(
             conversationId = conversationId,
             items = plan.second.todos.takeIf { plan.first == conversationId }.orEmpty(),

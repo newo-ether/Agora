@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.ui.common.NoOpAgoraHaptics
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SwitchingScroll
 import com.newoether.agora.viewmodel.ScrollRequestCoordinator
 import com.newoether.agora.viewmodel.AnimatedScrollDestination
 import com.newoether.agora.viewmodel.AnimatedScrollRequest
@@ -107,9 +107,9 @@ class ChatScrollTargetResolverTest {
         val request = MutableStateFlow<SwitchingScrollRequest?>(
             SwitchingScrollRequest(1, "new", null, true, SwitchingRequestKind.CONVERSATION, true, false),
         )
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
-        every { viewModel.selection.switchingScrollRequest } returns request
-        every { viewModel.conversationContextProjection } returns MutableStateFlow(
+        val switching = mockk<SwitchingScroll>(relaxed = true)
+        every { switching.switchingScrollRequest } returns request
+        val projection = MutableStateFlow(
             ConversationContextProjection(conversationId = "new", completed = true),
         )
         val sentinel = mockk<LazyListItemInfo> {
@@ -144,16 +144,16 @@ class ChatScrollTargetResolverTest {
                     coordinator(list, id)
                 }
                 coordinator.BindTransitionEffects(
-                    currentConversationId = id,
-                    currentConversation = ChatConversation(id, id),
-                    loadedMessagesConversationId = id,
+                    selection = LocalChatSelection(id, ChatConversation(id, id), id, false, 0, true, false),
                     messages = rows,
                     density = Density(1f),
                     motionPolicy = AgoraMotionPolicy.Default,
                     bottomBarHeight = 0.dp,
                     shareSelectionBarSpace = 0.dp,
                     imeBottomPx = 0,
-                    viewModel = viewModel,
+                    switching = switching,
+                    projection = projection,
+                    scrollRequests = remember { ScrollRequestCoordinator() },
                     haptics = NoOpAgoraHaptics,
                     chatPresented = true,
                 )
@@ -167,8 +167,8 @@ class ChatScrollTargetResolverTest {
             advanceTimeBy(256)
             runCurrent()
 
-            verify(exactly = 1) { viewModel.completeSwitchingScroll(1) }
-            verify(exactly = 0) { viewModel.failSwitchingScroll(any(), any()) }
+            verify(exactly = 1) { switching.completeSwitchingScroll(1) }
+            verify(exactly = 0) { switching.failSwitchingScroll(any(), any()) }
         } finally {
             composition.dispose()
             recomposer.close()
@@ -229,9 +229,7 @@ class ChatScrollTargetResolverTest {
         val rows = mutableStateOf(listOf(
             message("user", Participant.USER), message("sent", Participant.USER),
         ))
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
         val scrollRequests = mockk<ScrollRequestCoordinator>(relaxed = true)
-        every { viewModel.scrollRequests } returns scrollRequests
         every { scrollRequests.complete(1) } answers { request.value = null }
         val coordinator = coordinator(list, "new")
         val clock = BroadcastFrameClock()
@@ -253,7 +251,7 @@ class ChatScrollTargetResolverTest {
                     regenerationTransition = null, animatedScrollRequest = request.value,
                     messages = rows, density = Density(1f), motionPolicy = AgoraMotionPolicy.Default,
                     bottomBarHeight = 0.dp, shareSelectionBarSpace = 0.dp,
-                    onAnimatedScrollFinished = viewModel.scrollRequests::complete,
+                    onAnimatedScrollFinished = scrollRequests::complete,
                 )
             }
             runCurrent()

@@ -23,14 +23,16 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.newoether.agora.model.ChatConversation
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.ui.common.AgoraHaptics
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.AnimatedScrollDestination
 import com.newoether.agora.viewmodel.AnimatedScrollRequest
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.viewmodel.SwitchingScroll
+import com.newoether.agora.viewmodel.ConversationContextProjection
+import com.newoether.agora.viewmodel.ScrollRequestCoordinator
+import kotlinx.coroutines.flow.StateFlow
 import com.newoether.agora.viewmodel.BranchReplacementTransitionRequest
 import com.newoether.agora.viewmodel.BranchReplacementTransitionStage
 import com.newoether.agora.viewmodel.SwitchingRequestKind
@@ -239,32 +241,33 @@ internal class ChatScrollCoordinator internal constructor(
 
     @Composable
     internal fun BindTransitionEffects(
-        currentConversationId: String?,
-        currentConversation: ChatConversation?,
-        loadedMessagesConversationId: String?,
+        selection: LocalChatSelection,
         messages: State<List<ChatMessage>>,
         density: Density,
         motionPolicy: AgoraMotionPolicy,
         bottomBarHeight: Dp,
         shareSelectionBarSpace: Dp,
         imeBottomPx: Int,
-        viewModel: ChatViewModel,
+        switching: SwitchingScroll,
+        projection: StateFlow<ConversationContextProjection>,
+        scrollRequests: ScrollRequestCoordinator,
         haptics: AgoraHaptics,
         chatPresented: Boolean,
     ) {
         val latestChatPresented by rememberUpdatedState(chatPresented)
         // Request id of a completed conversation switch whose haptic was covered by an overlay.
         var pendingSwitchHapticRequestId by remember { mutableStateOf<Long?>(null) }
+        val currentConversationId = selection.id
         val latestCurrentConversationId by rememberUpdatedState(currentConversationId)
-        val latestCurrentConversation by rememberUpdatedState(currentConversation)
+        val latestCurrentConversation by rememberUpdatedState(selection.current)
         val latestLoadedMessagesConversationId by rememberUpdatedState(
-            loadedMessagesConversationId,
+            selection.loaded,
         )
         BindImeEffects(currentConversationId, messages, density, bottomBarHeight,
             shareSelectionBarSpace, imeBottomPx)
 
-        val switchingScrollRequest by viewModel.selection.switchingScrollRequest.collectAsState()
-        val contextProjection by viewModel.conversationContextProjection.collectAsState()
+        val switchingScrollRequest by switching.switchingScrollRequest.collectAsState()
+        val contextProjection by projection.collectAsState()
         val latestContextProjection by rememberUpdatedState(contextProjection)
         LaunchedEffect(
             switchingScrollRequest?.id,
@@ -286,7 +289,7 @@ internal class ChatScrollCoordinator internal constructor(
             try {
                 val targetConversationId = request.conversationId
                 if (targetConversationId == null) {
-                    viewModel.failSwitchingScroll(request.id, "conversation disappeared")
+                    switching.failSwitchingScroll(request.id, "conversation disappeared")
                     terminalized = true
                     return@LaunchedEffect
                 }
@@ -304,7 +307,7 @@ internal class ChatScrollCoordinator internal constructor(
                             loadedMessagesId == targetConversationId
                     }.first()
                 } else if (currentConversationId != targetConversationId) {
-                    viewModel.failSwitchingScroll(request.id, "conversation changed")
+                    switching.failSwitchingScroll(request.id, "conversation changed")
                     terminalized = true
                     return@LaunchedEffect
                 }
@@ -333,7 +336,7 @@ internal class ChatScrollCoordinator internal constructor(
                             request.kind == SwitchingRequestKind.CONVERSATION,
                     )
                 ) {
-                    val completed = viewModel.completeSwitchingScroll(request.id)
+                    val completed = switching.completeSwitchingScroll(request.id)
                     if (
                         completed &&
                         request.kind == SwitchingRequestKind.CONVERSATION &&
@@ -348,18 +351,18 @@ internal class ChatScrollCoordinator internal constructor(
                         }
                     }
                 } else {
-                    viewModel.failSwitchingScroll(request.id, "layout failed to stabilize")
+                    switching.failSwitchingScroll(request.id, "layout failed to stabilize")
                 }
                 terminalized = true
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 DebugLog.e("AgoraUI", "Switching request ${request.id} failed", error)
-                viewModel.failSwitchingScroll(request.id, "unexpected UI failure")
+                switching.failSwitchingScroll(request.id, "unexpected UI failure")
                 terminalized = true
             } finally {
                 if (!terminalized) {
-                    viewModel.failSwitchingScroll(request.id, "switching effect cancelled")
+                    switching.failSwitchingScroll(request.id, "switching effect cancelled")
                 }
             }
         }
@@ -376,8 +379,7 @@ internal class ChatScrollCoordinator internal constructor(
             }
         }
         LaunchedEffect(currentConversationId) {
-            if (viewModel.scrollRequests.suppressNextOpenScroll) {
-                viewModel.scrollRequests.suppressNextOpenScroll = false
+            if (scrollRequests.consumeOpenScrollSuppression()) {
             }
         }
     }

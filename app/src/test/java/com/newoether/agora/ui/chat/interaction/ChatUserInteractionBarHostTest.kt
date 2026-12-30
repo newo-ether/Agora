@@ -27,7 +27,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.viewmodel.AskUserController
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import io.mockk.every
 import io.mockk.mockk
@@ -55,7 +54,6 @@ class ChatUserInteractionBarHostTest {
     private val shell = MutableStateFlow<ShellConfirmationController.PendingShellCommand?>(null)
     private val askUser = mockk<AskUserController>(relaxed = true)
     private val confirmations = mockk<ShellConfirmationController>(relaxed = true)
-    private val viewModel = mockk<ChatViewModel>(relaxed = true)
     private var owner by mutableStateOf("c")
     private var reveal: Any? = null
     private var waiting = false
@@ -291,13 +289,11 @@ class ChatUserInteractionBarHostTest {
     }
 
     private fun mountTools(grouped: Boolean = false, width: Int = 1200) {
-        every { viewModel.askUser } returns askUser
-        every { viewModel.shellConfirmation } returns confirmations
         every { askUser.requests } returns questions
         every { confirmations.pendingShellCommand } returns shell
         compose.setContent {
             MaterialTheme {
-                ChatUserInteractionBarHost(viewModel, owner, false) { present, token, expanded, expansion, card ->
+                ChatUserInteractionBarHost(askUser, confirmations, owner, false) { present, token, expanded, expansion, card ->
                     SideEffect { reveal = token }
                     ConversationToolsRow(owner, if (grouped && owner != "c") emptyList() else listOf(ConversationTodoItem("Task")),
                         List(16) { SubagentSummary("child-$it", "Worker $it investigation", "model", "c", "idle") },
@@ -316,13 +312,11 @@ class ChatUserInteractionBarHostTest {
     }
 
     private fun mount() {
-        every { viewModel.askUser } returns askUser
-        every { viewModel.shellConfirmation } returns confirmations
         every { askUser.requests } returns questions
         every { confirmations.pendingShellCommand } returns shell
         compose.setContent {
             MaterialTheme {
-                ChatUserInteractionBarHost(viewModel, owner, false) { present, key, _, _, interaction ->
+                ChatUserInteractionBarHost(askUser, confirmations, owner, false) { present, key, _, _, interaction ->
                     SideEffect {
                         waiting = present
                         reveal = key

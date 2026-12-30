@@ -16,21 +16,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.newoether.agora.service.AppForegroundTracker
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.AskUserController
 
 /** Request drafts, fold and page state stay outside the shared scrolling presentation. */
 @Composable
 internal fun ChatUserInteractionBarHost(
-    viewModel: ChatViewModel,
+    questionsController: AskUserController,
+    confirmation: com.newoether.agora.viewmodel.ShellConfirmationController,
     conversationId: String?,
     autoWrapCodeBlocks: Boolean,
     content: @Composable (Boolean, Any?, Boolean, Float, @Composable (
         Modifier, (Float) -> Unit, (Float) -> Unit, Boolean, Boolean, (String?, Boolean) -> Unit,
     ) -> Unit) -> Unit,
 ) {
-    val questions by viewModel.askUser.requests.collectAsState()
-    val shellCommand by viewModel.shellConfirmation.pendingShellCommand.collectAsState()
+    val questions by questionsController.requests.collectAsState()
+    val shellCommand by confirmation.pendingShellCommand.collectAsState()
     val interactions = remember(questions, shellCommand, conversationId) {
         userInteractions(conversationId, questions, shellCommand)
     }
@@ -40,10 +40,10 @@ internal fun ChatUserInteractionBarHost(
     }
     ConversationInteractionHost(
         conversationId, interactions, questions, autoWrapCodeBlocks,
-        onSubmitQuestions = { answers -> viewModel.askUser.submitAll(answers) },
-        onSkipQuestion = { id -> viewModel.askUser.dismiss(id) },
+        onSubmitQuestions = { answers -> questionsController.submitAll(answers) },
+        onSkipQuestion = { id -> questionsController.dismiss(id) },
         onShellDecision = { id, allow, alwaysAllowServer ->
-            viewModel.shellConfirmation.resolve(id, allow, alwaysAllowServer)
+            confirmation.resolve(id, allow, alwaysAllowServer)
         },
         content = content,
     )

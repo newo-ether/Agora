@@ -85,7 +85,7 @@ internal class PhoneChatClient(
         )
         if (selected) {
             // The send's own bottom scroll handles the first message; skip the open scroll.
-            scrollRequests.suppressNextOpenScroll = true
+            scrollRequests.suppressNextOpenScroll()
             _firstMessageCommitted.tryEmit(conversationId)
         }
         selected

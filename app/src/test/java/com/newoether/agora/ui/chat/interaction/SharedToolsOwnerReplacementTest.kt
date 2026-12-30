@@ -44,7 +44,6 @@ import com.newoether.agora.model.SubagentSummary
 import com.newoether.agora.ui.motion.AgoraMotionPolicy
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.viewmodel.AskUserController
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import io.mockk.every
 import io.mockk.mockk
@@ -678,9 +677,6 @@ class SharedToolsOwnerReplacementTest {
         )) else emptyList())
         val askUser = mockk<AskUserController>(relaxed = true)
         val confirmations = mockk<ShellConfirmationController>(relaxed = true)
-        val viewModel = mockk<ChatViewModel>(relaxed = true)
-        every { viewModel.askUser } returns askUser
-        every { viewModel.shellConfirmation } returns confirmations
         every { askUser.requests } returns questions
         every { confirmations.pendingShellCommand } returns
             MutableStateFlow<ShellConfirmationController.PendingShellCommand?>(null)
@@ -701,7 +697,7 @@ class SharedToolsOwnerReplacementTest {
                             allowMultiple = false, blocking = false,
                         )) else emptyList()
                         if (productionHost) {
-                            ChatUserInteractionBarHost(viewModel, owner, false) { present, reveal, expanded, expansion, interaction ->
+                            ChatUserInteractionBarHost(askUser, confirmations, owner, false) { present, reveal, expanded, expansion, interaction ->
                                 ConversationToolsRow(
                                     owner, List(todoCount(owner)) { ConversationTodoItem("Task $it") },
                                     List(agentCount(owner)) {

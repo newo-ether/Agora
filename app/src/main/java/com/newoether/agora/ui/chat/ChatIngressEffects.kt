@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import com.newoether.agora.ProcessTextRequest
 import com.newoether.agora.ShareRequest
 import com.newoether.agora.ui.chat.bottombar.ChatComposerState
-import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ConversationComposerSnapshot
 
 /**
@@ -14,7 +13,8 @@ import com.newoether.agora.viewmodel.ConversationComposerSnapshot
  */
 @Composable
 internal fun ChatIngressEffects(
-    viewModel: ChatViewModel,
+    drafts: com.newoether.agora.viewmodel.ConversationComposerController,
+    isFrozen: (String) -> Boolean,
     composer: ChatComposerState,
     composerSnapshot: ConversationComposerSnapshot,
     ownerId: String,
@@ -32,7 +32,7 @@ internal fun ChatIngressEffects(
         request = processTextRequest,
         textFieldState = textFieldState,
         onConsumed = onProcessTextConsumed,
-        persistText = viewModel.conversationComposer::persistIngressText,
+        persistText = drafts::persistIngressText,
         ingressRetryVersion = composerSnapshot.ingressRetryVersion,
         newChatOnly = true,
     )
@@ -43,9 +43,9 @@ internal fun ChatIngressEffects(
         request = shareRequest,
         textFieldState = textFieldState,
         onConsumed = onShareConsumed,
-        persistText = viewModel.conversationComposer::persistIngressText,
-        importAttachment = viewModel.conversationComposer::importAttachment,
-        isFrozen = { owner -> viewModel.conversationComposerSubmission.snapshot(owner).isFrozen },
+        persistText = drafts::persistIngressText,
+        importAttachment = drafts::importAttachment,
+        isFrozen = isFrozen,
         acceptsLocalSandbox = composer::acceptsLocalSandboxAttachments,
         reportRejected = composer::reportUnsupportedFiles,
         ingressRetryVersion = composerSnapshot.ingressRetryVersion,

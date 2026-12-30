@@ -410,11 +410,7 @@ class ChatViewModel internal constructor(
         update: (ConversationSettings) -> ConversationSettings,
     ) = conversationWorkspaces.updateConversationSettings(convId ?: NEW_CHAT_WORKSPACE_ID, update)
 
-    fun completeSwitchingScroll(requestId: Long): Boolean =
-        selectionController.completeSwitchingScroll(requestId)
-
-    fun failSwitchingScroll(requestId: Long, reason: String) =
-        selectionController.failSwitchingScroll(requestId, reason)
+    internal val switchingScroll: SwitchingScroll get() = selectionController
 
     /** Full-duplex Voice Chat session orchestrator (VAD, Smart Turn v3.2, streaming TTS, live vision). */
     val voiceChat: VoiceChatController by lazy {

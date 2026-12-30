@@ -64,7 +64,13 @@ internal interface ConversationSelectionState {
     val currentActiveModel: StateFlow<String>
     val selectedConversationGenerationSnapshot: StateFlow<ConversationGenerationSnapshot>
     val isTransitioningToNewChat: StateFlow<Boolean>
+}
+
+/** The viewport may settle a published transition, but may not navigate to another chat. */
+internal interface SwitchingScroll {
     val switchingScrollRequest: StateFlow<SwitchingScrollRequest?>
+    fun completeSwitchingScroll(requestId: Long): Boolean
+    fun failSwitchingScroll(requestId: Long, reason: String)
 }
 
 /**
@@ -87,7 +93,7 @@ internal class ConversationSelectionController(
     private val abortRegeneration: () -> Unit,
     private val onTreeMutationCommitted: (String) -> Unit = {},
     private val fadeDelay: suspend () -> Unit = { delay(SWITCH_OVERLAY_FADE_MS) },
-) : ConversationSelectionState {
+) : ConversationSelectionState, SwitchingScroll {
     private val switching = SwitchingCoordinator()
     private var switchingJob: Job? = null
 
@@ -514,9 +520,9 @@ internal class ConversationSelectionController(
         requestId?.let { switching.complete(it) }
     }
 
-    fun completeSwitchingScroll(requestId: Long): Boolean = switching.complete(requestId)
+    override fun completeSwitchingScroll(requestId: Long): Boolean = switching.complete(requestId)
 
-    fun failSwitchingScroll(requestId: Long, reason: String) {
+    override fun failSwitchingScroll(requestId: Long, reason: String) {
         if (!switching.isCurrent(requestId)) return
         DebugLog.e("ConversationSelection", "Switching scroll did not settle: $reason")
         switching.complete(requestId, successful = false)

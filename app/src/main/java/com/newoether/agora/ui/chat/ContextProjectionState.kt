@@ -3,17 +3,16 @@ package com.newoether.agora.ui.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.newoether.agora.viewmodel.ChatViewModel
+import com.newoether.agora.data.repository.SettingsRepository
 
 /** Values capable of changing the request's image projection, prompt or tool-definition token cost. */
 @Composable
 internal fun rememberContextProjectionInvalidationKey(
-    viewModel: ChatViewModel,
+    settings: SettingsRepository,
+    pendingPromptId: String?,
     requestConfiguration: List<Any?>,
 ): List<Any?> {
-    val settings = viewModel.settings
     val (systemPrompts, activePromptId) = settings.prompts.catalog.collectAsState().value
-    val pendingPromptId by viewModel.pendingSystemPromptId.collectAsState()
     val accessSavedMemories by settings.tools.accessSavedMemories.state.collectAsState()
     val accessActiveMemory by settings.tools.accessActiveMemory.state.collectAsState()
     val accessSkills by settings.tools.accessSkills.state.collectAsState()
@@ -34,11 +33,6 @@ internal fun rememberContextProjectionInvalidationKey(
     val sandboxEnabled by settings.tools.sandboxEnabled.state.collectAsState()
     val sandboxSharedStorageEnabled by settings.tools.sharedStorage.state.collectAsState()
     val mcpToolsEnabled by settings.mcp.enabled.state.collectAsState()
-    val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
-    val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
-    val memoryCatalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
-    val selectedPlan by viewModel.indicators.currentPlan.collectAsState()
-    val skillCatalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
     return requestConfiguration + listOf(
         activePromptId,
         pendingPromptId,
@@ -63,10 +57,5 @@ internal fun rememberContextProjectionInvalidationKey(
         sandboxEnabled,
         sandboxSharedStorageEnabled,
         mcpToolsEnabled,
-        mcpServers,
-        activeMemoryRevision,
-        memoryCatalogRevision,
-        selectedPlan,
-        skillCatalogRevision,
     )
 }

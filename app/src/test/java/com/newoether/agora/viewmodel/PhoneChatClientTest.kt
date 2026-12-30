@@ -88,9 +88,9 @@ class PhoneChatClientTest {
             assertFalse(fixture.phone.publishAcceptedNewConversation("a", "m", 1L))
             runCurrent()
             assertFalse(first.isCompleted)
-            assertFalse(fixture.scroll.suppressNextOpenScroll)
+            assertFalse(fixture.scroll.consumeOpenScrollSuppression())
             assertTrue(fixture.phone.publishAcceptedNewConversation("b", "m", 2L))
-            assertTrue(fixture.scroll.suppressNextOpenScroll)
+            assertTrue(fixture.scroll.consumeOpenScrollSuppression())
             assertEquals("b", first.await())
         } finally {
             Dispatchers.resetMain()

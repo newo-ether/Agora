@@ -99,7 +99,7 @@ internal fun rememberLocalChatViewport(
         bypassScrollIsolation =
             streamingTailController.isAutoFollowing || absoluteBottomScrollPhase.isActive,
     )
-    val messageHydration = rememberChatMessageHydrationBindings(viewModel, customProviders)
+    val messageHydration = rememberChatMessageHydrationBindings(viewModel.messagePayloadHydration, customProviders)
     val conversationInteraction = rememberConversationInteractionState(
         currentConversationId = currentConversationId,
         messages = displayMessagesState,
@@ -169,16 +169,16 @@ internal fun LocalChatViewportEffects(
             density = density,
         )
         viewport.scroll.BindTransitionEffects(
-            currentConversationId = selection.id,
-            currentConversation = selection.current,
-            loadedMessagesConversationId = selection.loaded,
+            selection = selection,
             messages = viewport.messages,
             density = density,
             motionPolicy = motionPolicy,
             bottomBarHeight = measuredBarHeight,
             shareSelectionBarSpace = viewport.selectionBarSpace,
             imeBottomPx = imeBottomPx,
-            viewModel = viewModel,
+            switching = viewModel.switchingScroll,
+            projection = viewModel.conversationContextProjection,
+            scrollRequests = viewModel.scrollRequests,
             haptics = haptics,
             chatPresented = topLevelPresentation == TopLevelPresentation.CHAT,
         )

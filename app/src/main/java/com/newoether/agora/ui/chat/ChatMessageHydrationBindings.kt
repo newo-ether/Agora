@@ -5,7 +5,6 @@ import androidx.compose.runtime.remember
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.forDisplay
 import com.newoether.agora.model.ChatMessage
-import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.flow.Flow
 
 internal data class ChatMessageHydrationBindings(
@@ -15,17 +14,17 @@ internal data class ChatMessageHydrationBindings(
 
 @Composable
 internal fun rememberChatMessageHydrationBindings(
-    viewModel: ChatViewModel,
+    hydration: com.newoether.agora.viewmodel.ConversationMessagePayloadHydration,
     customProviders: List<CustomProviderConfig>,
-): ChatMessageHydrationBindings = remember(viewModel, customProviders) {
+): ChatMessageHydrationBindings = remember(hydration, customProviders) {
     ChatMessageHydrationBindings(
         observeMessage = { messageId ->
-            viewModel.messagePayloadHydration.observeMessage(messageId) { message ->
+            hydration.observeMessage(messageId) { message ->
                 message.forDisplay(customProviders)
             }
         },
         searchMessages = { conversationId, messageIds ->
-            viewModel.messagePayloadHydration.loadMessages(conversationId, messageIds) { message ->
+            hydration.loadMessages(conversationId, messageIds) { message ->
                 message.forDisplay(customProviders)
             }
         },

@@ -83,8 +83,14 @@ internal fun localChatContext(
         selectedModel = selectedModel,
         customProviders = customProviders,
     )
+    val pendingPromptId by viewModel.pendingSystemPromptId.collectAsState()
+    val mcpServers by viewModel.mcpServerSnapshots.collectAsState()
+    val activeMemoryRevision by viewModel.memoryManager.activeMemoryRevision.collectAsState()
+    val memoryCatalogRevision by viewModel.memoryManager.catalogRevision.collectAsState()
+    val selectedPlan by viewModel.indicators.currentPlan.collectAsState()
+    val skillCatalogRevision by viewModel.skillManager.catalogRevision.collectAsState()
     val contextProjectionKey = rememberContextProjectionInvalidationKey(
-        viewModel,
+        viewModel.settings, pendingPromptId,
         listOf(
             conversationControls.codeExecutionEnabled,
             conversationControls.googleSearchEnabled,
@@ -95,7 +101,7 @@ internal fun localChatContext(
             conversationControls.lowContextModeEnabled,
             conversationControls.disabledToolGroups,
         ),
-    )
+    ) + listOf(mcpServers, activeMemoryRevision, memoryCatalogRevision, selectedPlan, skillCatalogRevision)
     val contextProjection by viewModel.conversationContextProjection.collectAsState()
     val contextInvalidationRevision by viewModel.conversationContextInvalidationRevision.collectAsState()
     LaunchedEffect(currentConversationId, currentConversation?.selectedBranchesJson, selectedModel, conversationControls.contextWindow, allMessagesState.value, contextProjectionKey, contextInvalidationRevision) {
@@ -158,11 +164,12 @@ internal fun BoxScope.LocalChatComposer(
     val composerSnapshot by rememberComposerDraftSnapshot(
         ownerId = composerOwnerId,
         controller = viewModel.conversationComposer,
-        viewModel = viewModel,
         textFieldState = textFieldState,
     )
     ChatIngressEffects(
-        viewModel = viewModel, composer = composer, composerSnapshot = composerSnapshot,
+        drafts = viewModel.conversationComposer,
+        isFrozen = { owner -> viewModel.conversationComposerSubmission.snapshot(owner).isFrozen },
+        composer = composer, composerSnapshot = composerSnapshot,
         ownerId = composerOwnerId, switching = isSwitching, textFieldState = textFieldState,
         processTextRequest = ingress.processText, onProcessTextConsumed = ingress.consumeText,
         shareRequest = ingress.share, onShareConsumed = ingress.consumeShare,

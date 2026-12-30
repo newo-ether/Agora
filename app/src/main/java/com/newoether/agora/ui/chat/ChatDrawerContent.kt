@@ -153,7 +153,11 @@ internal fun ChatDrawerContent(
     val generatingConversationIds by viewModel.drawer.generatingConversationIds.collectAsState()
     val drawerInteractions by viewModel.drawer.drawerInteractions.collectAsState()
     val customProviders by viewModel.settings.providers.customProviders.collectAsState()
-    val search = rememberDrawerSearchState(viewModel)
+    val searchMethod by viewModel.settings.search.manualSearchMethod.state.collectAsState()
+    val embedding by viewModel.ragManager.activeEmbeddingModel.collectAsState()
+    val search = androidx.compose.runtime.key(viewModel) {
+        rememberDrawerSearchState(searchMethod, embedding != null, { viewModel.semanticSearch(it) }, { viewModel.searchMessages(it) })
+    }
 
     ModalDrawerSheet(
         drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
@@ -171,7 +175,8 @@ internal fun ChatDrawerContent(
             .activeOwnerIds
             .collectAsState()
         val requestPinScroll = rememberDrawerListScroll(
-            viewModel, conversationListState, conversations, conversationKeys, search,
+            viewModel.firstMessageCommitted, viewModel.selection.currentConversationId,
+            conversationListState, conversations, conversationKeys, search,
         )
 
         fun openConversation(id: String) {

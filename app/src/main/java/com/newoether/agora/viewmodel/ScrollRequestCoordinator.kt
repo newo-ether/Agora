@@ -3,6 +3,7 @@ package com.newoether.agora.viewmodel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 enum class AnimatedScrollDestination {
@@ -24,11 +25,9 @@ internal class ScrollRequestCoordinator {
     private val _request = MutableStateFlow<AnimatedScrollRequest?>(null)
     val request: StateFlow<AnimatedScrollRequest?> = _request.asStateFlow()
 
-    @Volatile
-    var suppressNextOpenScroll: Boolean = false
-
-    @Volatile
-    var loadingDraft: Boolean = false
+    private val skipOpen = AtomicBoolean()
+    fun suppressNextOpenScroll() = skipOpen.set(true)
+    fun consumeOpenScrollSuppression(): Boolean = skipOpen.getAndSet(false)
 
     fun requestMessage(conversationId: String?, messageId: String?) {
         if (conversationId == null) return
@@ -54,9 +53,8 @@ internal class ScrollRequestCoordinator {
     }
 
     fun complete(requestId: Long) {
-        if (_request.value?.id == requestId) {
-            _request.value = null
-        }
+        val pending = _request.value ?: return
+        if (pending.id == requestId) _request.compareAndSet(pending, null)
     }
 
     fun clear() {

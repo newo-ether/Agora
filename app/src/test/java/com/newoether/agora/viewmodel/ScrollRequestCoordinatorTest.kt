@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,10 +51,9 @@ class ScrollRequestCoordinatorTest {
     }
 
     @Test
-    fun `stale completion cannot clear a newer request and explicit clear retains flags`() {
+    fun `stale completion cannot clear a newer request and explicit clear retains open suppression`() {
         val coordinator = ScrollRequestCoordinator()
-        coordinator.suppressNextOpenScroll = true
-        coordinator.loadingDraft = true
+        coordinator.suppressNextOpenScroll()
         coordinator.requestMessage("conversation", "first")
         val staleId = coordinator.request.value!!.id
         coordinator.requestMessage("conversation", "second")
@@ -66,7 +66,7 @@ class ScrollRequestCoordinatorTest {
         coordinator.requestMessage("conversation", "third")
         coordinator.clear()
         assertNull(coordinator.request.value)
-        assertTrue(coordinator.suppressNextOpenScroll)
-        assertTrue(coordinator.loadingDraft)
+        assertTrue(coordinator.consumeOpenScrollSuppression())
+        assertFalse(coordinator.consumeOpenScrollSuppression())
     }
 }

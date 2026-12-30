@@ -2,7 +2,6 @@ package com.newoether.agora.ui.chat.search
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,7 +9,8 @@ import androidx.compose.runtime.setValue
 import com.newoether.agora.data.local.MessageEntity
 import com.newoether.agora.data.settledSearchMethod
 import com.newoether.agora.util.Constants
-import com.newoether.agora.viewmodel.ChatViewModel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 
 /**
@@ -19,9 +19,7 @@ import kotlinx.coroutines.delay
  * (semantic vs. literal) run in [rememberDrawerSearchState]; the holder exposes read-only
  * results/isActive so the drawer UI only reads them.
  */
-internal class DrawerSearchState(
-    private val viewModel: ChatViewModel
-) {
+internal class DrawerSearchState {
     var query by mutableStateOf("")
     var results by mutableStateOf<List<Pair<MessageEntity, Float>>>(emptyList())
         private set
@@ -33,7 +31,8 @@ internal class DrawerSearchState(
     // a cancelled run finishing late must not hide the indicator of the run that replaced it.
     private var searchGeneration = 0
 
-    suspend fun runSearch(method: String) {
+    suspend fun runSearch(search: suspend (String) -> List<Pair<MessageEntity, Float>>) {
+        val requested = query
         val generation = ++searchGeneration
         if (query.isBlank()) {
             results = emptyList()
@@ -45,11 +44,11 @@ internal class DrawerSearchState(
         isSearching = true
         try {
             delay(200)
-            if (query.isNotBlank()) {
-                results = if (method == Constants.SEARCH_METHOD_RAG)
-                    viewModel.semanticSearch(query)
-                else
-                    viewModel.searchMessages(query).map { it to 0f }
+            if (query != requested || generation != searchGeneration) return
+            val matches = search(requested)
+            currentCoroutineContext().ensureActive()
+            if (query == requested && generation == searchGeneration) {
+                results = matches
                 isActive = true
             }
         } finally {
@@ -59,14 +58,18 @@ internal class DrawerSearchState(
 }
 
 @Composable
-internal fun rememberDrawerSearchState(viewModel: ChatViewModel): DrawerSearchState {
-    val state = remember(viewModel) { DrawerSearchState(viewModel) }
-    val manualSearchMethod by viewModel.settings.search.manualSearchMethod.state.collectAsState()
-    val activeEmbeddingModel by viewModel.ragManager.activeEmbeddingModel.collectAsState()
-    LaunchedEffect(state.query) {
-        // A stored semantic selection outlives its embedding model; settle it the same way the
-        // settings page and the WebUI search path do.
-        state.runSearch(settledSearchMethod(manualSearchMethod, activeEmbeddingModel != null))
+internal fun rememberDrawerSearchState(
+    configuredMethod: String, semanticAvailable: Boolean,
+    semantic: suspend (String) -> List<Pair<MessageEntity, Float>>,
+    literal: suspend (String) -> List<MessageEntity>,
+): DrawerSearchState {
+    val state = remember { DrawerSearchState() }
+    val method = settledSearchMethod(configuredMethod, semanticAvailable)
+    LaunchedEffect(state, state.query, method) {
+        state.runSearch { query ->
+            if (method == Constants.SEARCH_METHOD_RAG) semantic(query)
+            else literal(query).map { it to 0f }
+        }
     }
     return state
 }
