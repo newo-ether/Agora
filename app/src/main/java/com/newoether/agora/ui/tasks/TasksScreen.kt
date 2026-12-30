@@ -62,7 +62,7 @@ import com.newoether.agora.viewmodel.executionSummariesForTask
 import com.newoether.agora.viewmodel.getTask
 import com.newoether.agora.viewmodel.runTaskNow
 import com.newoether.agora.viewmodel.runningTaskIds
-import com.newoether.agora.viewmodel.saveTask
+import com.newoether.agora.viewmodel.setTaskEnabled
 import com.newoether.agora.viewmodel.tasks
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -132,8 +132,9 @@ internal fun TasksScreen(
 
     LaunchedEffect(tasks, openTaskId) {
         val taskId = openTaskId ?: return@LaunchedEffect
-        if (tasks.any { it.id == taskId }) {
+        tasks.firstOrNull { it.id == taskId }?.let { persisted ->
             observedPersistedTaskId = taskId
+            editorSession.observePersisted(persisted)
         }
     }
 
@@ -164,11 +165,16 @@ internal fun TasksScreen(
                 },
             )
         } else {
-            val task = tasks.firstOrNull { it.id == taskId }
-                ?: editorSession.activeTaskSnapshot?.takeIf { snapshot ->
+            val persisted = tasks.firstOrNull { it.id == taskId }
+            val task = if (persisted == null) {
+                editorSession.activeTaskSnapshot?.takeIf { snapshot ->
                     snapshot.id == taskId &&
                         (editorSession.isNew || observedPersistedTaskId != taskId)
                 }
+            } else {
+                // A restored task can reuse the destination ID. Close the old editor as for removal.
+                persisted.takeIf { editorSession.activeTaskId != taskId || editorSession.owns(it) }
+            }
             if (task == null) {
                 when {
                     resolvingInitialTaskId == taskId && openTaskId == taskId -> {
@@ -288,7 +294,7 @@ private fun TasksListPage(
                     shape = stackedShape(index, totalRows),
                     onClick = { onOpenTask(task) },
                     onRun = { viewModel.runTaskNow(task) },
-                    onToggleEnabled = { enabled -> viewModel.saveTask(task.copy(enabled = enabled)) },
+                    onToggleEnabled = { enabled -> viewModel.setTaskEnabled(task, enabled) },
                     onDelete = { pendingDelete = task },
                 )
                 Spacer(Modifier.height(STACK_GAP))

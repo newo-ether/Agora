@@ -230,8 +230,6 @@ internal fun TaskDetailPage(
     val cronValid = isScheduleDraftValid(scheduleEditorMode, cronExpr)
     val isComplete = name.isNotBlank() && prompt.isNotBlank() && cronValid
 
-    fun current() = checkNotNull(editorSession.current(task))
-
     // Save calls onBack directly; only back navigation goes through the unsaved-changes guard.
     val guardedBack = rememberUnsavedChangesBack(
         hasUnsavedChanges = editorSession.hasUnsavedChanges,
@@ -272,7 +270,8 @@ internal fun TaskDetailPage(
             IconButton(
                 enabled = isComplete,
                 onClick = {
-                    viewModel.saveTask(current())
+                    val draft = editorSession.current(task) ?: return@IconButton
+                    viewModel.saveTask(draft, isNew = editorSession.isNew)
                     onBack()
                 },
             ) {
@@ -284,9 +283,11 @@ internal fun TaskDetailPage(
                 label = stringResource(if (isRunning) R.string.task_running else R.string.task_run_now),
                 icon = Icons.Rounded.PlayArrow,
                 onClick = {
+                    val draft = editorSession.current(task) ?: return@AnimatedActionFab
                     viewModel.runTaskNow(
-                        current(),
+                        draft,
                         preservePersistedEnabled = false,
+                        isNew = editorSession.isNew,
                     )
                 },
                 enabled = isComplete && !isRunning,

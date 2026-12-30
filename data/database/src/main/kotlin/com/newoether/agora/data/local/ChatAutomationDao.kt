@@ -42,6 +42,28 @@ interface ChatAutomationDao {
         newProvider: String,
     ): Int
 
+    // Model-reference edits do not take the task execution lock. Never replace their fields
+    // when only the enabled state, next occurrence or execution timestamp is changing.
+    @Query(
+        """
+        UPDATE tasks SET enabled = :enabled, nextRunAt = :nextRunAt,
+                         lastRunAt = COALESCE(:finishedAt, lastRunAt)
+        WHERE id = :id AND createdAt = :createdAt AND enabled = :expectedEnabled
+          AND cronExpr = :cronExpr AND runAt IS :runAt AND nextRunAt = :expectedNextRunAt
+        """
+    )
+    suspend fun updateTaskScheduleIfCurrent(
+        id: String,
+        createdAt: Long,
+        expectedEnabled: Boolean,
+        cronExpr: String,
+        runAt: Long?,
+        expectedNextRunAt: Long,
+        enabled: Boolean,
+        nextRunAt: Long,
+        finishedAt: Long?,
+    ): Int
+
     /** Clock-change CAS: never overwrite a concurrent edit/disable/execution advancement. */
     @Query(
         """

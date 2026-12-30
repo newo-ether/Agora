@@ -25,6 +25,23 @@ class TaskRepository(
 
     suspend fun upsertTask(task: TaskEntity) = chatDao.upsertTask(task)
 
+    internal suspend fun updateTaskScheduleIfCurrent(
+        expected: TaskEntity,
+        enabled: Boolean,
+        nextRunAt: Long,
+        finishedAt: Long? = null,
+    ): Boolean = chatDao.updateTaskScheduleIfCurrent(
+        id = expected.id,
+        createdAt = expected.createdAt,
+        expectedEnabled = expected.enabled,
+        cronExpr = expected.cronExpr,
+        runAt = expected.runAt,
+        expectedNextRunAt = expected.nextRunAt,
+        enabled = enabled,
+        nextRunAt = nextRunAt,
+        finishedAt = finishedAt,
+    ) == 1
+
     suspend fun updateTaskNextRunAtIfUnchanged(
         task: TaskEntity,
         replacementNextRunAt: Long,

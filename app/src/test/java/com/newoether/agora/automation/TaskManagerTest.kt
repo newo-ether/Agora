@@ -33,7 +33,7 @@ class TaskManagerTest {
         var stored = task(prompt = "")
         every { repository.getAllTasks() } returns MutableStateFlow(listOf(stored))
         coEvery { repository.getTask(stored.id) } coAnswers { stored }
-        coEvery { repository.upsertTask(any()) } coAnswers { stored = firstArg() }
+        repository.captureScheduleWrites { stored = it }
         val manager = TaskManager(repository, conversations, engine, backgroundScope)
 
         val result = manager.executeById(stored.id, "execution", stored.nextRunAt)
@@ -90,7 +90,7 @@ class TaskManagerTest {
         var stored = task().copy(enabled = false, nextRunAt = 0L)
         every { repository.getAllTasks() } returns MutableStateFlow(listOf(stored))
         coEvery { repository.getTask(stored.id) } coAnswers { stored }
-        coEvery { repository.upsertTask(any()) } coAnswers { stored = firstArg() }
+        repository.captureScheduleWrites { stored = it }
         coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
         coEvery { conversations.getConversation(any()) } returns null
         coEvery { conversations.upsertConversation(any()) } returns Unit
@@ -101,7 +101,8 @@ class TaskManagerTest {
         manager.runNow(stored.copy(enabled = true))
         runCurrent()
 
-        coVerify(atLeast = 1) { repository.upsertTask(any()) }
+        coVerify(exactly = 0) { repository.upsertTask(any()) }
+        coVerify { repository.updateTaskScheduleIfCurrent(any(), false, 0L, any()) }
         assertFalse(stored.enabled)
     }
 
@@ -113,6 +114,7 @@ class TaskManagerTest {
         var stored = task().copy(enabled = false, nextRunAt = 0L)
         every { repository.getAllTasks() } returns MutableStateFlow(listOf(stored))
         coEvery { repository.getTask(stored.id) } coAnswers { stored }
+        repository.captureScheduleWrites { stored = it }
         coEvery { repository.upsertTask(any()) } coAnswers { stored = firstArg() }
         coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
         coEvery { conversations.getConversation(any()) } returns null
@@ -252,7 +254,7 @@ class TaskManagerTest {
         val engine = mockk<TaskExecutionEngine>()
         var stored = task().copy(nextRunAt = 0L)
         coEvery { repository.getTask(stored.id) } coAnswers { stored }
-        coEvery { repository.upsertTask(any()) } coAnswers { stored = firstArg() }
+        repository.captureScheduleWrites { stored = it }
         coEvery { conversations.recoverConversationRuntime(any(), any()) } returns 0
         coEvery { conversations.getConversation(any()) } returns null
         lateinit var execution: ChatEntity

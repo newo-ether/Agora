@@ -15,6 +15,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+// Manager tests capture the values sent to storage. TaskScheduleOwnershipRoomTest exercises
+// the actual SQL conditions, including independent writes after the read.
+internal fun TaskRepository.captureScheduleWrites(onWrite: (TaskEntity) -> Unit) {
+    coEvery { updateTaskScheduleIfCurrent(any(), any(), any(), any()) } coAnswers {
+        val task = firstArg<TaskEntity>()
+        onWrite(task.copy(enabled = secondArg(), nextRunAt = thirdArg(), lastRunAt = arg<Long?>(3) ?: task.lastRunAt))
+        true
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaskScheduleOwnershipTest {
     private class Fixture(scope: CoroutineScope) {
@@ -38,10 +48,10 @@ class TaskScheduleOwnershipTest {
                 onRead()
                 snapshot
             }
-            coEvery { repository.upsertTask(any()) } coAnswers {
+            repository.captureScheduleWrites { updated ->
                 writeFailure?.let { throw it }
                 writes++
-                saved = firstArg()
+                saved = updated
             }
         }
 

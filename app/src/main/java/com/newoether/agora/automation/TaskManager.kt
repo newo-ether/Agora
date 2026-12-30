@@ -129,43 +129,60 @@ class TaskManager(
 
     suspend fun getTask(id: String): TaskEntity? = taskRepository.getTask(id)
 
-    suspend fun saveTask(task: TaskEntity) {
-        if (task.name.isBlank() || task.prompt.isBlank()) {
-            return
-        }
-        validateTask(task)
-        // Cancel any in-flight execution only when the schedule actually changed, and do it under
-        // the task lock so a running Worker unwinds cleanly before we overwrite its state. Cancelling
-        // before the lock (the old behaviour) killed a mid-flight generation the instant the user
-        // edited anything, even an unrelated field; and reading `previous` outside the lock could
-        // miss a concurrent cron change. The stale-occurrence check in executeById still makes a
-        // queued Worker harmless, but cancelling here also frees the running slot promptly.
-        withTaskLock(task.id) {
-            val previous = taskRepository.getTask(task.id)
-            val scheduleChanged = !task.enabled || !task.hasSchedule() ||
-                (previous != null && (previous.cronExpr != task.cronExpr || previous.runAt != task.runAt))
-            if (scheduleChanged) cancelExecutions(task.id)
-            saveTaskLocked(task)
+    /** The switch edits the visible state only. A stale list row must never replace an editor draft. */
+    suspend fun setTaskEnabled(shown: TaskEntity, enabled: Boolean) {
+        if (shown.enabled == enabled) return
+        withTaskExecution<Unit>(shown.id) {
+            val current = taskRepository.getTask(shown.id) ?: return@withTaskExecution
+            if (current.createdAt != shown.createdAt || current.enabled != shown.enabled) return@withTaskExecution
+            if (current.name.isBlank() || current.prompt.isBlank()) return@withTaskExecution
+            val changed = current.copy(enabled = enabled)
+            validateTask(changed)
+            val updated = taskRepository.updateTaskScheduleIfCurrent(
+                current, enabled, nextRunFor(changed, System.currentTimeMillis()),
+            )
+            // The switch renders the Room projection. A rejected update has no local state to undo.
+            if (updated && (!enabled || !changed.hasSchedule())) cancelExecutions(shown.id)
         }
     }
 
-    private suspend fun saveTaskLocked(task: TaskEntity) {
+    suspend fun saveTask(task: TaskEntity, isNew: Boolean = false) {
+        if (task.name.isBlank() || task.prompt.isBlank()) return
         validateTask(task)
+        withTaskExecution<Unit>(task.id) {
+            val previous = taskRepository.getTask(task.id)
+            if (!canSave(task, previous, isNew)) return@withTaskExecution
+            // A running worker owns this same lock. Compare schedules only after it has settled.
+            if (previous != null && (!task.enabled || !task.hasSchedule() ||
+                    previous.cronExpr != task.cronExpr || previous.runAt != task.runAt)
+            ) cancelExecutions(task.id)
+            saveTaskLocked(task, previous)
+        }
+    }
+
+    private fun canSave(task: TaskEntity, previous: TaskEntity?, isNew: Boolean): Boolean =
+        if (previous == null) isNew else previous.createdAt == task.createdAt
+
+    private fun nextOccurrence(task: TaskEntity, previous: TaskEntity?): Long {
         val now = System.currentTimeMillis()
-        val previous = taskRepository.getTask(task.id)
-        val nextRunAt = when {
+        return when {
             !task.enabled || !task.hasSchedule() -> 0L
             previous != null && previous.enabled && previous.cronExpr == task.cronExpr &&
                 previous.runAt == task.runAt && previous.nextRunAt > now -> previous.nextRunAt
             else -> nextRunFor(task, now)
         }
+    }
+
+    private suspend fun saveTaskLocked(task: TaskEntity, previous: TaskEntity?) {
+        validateTask(task)
         taskRepository.upsertTask(
             task.copy(
                 name = task.name.trim(),
                 prompt = task.prompt.trim(),
                 cronExpr = task.cronExpr.trim(),
                 modelId = task.modelId?.trim()?.takeIf { it.isNotEmpty() },
-                nextRunAt = nextRunAt,
+                nextRunAt = nextOccurrence(task, previous),
+                lastRunAt = if (previous != null) previous.lastRunAt else task.lastRunAt,
             )
         )
     }
@@ -191,8 +208,11 @@ class TaskManager(
             cronExpr = cronExpr.trim(),
             nextRunAt = 0L,
         )
-        saveTask(task)
-        return taskRepository.getTask(task.id) ?: task
+        return withTaskExecution(task.id, waitForImport = false) {
+            check(taskRepository.getTask(task.id) == null) { "Task ID is already in use" }
+            saveTaskLocked(task, previous = null)
+            taskRepository.getTask(task.id) ?: task
+        }
     }
 
     suspend fun listTasksSnapshot(): List<TaskEntity> = taskRepository.getAllTasksSnapshot()
@@ -276,16 +296,28 @@ class TaskManager(
     }
 
     /** Starts one exclusive manual run. A second tap while queued/running is ignored. */
-    fun runNow(task: TaskEntity, preservePersistedEnabled: Boolean = true) {
+    fun runNow(
+        task: TaskEntity,
+        preservePersistedEnabled: Boolean = true,
+        isNew: Boolean = false,
+    ) {
         if (task.name.isBlank() || task.prompt.isBlank() || !reserve(task.id)) return
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
             withTaskExecution<Unit>(task.id) {
                 val current = taskRepository.getTask(task.id)
-                if (current != null && current.createdAt != task.createdAt) return@withTaskExecution
+                if (!canSave(task, current, isNew)) return@withTaskExecution
                 // A list action refers to a saved task. Only the editor can save a new draft.
-                val input = if (preservePersistedEnabled) current ?: return@withTaskExecution else task
-                saveTaskLocked(input)
+                if (preservePersistedEnabled) {
+                    val saved = current ?: return@withTaskExecution
+                    validateTask(saved)
+                    val next = nextOccurrence(saved, saved)
+                    if (next != saved.nextRunAt &&
+                        !taskRepository.updateTaskScheduleIfCurrent(saved, saved.enabled, next)
+                    ) return@withTaskExecution
+                } else {
+                    saveTaskLocked(task, current)
+                }
                 val persisted = taskRepository.getTask(task.id) ?: return@withTaskExecution
                 if (persisted.createdAt != task.createdAt) return@withTaskExecution
                 executeLocked(
@@ -318,7 +350,7 @@ class TaskManager(
                 ?: return@withTaskExecution ExecutionResult.Skipped("Task no longer exists")
             onTaskResolved(task.createdAt)
             if (task.name.isBlank() || task.prompt.isBlank()) {
-                taskRepository.upsertTask(task.copy(enabled = false, nextRunAt = 0L))
+                taskRepository.updateTaskScheduleIfCurrent(task, enabled = false, nextRunAt = 0L)
                 return@withTaskExecution ExecutionResult.Skipped(
                     "Task is incomplete and was disabled", advancesSchedule = true,
                 )
@@ -373,12 +405,10 @@ class TaskManager(
             // A one-shot has no "next": once its instant is behind us the task retires itself, so
             // it can never re-arm (and the editor shows it as un-armed rather than silently idle).
             val retireOneShot = fresh.runAt != null && next <= 0L
-            if (retireOneShot) {
-                taskRepository.upsertTask(fresh.copy(lastRunAt = now, nextRunAt = 0L, enabled = false))
-            } else if (next != fresh.nextRunAt) {
-                taskRepository.upsertTask(fresh.copy(lastRunAt = now, nextRunAt = next))
-            } else if (fresh.lastRunAt != now) {
-                taskRepository.upsertTask(fresh.copy(lastRunAt = now))
+            if (retireOneShot || next != fresh.nextRunAt || fresh.lastRunAt != now) {
+                taskRepository.updateTaskScheduleIfCurrent(
+                    fresh, enabled = fresh.enabled && !retireOneShot, nextRunAt = next, finishedAt = now,
+                )
             }
         }
     }
@@ -387,7 +417,7 @@ class TaskManager(
         val fresh = taskRepository.getTask(taskId) ?: return
         val now = System.currentTimeMillis()
         val next = fresh.nextRunAt.takeIf { it > now } ?: nextRunFor(fresh, now)
-        taskRepository.upsertTask(fresh.copy(lastRunAt = now, nextRunAt = next))
+        taskRepository.updateTaskScheduleIfCurrent(fresh, fresh.enabled, next, finishedAt = now)
     }
 
     private suspend fun executeLocked(

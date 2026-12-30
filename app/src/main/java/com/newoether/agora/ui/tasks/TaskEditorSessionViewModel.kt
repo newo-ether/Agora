@@ -48,8 +48,15 @@ internal class TaskEditorSessionViewModel : ViewModel() {
     val activeTaskSnapshot: TaskEntity?
         get() = baseTask
 
+    fun owns(task: TaskEntity): Boolean =
+        activeTaskId == task.id && baseTask?.createdAt == task.createdAt
+
+    fun observePersisted(task: TaskEntity) {
+        if (isNew && owns(task)) isNew = false
+    }
+
     fun open(task: TaskEntity, isNew: Boolean) {
-        if (activeTaskId == task.id) return
+        if (owns(task)) return
         activeTaskId = task.id
         baseTask = task
         this.isNew = isNew
@@ -97,10 +104,8 @@ internal class TaskEditorSessionViewModel : ViewModel() {
     }
 
     fun current(latestTask: TaskEntity? = null): TaskEntity? {
-        val activeId = activeTaskId ?: return null
-        val source = latestTask?.takeIf { it.id == activeId }
-            ?: baseTask?.takeIf { it.id == activeId }
-            ?: return null
+        val source = latestTask ?: baseTask ?: return null
+        if (!owns(source)) return null
         return source.copy(
             name = name.trim(),
             prompt = prompt,

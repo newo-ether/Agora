@@ -21,13 +21,20 @@ internal fun ChatViewModel.executionSummariesForTask(taskId: String) =
 
 internal suspend fun ChatViewModel.getTask(taskId: String) = taskManager.getTask(taskId)
 
-internal fun ChatViewModel.saveTask(task: TaskEntity) {
-    viewModelScope.launch { taskManager.saveTask(task) }
+internal fun ChatViewModel.setTaskEnabled(shown: TaskEntity, enabled: Boolean) {
+    viewModelScope.launch { taskManager.setTaskEnabled(shown, enabled) }
+}
+
+internal fun ChatViewModel.saveTask(task: TaskEntity, isNew: Boolean) {
+    viewModelScope.launch { taskManager.saveTask(task, isNew) }
 }
 
 internal fun ChatViewModel.deleteTask(task: TaskEntity) {
     viewModelScope.launch { taskManager.deleteTask(task) }
 }
 
-internal fun ChatViewModel.runTaskNow(task: TaskEntity, preservePersistedEnabled: Boolean = true) =
-    taskManager.runNow(task, preservePersistedEnabled)
+internal fun ChatViewModel.runTaskNow(
+    task: TaskEntity,
+    preservePersistedEnabled: Boolean = true,
+    isNew: Boolean = false,
+) = taskManager.runNow(task, preservePersistedEnabled, isNew)
