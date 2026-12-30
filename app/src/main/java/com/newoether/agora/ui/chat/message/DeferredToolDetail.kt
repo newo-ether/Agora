@@ -6,29 +6,45 @@ import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.model.MessageSegment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal val LocalToolDetailLoader = staticCompositionLocalOf<(suspend (MessageSegment) -> MessageSegment)?> { null }
 
 @Composable
 internal fun ToolDetailContent(segment: MessageSegment, onMediaClick: (List<String>, Int) -> Unit) {
     val load = LocalToolDetailLoader.current
-    if (segment.remoteDetailRevision == null || load == null) {
+    if (load == null || segment.toolCallId == null) {
         PresentedToolDetail(segment, onMediaClick)
         return
     }
-    key(segment.toolCallId, segment.remoteDetailRevision) {
+    // A revision invalidates the request, not the sheet. Replacing a long body
+    // with a short preview, even for one measure, clamps its scroll offset to zero.
+    key(load, segment.remoteSegmentId, segment.toolCallId, segment.toolName) {
         var detail by remember { mutableStateOf<MessageSegment?>(null) }
-        var failed by remember { mutableStateOf(false) }
-        var attempt by remember { mutableIntStateOf(0) }
-        LaunchedEffect(attempt) {
-            failed = false
-            try { detail = load(segment) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { failed = true }
+        val revision = segment.remoteDetailRevision
+        if (revision == null) {
+            SideEffect { detail = segment }
+        } else {
+            var failed by remember(revision) { mutableStateOf(false) }
+            var attempt by remember(revision) { mutableIntStateOf(0) }
+            LaunchedEffect(revision, attempt) {
+                failed = false
+                try {
+                    val fresh = load(segment)
+                    currentCoroutineContext().ensureActive()
+                    detail = fresh
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    failed = true
+                }
+            }
+            if (failed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
+            else if (detail == null) LinearProgressIndicator()
         }
-        if (failed) TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.retry)) }
-        else if (detail == null) LinearProgressIndicator()
-        PresentedToolDetail(detail ?: segment, onMediaClick)
+        PresentedToolDetail(if (revision == null) segment else detail ?: segment, onMediaClick)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.remote
 
+import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.ui.chat.message.LocalRemotePlayback
 import com.newoether.agora.ui.chat.message.MarkdownAudioOverlayHost
 import com.newoether.agora.ui.chat.message.rememberRemotePlayback
@@ -400,12 +401,16 @@ internal fun RemoteConversation(
                         } ?: return@AnimatedContent
                         val search = frame.interaction
                         val historyModifier = if (state.isDraft || entering) exitingContent else Modifier
+                        val detailOwner = frame.payloadOwner
+                        val loadDetail = remember<suspend (MessageSegment) -> MessageSegment>(
+                            vm, detailOwner, state.accessOwner,
+                        ) { { segment -> vm.loadToolDetail(detailOwner, segment) } }
                         CompositionLocalProvider(com.newoether.agora.ui.chat.message.LocalToolImageLoader provides frame.loadToolImage,
                             LocalRemotePlayback provides playback,
                             com.newoether.agora.ui.chat.message.LocalRemoteFileLoader provides { file, dir, progress ->
                                 vm.files.load(frame.payloadOwner, file, dir, progress)
                             },
-                            com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides { vm.loadToolDetail(frame.payloadOwner, it) }) {
+                            com.newoether.agora.ui.chat.message.LocalToolDetailLoader provides loadDetail) {
                             MessageList(messages = StableMessageList(frame.rows), allMessages = StableMessageList(frame.messages),
                                 authoritativeMessages = StableMessageList(frame.messages), conversationId = frame.owner,
                                 state = frame.scroll.listState, overscrollEffect = historyOverscroll, onMediaClick = onMediaClick,

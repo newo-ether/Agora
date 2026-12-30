@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -187,6 +188,21 @@ internal fun segmentSheetBackAction(
 
 // Segment detail bottom sheet (custom implementation).
 //
+// Follow growth only while a reader was already at the bottom. Opening,
+// page changes and scrolling back through the output retain their position.
+@Composable
+internal fun FollowRemoteDetailTail(scroll: ScrollState, document: Any) {
+    LaunchedEffect(scroll, document) {
+        var previous = 0
+        snapshotFlow { scroll.maxValue }.collect { end ->
+            if (previous > 0 && end > previous && end < Int.MAX_VALUE &&
+                scroll.value == previous && !scroll.isScrollInProgress
+            ) scroll.scrollTo(end)
+            previous = end
+        }
+    }
+}
+
 // A self-contained draggable bottom sheet with its own finite-state machine
 // (Collapsed / Half / Full) driving an Animatable fraction; the whole gesture +
 // snap + dim subsystem lives here. The stable list-level host decides WHICH
@@ -279,6 +295,9 @@ internal fun SegmentDetailSheet(
                 )
         val sheetState = rememberSmoothBottomSheetState()
 
+        if (LocalToolDetailLoader.current != null && observedStreamingMarkdown && !showSegmentListPage) {
+            FollowRemoteDetailTail(scrollState, message.id to selectedLiveIndex)
+        }
         LaunchedEffect(detailPageIndex) {
             if (detailPageIndex >= 0 && directSelectableTextContent == null) {
                 scrollState.scrollTo(0)
