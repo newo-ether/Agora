@@ -256,6 +256,13 @@ close action instead of holding the alpha-zero surface as a silent black rectang
 paths are promoted to `file://` before ExoPlayer sees them. Media decoding, pager navigation, gestures, payload routing, shared exit
 transitions, and Reduced Motion remain unchanged.
 
+In the shared Android video viewer, only the playing PlayerView requests screen
+wakefulness. This applies to single videos, mixed galleries and Markdown video
+in local and Remote chat, in either orientation and with controls hidden.
+Pause, end, playback suppression, failure, closing and view release drop that
+request. Leave other views' requests, the system timeout, audio playback and
+decorative onboarding loops alone.
+
 ## 12. PDF page rasterization
 
 PDF page rasterization uses the existing framework `PdfRenderer` owner for both selected pages sent

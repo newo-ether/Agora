@@ -125,7 +125,7 @@ fun VideoPlayer(
                     contentReady = true
                     durationMs = player.duration.coerceAtLeast(0)
                 }
-                isPlaying = player.playWhenReady && state == Player.STATE_READY
+                isPlaying = player.isPlaying
             }
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -215,21 +215,7 @@ fun VideoPlayer(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            AndroidView(
-                factory = { ctx ->
-                    (LayoutInflater.from(ctx).inflate(
-                        R.layout.view_texture_video_player,
-                        null,
-                        false,
-                    ) as androidx.media3.ui.PlayerView).apply {
-                        this.player = player
-                    }
-                },
-                update = { view ->
-                    if (view.player !== player) view.player = player
-                },
-                modifier = Modifier.fillMaxSize().alpha(alpha)
-            )
+            VideoSurface(player, isPlaying && !effectiveClosing, alpha)
 
             // PlayerView is an Android view and can consume raw touches, so the tap and long-press
             // handlers live on a transparent layer above it instead of on the parent box.
@@ -336,6 +322,26 @@ fun VideoPlayer(
             }
         }
     }
+}
+
+/** Scope the wake request to the displayed video, including inside a dialog or pager. */
+@Composable
+private fun VideoSurface(player: Player, keepAwake: Boolean, alpha: Float) {
+    AndroidView(
+        factory = { context ->
+            LayoutInflater.from(context).inflate(R.layout.view_texture_video_player, null, false)
+                as androidx.media3.ui.PlayerView
+        },
+        update = { view ->
+            if (view.player !== player) view.player = player
+            view.keepScreenOn = keepAwake
+        },
+        onRelease = { view ->
+            view.keepScreenOn = false
+            view.player = null
+        },
+        modifier = Modifier.fillMaxSize().alpha(alpha),
+    )
 }
 
 /**
