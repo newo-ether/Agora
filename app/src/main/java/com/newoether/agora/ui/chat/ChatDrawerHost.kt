@@ -5,7 +5,6 @@ package com.newoether.agora.ui.chat
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
@@ -27,13 +26,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
@@ -84,8 +87,8 @@ internal class ChatDrawerState internal constructor(
             0f
         }
 
-    val isVisible: Boolean
-        get() = progress > 0f
+    // Back, haptics and drawer search only need the visibility edges of a drag.
+    val isVisible by derivedStateOf { progress > 0f }
 
     val shouldHandleBack: Boolean
         get() = !sideBySide && isVisible
@@ -211,8 +214,10 @@ internal fun ChatDrawerHost(
         if (!drawerEnabled) state.forceClosed(motionPolicy)
     }
 
-    val progress = state.progress
-    LaunchedEffect(progress) { onDrawerProgress(progress) }
+    val reportProgress by rememberUpdatedState(onDrawerProgress)
+    LaunchedEffect(state) {
+        snapshotFlow { state.progress }.collect { reportProgress(it) }
+    }
     val dragState = rememberDraggableState(state::dispatchRawDelta)
     val dragModifier = if (drawerEnabled && !sideBySide) {
         Modifier.draggable(
@@ -233,7 +238,7 @@ internal fun ChatDrawerHost(
                 .fillMaxSize()
                 .then(
                     if (sideBySide) {
-                        Modifier.padding(start = drawerWidth * progress)
+                        Modifier.padding(start = drawerWidth * state.progress)
                     } else {
                         Modifier
                     }
@@ -242,13 +247,13 @@ internal fun ChatDrawerHost(
             content()
         }
 
-        if (!sideBySide && progress > 0f) {
+        if (!sideBySide && state.isVisible) {
             val scrimColor = DrawerDefaults.scrimColor
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .zIndex(1f)
-                    .background(scrimColor.copy(alpha = scrimColor.alpha * progress))
+                    .drawBehind { drawRect(scrimColor.copy(alpha = scrimColor.alpha * state.progress)) }
                     .clickable(
                         interactionSource = scrimInteractionSource,
                         indication = null,

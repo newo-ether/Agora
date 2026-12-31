@@ -71,8 +71,8 @@ internal fun BoxScope.MainSnackbarHost(
     snackbarVersion: Int,
     showRemote: Boolean,
     aboveNavigationBar: Boolean,
-    chatSnackbarOffset: Dp,
-    remoteSnackbarOffset: Dp?,
+    chatSnackbarOffset: State<Dp>,
+    remoteSnackbarOffset: State<Dp?>,
 ) {
     val motionPolicy = LocalAgoraMotionPolicy.current
     val accessibilityManager = LocalAccessibilityManager.current
@@ -81,8 +81,8 @@ internal fun BoxScope.MainSnackbarHost(
     // chat and the Remote conversation float the snackbar above their bottom bar.
     val targetSnackbarPadding = when {
         aboveNavigationBar -> navBarPadding
-        showRemote -> remoteSnackbarOffset ?: navBarPadding
-        else -> chatSnackbarOffset
+        showRemote -> remoteSnackbarOffset.value ?: navBarPadding
+        else -> chatSnackbarOffset.value
     }
     val snackbarBottomPadding by animateDpAsState(
         targetValue = targetSnackbarPadding,

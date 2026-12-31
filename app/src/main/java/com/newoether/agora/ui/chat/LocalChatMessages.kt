@@ -1,12 +1,12 @@
 package com.newoether.agora.ui.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.data.CustomProviderConfig
@@ -20,6 +20,12 @@ import com.newoether.agora.util.gradientBlur
 import com.newoether.agora.viewmodel.ChatViewModel
 import com.newoether.agora.viewmodel.ConversationContextProjection
 
+/** Pass live measurements to layout and drawing without subscribing the row factory to IME frames. */
+internal fun LocalChatInsets.messagePadding(density: Density, selectionSpace: Dp) =
+    MessageListPadding(top = 140.dp) {
+        with(density) { barHeightPx.toDp() + selectionSpace + messageToolsInsetPx.toDp() }
+    }
+
 @Composable
 internal fun LocalChatMessages(
     viewModel: ChatViewModel,
@@ -31,9 +37,8 @@ internal fun LocalChatMessages(
     onFork: (ForkConversationRequest) -> Unit,
     previews: ComposerPreviews,
     onFileContentClick: (String, String) -> Unit,
-    bottomBarHeight: Dp,
+    insets: LocalChatInsets,
     outerSpacerHeightPx: Float,
-    messageToolsInset: Dp,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -91,11 +96,7 @@ internal fun LocalChatMessages(
             timeline = viewport.timeline(currentConversationId),
             viewport = MessageViewport(
                 scrollCoordinator, navigation,
-                bottomBarHeight = bottomBarHeight + shareSelectionBarSpace + messageToolsInset,
-                contentPadding = PaddingValues(
-                    start = 8.dp, end = 8.dp, top = 140.dp,
-                    bottom = bottomBarHeight + shareSelectionBarSpace + messageToolsInset + 8.dp,
-                ),
+                contentPadding = insets.messagePadding(density, shareSelectionBarSpace),
                 follow = streamingFollowAvailability,
                 stickToBottom = stickToBottom && !navigation.seeking,
                 request = animatedScrollRequest?.takeIf { it.conversationId == currentConversationId },
@@ -169,8 +170,9 @@ internal fun LocalChatMessages(
                     blurAtTopDp = if (blurEffectsEnabled) 8f else 0f,
                     blurAtBottomDp = 0f,
                     fadeHeightDp = 40f,
-                    bottomOverlayHeight = bottomBarHeight + with(density) { outerSpacerHeightPx.toDp() } + 12.dp,
-                ),
+                ) {
+                    with(density) { insets.barHeightPx.toDp() + outerSpacerHeightPx.toDp() + 12.dp }
+                },
         )
     }
 }

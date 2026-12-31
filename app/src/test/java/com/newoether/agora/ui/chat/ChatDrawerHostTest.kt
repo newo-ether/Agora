@@ -81,7 +81,7 @@ class ChatDrawerHostTest {
         assertFalse(host.contains("CubicBezierEasing"))
         assertFalse(host.contains("FastOutSlowInEasing"))
         assertFalse(host.contains("DRAWER_EASING"))
-        assertTrue(host.contains(".background(scrimColor.copy(alpha = scrimColor.alpha * progress))"))
+        assertTrue(host.contains(".drawBehind { drawRect(scrimColor.copy(alpha = scrimColor.alpha * state.progress)) }"))
         assertFalse(host.contains(".alpha(progress)"))
         assertTrue(host.contains("val scrimInteractionSource = remember { MutableInteractionSource() }"))
         assertTrue(host.contains("interactionSource = scrimInteractionSource"))

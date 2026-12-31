@@ -157,6 +157,34 @@ class ChatTopBlurTest {
         }
     }
 
+    @Test fun movingComposerUpdatesTheMaskWithoutRecomposingItsContent() {
+        lateinit var view: View
+        val height = mutableIntStateOf(96)
+        var commits = 0
+        compose.setContent {
+            view = LocalView.current
+            Box(Modifier.size(240.dp, 360.dp)
+                .gradientBlur(8f, 0f, 40f) { height.intValue.dp }
+                .drawWithContent { drawRect(Color.White) }) {
+                androidx.compose.runtime.SideEffect { commits++ }
+            }
+        }
+        val baseline = compose.runOnIdle { commits }
+        assertTrue(baseline > 0)
+        for (cover in listOf(96, 144, 96)) {
+            compose.runOnIdle { height.intValue = cover }
+            compose.runOnIdle {
+                val node = RenderNode("moving mask")
+                node.setPosition(0, 0, 240, 360)
+                view.draw(node.beginRecording())
+                node.endRecording()
+                val frame = readFrame(node)
+                assertEquals(124.0, (frame.getPixel(120, 360 - cover + 20) ushr 24).toDouble(), 5.0)
+                assertEquals(baseline, commits)
+            }
+        }
+    }
+
     @Test fun changingContentIsRecordedOnceAtFullSize() {
         lateinit var view: View
         val update = mutableIntStateOf(0)

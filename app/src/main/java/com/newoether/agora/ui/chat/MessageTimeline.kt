@@ -76,33 +76,41 @@ internal class MessageRun(
     val compactActionsEnabled = compactMessageActionsEnabled(isLoading, isStopping, isCompacting)
 }
 
+/** List extent, tail minimum and search center must use the same current obstruction. */
+internal class MessageListPadding(
+    private val top: Dp = 8.dp,
+    val bottomBarHeight: () -> Dp = { 0.dp },
+) : PaddingValues by PaddingValues(8.dp) {
+    override fun calculateTopPadding() = top
+    override fun calculateBottomPadding() = bottomBarHeight() + 8.dp
+}
+
 internal class MessageViewport(
     val scroll: ChatScrollCoordinator,
     val navigation: MessageNavigation? = null,
-    val bottomBarHeight: Dp = 0.dp,
-    val contentPadding: PaddingValues = PaddingValues(8.dp),
+    val contentPadding: MessageListPadding = MessageListPadding(),
     val follow: StreamingTailAvailability = StreamingTailAvailability(false, false),
     val stickToBottom: Boolean = true,
     val request: AnimatedScrollRequest? = null,
 ) {
     fun centerY(density: Density): Float = with(density) {
         val top = 140.dp.toPx()
-        top + (scroll.viewportHeightPx - bottomBarHeight.toPx() - top).coerceAtLeast(0f) / 2f
+        top + (scroll.viewportHeightPx - contentPadding.bottomBarHeight().toPx() - top).coerceAtLeast(0f) / 2f
     }
 
-    fun tailMinHeight(turns: List<MessageListTurn>, density: Density): Dp = with(density) {
-        val anchorKey = messageListTailAnchorKey(turns) ?: return 0.dp
-        if (scroll.viewportHeightPx == 0) return 0.dp
+    fun tailMinHeightPx(turns: List<MessageListTurn>, density: Density): Int = with(density) {
+        val anchorKey = messageListTailAnchorKey(turns) ?: return 0
+        if (scroll.viewportHeightPx == 0) return 0
         calculateTailHolderMinHeightPx(
             turns = turns,
             semanticAnchorKey = anchorKey,
             baseMinimumHeightPx = calculateTailMinHeightPx(
                 viewportHeightPx = scroll.viewportHeightPx,
                 targetTopPx = 140.dp.roundToPx(),
-                bottomObstructionPx = (bottomBarHeight + 8.dp).roundToPx(),
+                bottomObstructionPx = contentPadding.calculateBottomPadding().roundToPx(),
             ),
             messageHeights = scroll.messageHeights,
-        ).toDp()
+        )
     }
 }
 

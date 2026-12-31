@@ -39,6 +39,30 @@ class ChatDrawerContentTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    fun modalDragOnlyCommitsVisibilityConsumersAtTheEdges() {
+        lateinit var drawer: ChatDrawerState
+        val commits = mutableListOf<Boolean>()
+        var reportedProgress = 0f
+        compose.setContent {
+            drawer = rememberChatDrawerState()
+            val coveringChat = drawer.shouldHandleBack
+            androidx.compose.runtime.SideEffect { commits.add(coveringChat) }
+            ChatDrawerHost(
+                state = drawer, preferredWidth = 300.dp, drawerEnabled = true,
+                motionPolicy = AgoraMotionPolicy(reduceMotion = false),
+                onDrawerProgress = { reportedProgress = it },
+                drawerContent = { _, _ -> }, content = {},
+            )
+        }
+        compose.runOnIdle { commits.clear() }
+        for (delta in listOf(30f, 60f, 90f, 120f, -120f, -90f, -60f, -30f)) {
+            compose.runOnIdle { drawer.dispatchRawDelta(delta) }
+            compose.runOnIdle { assertEquals(drawer.progress, reportedProgress, 0.001f) }
+        }
+        assertEquals(listOf(true, false), commits)
+    }
+    @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun openDrawerResizesWhenThePreferredWidthChanges() {
         var preferredWidth by mutableStateOf(360.dp)

@@ -30,6 +30,13 @@ fun Modifier.gradientBlur(
     blurAtBottomDp: Float,
     fadeHeightDp: Float = 0f,
     bottomOverlayHeight: Dp = 0.dp,
+): Modifier = gradientBlur(blurAtTopDp, blurAtBottomDp, fadeHeightDp) { bottomOverlayHeight }
+
+internal fun Modifier.gradientBlur(
+    blurAtTopDp: Float,
+    blurAtBottomDp: Float,
+    fadeHeightDp: Float,
+    bottomOverlayHeight: () -> Dp,
 ): Modifier = composed {
     val density = LocalDensity.current.density
     val maxBlurPx = maxOf(blurAtTopDp, blurAtBottomDp) * density
@@ -112,23 +119,23 @@ internal fun bottomOverlayFadeStops(
  * Fades foreground content through the top edge of a bottom overlay while leaving the real
  * background beneath this layer untouched. The top blend can reuse this isolated layer.
  */
-fun Modifier.verticalBottomOverlayFade(
+private fun Modifier.verticalBottomOverlayFade(
     fadeHeightDp: Float,
-    bottomOverlayHeight: Dp,
-    isolateContent: Boolean = false,
+    bottomOverlayHeight: () -> Dp,
+    isolateContent: Boolean,
 ): Modifier = composed {
     val density = LocalDensity.current.density
     val fadeHeightPx = fadeHeightDp.coerceAtLeast(0f) * density
-    val bottomOverlayHeightPx = bottomOverlayHeight.value.coerceAtLeast(0f) * density
-    val hasFade = fadeHeightPx > 0f && bottomOverlayHeightPx > 0f
-    if (!hasFade && !isolateContent) return@composed this
+    if (fadeHeightPx <= 0f && !isolateContent) return@composed this
 
     val layer = Modifier.graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
     }
-    if (!hasFade) return@composed layer
+    if (fadeHeightPx <= 0f) return@composed layer
 
     layer.drawWithCache {
+        val bottomOverlayHeightPx = bottomOverlayHeight().toPx()
+        if (bottomOverlayHeightPx <= 0f) return@drawWithCache onDrawWithContent { drawContent() }
         val (fadeStart, fadeEnd) = bottomOverlayFadeStops(
             canvasHeightPx = size.height,
             fadeHeightPx = fadeHeightPx,

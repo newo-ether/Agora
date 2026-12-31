@@ -103,7 +103,12 @@ Use `LocalChatViewport` for the coordinator, navigation, hydrated search and
 visible page. `LocalChatFrame` owns body transitions, slots, rail and geometry.
 It has no ViewModel. `LocalChatMessages` and `LocalChatComposer` adapt their
 own slice to the shared list and composer components. The IME listener and
-inset readings remain in `LocalChatViewportEffects`.
+inset readings for scroll effects remain in `LocalChatViewportEffects`.
+Keep frame-by-frame overlay motion out of static message composition. Modal drawer
+visibility consumers track the open and closed edges; the scrim follows the full
+progress and the wide layout still resizes chat. Read snackbar offsets at the
+host and measured message clearance during list measurement. Keep the bottom
+mask tied to the composer, excluding tools and share-selection clearance.
 
 Bind visible, authoritative and complete message collections separately. Keep
 streaming snapshots and appearance subscriptions near the message list.

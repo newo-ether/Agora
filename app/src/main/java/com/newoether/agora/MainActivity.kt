@@ -383,10 +383,10 @@ fun MainNavigation(
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarVersionState = remember { mutableIntStateOf(0) }
     val snackbarVersion by snackbarVersionState
-    var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
+    val chatSnackbarOffset = remember { mutableStateOf(0.dp) }
     // The Remote conversation reports its composer height through the same effect as chat;
     // other Remote pages keep the nav-bar-inset-only placement (null resets on leave).
-    var remoteSnackbarOffset by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
+    val remoteSnackbarOffset = remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
     val focusManager = LocalFocusManager.current
     val openMediaPreview: (List<String>, Int) -> Unit = { urls, index ->
         focusManager.clearFocus()
@@ -440,7 +440,7 @@ fun MainNavigation(
                 session = previews,
                 topLevelPresentation = topLevelPresentation,
                 openMediaPreview = openMediaPreview,
-                onSnackbarOffsetChanged = { chatSnackbarOffset = it },
+                onSnackbarOffsetChanged = { chatSnackbarOffset.value = it },
             )
 
             CompositionLocalProvider(com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput) {
@@ -452,7 +452,7 @@ fun MainNavigation(
                     onExitFinished = { topLevelPresentation.release(TopLevelPresentation.REMOTE) },
                     onMessage = viewModel::emitSnackbar,
                     onMediaClick = openMediaPreview,
-                    onSnackbarOffsetChanged = { remoteSnackbarOffset = it },
+                    onSnackbarOffsetChanged = { remoteSnackbarOffset.value = it },
                 )
             }
 

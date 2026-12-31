@@ -186,8 +186,7 @@ internal fun ChatApp(
                     LocalChatMessages(
                         viewModel, selection, viewport, chatContext.projection, customProviders,
                         thoughtExpandedStates, { pendingForkRequest = it }, previews, onFileContentClick,
-                        with(density) { insets.barHeightPx.toDp() }, composerSpacerAnimation.outerHeightPx,
-                        with(density) { insets.messageToolsInsetPx.toDp() },
+                        insets, composerSpacerAnimation.outerHeightPx,
                     )
                 },
             ) {

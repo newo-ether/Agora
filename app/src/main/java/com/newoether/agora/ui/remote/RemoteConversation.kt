@@ -152,9 +152,10 @@ internal fun RemoteConversation(
                             MessageList(
                                 timeline = frame.timeline,
                                 viewport = MessageViewport(
-                                    frame.scroll, frame.navigation, barHeight + frame.messageInset,
-                                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp,
-                                        top = 140.dp + frame.leadingSpace.dp, bottom = barHeight + frame.messageInset + 8.dp),
+                                    frame.scroll, frame.navigation,
+                                    contentPadding = MessageListPadding(top = 140.dp + frame.leadingSpace.dp) {
+                                        barHeight + frame.messageInset
+                                    },
                                     follow = viewport.follow,
                                     stickToBottom = !state.isDraft && stickToBottom && !navigation.seeking,
                                     request = viewport.request?.takeIf { it.conversationId == frame.owner },

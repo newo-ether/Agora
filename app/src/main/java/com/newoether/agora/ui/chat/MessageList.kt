@@ -35,6 +35,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -147,7 +148,6 @@ internal fun MessageList(
         setStreamingTailFollowMode = ::setStreamingTailFollowMode,
     )
 
-    val tailMinHeight = viewport.tailMinHeight(turns, LocalDensity.current)
     val tailHolderKey = messageListTailHolderKey(turns)
     val highlights = rememberMessageHighlights(
         conversationId, commands, viewport, interaction, turns, { listRootY }, anchors::cancel,
@@ -179,15 +179,15 @@ internal fun MessageList(
                 key = { turn -> branch.visualKey(turn.key) },
                 contentType = { turn -> turn.lazyContentType() },
             ) { turn ->
-                val holdsTailMinimum = turn.key == tailHolderKey
+                // Reserve empty space below short turns without changing the constraints
+                // of a long Markdown column on every composer height update.
+                val tailSpace = if (turn.key == tailHolderKey) Modifier.layout { measurable, constraints ->
+                    val content = measurable.measure(constraints)
+                    val height = calculateTailLayoutHeightPx(viewport.tailMinHeightPx(turns, this), content.height)
+                    layout(content.width, height.coerceAtMost(constraints.maxHeight)) { content.place(0, 0) }
+                } else Modifier
                 Box(modifier = Modifier) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(
-                                min = if (holdsTailMinimum) tailMinHeight else 0.dp,
-                            ),
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth().then(tailSpace)) {
                         turn.messages.forEach { message ->
                             key(branch.visualKey(message.id)) {
                                 MessageListRow(

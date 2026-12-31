@@ -4,17 +4,22 @@ import android.app.Application
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.MessageStatus
 import com.newoether.agora.model.Participant
 import com.newoether.agora.model.StableMessageList
+import com.newoether.agora.util.gradientBlur
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +32,83 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MessageListViewportTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun animatedComposerInsetsChangePaddingWithoutRecomposingTheVisibleMarkdownRow() {
+        val question = ChatMessage(id = "q", text = "Question", participant = Participant.USER)
+        val answer = ChatMessage(
+            id = "a", parentId = question.id, participant = Participant.MODEL,
+            text = (1..32).joinToString("\n\n") { "## Section $it\n\nSome **bold** and `inline code`." },
+        )
+        val rows = listOf(question, answer)
+        var answerReads = 0
+        var commits = 0
+        val insets = LocalChatInsets(mutableFloatStateOf(60f))
+        lateinit var scroll: ChatScrollCoordinator
+        compose.setContent {
+            MaterialTheme {
+                scroll = rememberChatScrollCoordinator("reader", 0)
+                val padding = insets.messagePadding(LocalDensity.current, 0.dp)
+                SideEffect { commits++ }
+                MessageList(
+                    timeline = MessageTimeline("reader", StableMessageList(rows), initialMessage = { id ->
+                        // payload() calls this once per MessageListRow execution, even on a cache hit.
+                        if (id == answer.id) answerReads++
+                        rows.first { it.id == id }
+                    }),
+                    viewport = MessageViewport(scroll, contentPadding = padding),
+                    run = MessageRun(), commands = MessageCommands.Local(), media = MessageMedia(),
+                    modifier = Modifier.size(320.dp, 400.dp).gradientBlur(0f, 0f, 40f) {
+                        insets.barHeightPx.dp + 12.dp
+                    },
+                )
+            }
+        }
+        compose.runOnIdle { scroll.recordViewportHeight(400) }
+        compose.waitUntil(10_000) { (scroll.messageHeights[answer.id] ?: 0) > 400 }
+        compose.runOnIdle { scroll.listState.requestScrollToItem(0, 220) }
+        val baseline = compose.runOnIdle { commits to answerReads }
+        assertTrue(baseline.first > 0 && baseline.second > 0)
+        for (height in listOf(100, 140, 180, 140, 100, 60)) {
+            compose.runOnIdle { insets.barHeightPx = height.toFloat() }
+            compose.runOnIdle {
+                assertEquals(400, scroll.viewportHeightPx)
+                assertEquals(height + 8, scroll.listState.layoutInfo.afterContentPadding)
+                assertEquals(220, scroll.listState.firstVisibleItemScrollOffset)
+            }
+        }
+        assertEquals(baseline, commits to answerReads)
+    }
+    @Test
+    fun shortTailAndSearchCenterFollowTheSameMeasuredClearance() {
+        val question = ChatMessage(id = "q", text = "Hi", participant = Participant.USER)
+        val insets = LocalChatInsets(mutableFloatStateOf(60f))
+        lateinit var viewport: MessageViewport
+        compose.setContent {
+            MaterialTheme {
+                val scroll = rememberChatScrollCoordinator("short", 0)
+                viewport = MessageViewport(scroll, contentPadding = insets.messagePadding(LocalDensity.current, 68.dp))
+                MessageList(
+                    timeline = MessageTimeline("short", StableMessageList(listOf(question)), initialMessage = { question }),
+                    viewport = viewport, modifier = Modifier.size(320.dp, 600.dp),
+                )
+            }
+        }
+        compose.runOnIdle { viewport.scroll.recordViewportHeight(600) }
+        for ((bar, tools) in listOf(60 to 0, 160 to 32, 60 to 0)) {
+            compose.runOnIdle {
+                insets.barHeightPx = bar.toFloat()
+                insets.messageToolsInsetPx = tools.toFloat()
+            }
+            compose.runOnIdle {
+                val layout = viewport.scroll.listState.layoutInfo
+                val clearance = bar + tools + 68
+                assertEquals(clearance + 8, layout.afterContentPadding)
+                assertEquals(600 - 140 - clearance - 8, layout.visibleItemsInfo.first().size)
+                assertEquals((600 + 140 - clearance) / 2f, viewport.centerY(compose.density), 0.01f)
+            }
+        }
+    }
 
     @Test
     fun delayedBodiesAndNewTailActivityPreserveHistoryReader() {
