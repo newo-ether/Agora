@@ -22,6 +22,10 @@ internal class RemoteSubmission(
     private val notify: (RemoteNotice) -> Unit,
     private val settingsConflict: (RemoteState) -> Boolean,
 ) {
+    private val replyWait = RemoteReplyWait(scope, mutableState)
+
+    fun resetPresentation() = replyWait.clear()
+
     fun send() {
         val snapshot = mutableState.value
         if (!visible() || snapshot.controlling || snapshot.controlPending || snapshot.isStopping || snapshot.settingsPending ||
@@ -47,7 +51,8 @@ internal class RemoteSubmission(
                 snapshot.runtime?.isRunning != true && it.nodes.lastOrNull()?.role == "user"
             }?.stub?.id,
             receiptKind = if (snapshot.selectedAdapter.verifiedSource?.usesClaudeMod == true && !snapshot.isDraft) "submitted_observed" else "")
-        mutableState.value = snapshot.copy(attempts = snapshot.attempts + (owner to attempt))
+        replyWait.clear()
+        mutableState.value = mutableState.value.copy(attempts = snapshot.attempts + (owner to attempt))
         fun stillSubmitting(): Boolean {
             val current = mutableState.value.attempts[owner]
             return current?.clientId == attempt.clientId && current.delivery == RemoteDelivery.SUBMITTING &&
@@ -169,7 +174,7 @@ internal class RemoteSubmission(
         }
     }
 
-    fun confirm(owner: String, attempt: RemoteAttempt, receipts: List<RemoteInputReceipt> = emptyList()) {
+    private fun confirm(owner: String, attempt: RemoteAttempt, receipts: List<RemoteInputReceipt>) {
         val snapshot = mutableState.value
         if (snapshot.owner == owner && snapshot.attempts[owner]?.clientId == attempt.clientId) {
             publishPage(snapshot, receipts)
@@ -178,7 +183,8 @@ internal class RemoteSubmission(
 
     /** Publish the projected row, composer and attempt together, even when HTTP and live events race. */
     fun publishPage(snapshot: RemoteState, receipts: List<RemoteInputReceipt>) {
-        mutableState.value = reconcile(snapshot, receipts)
+        val settled = reconcile(snapshot, receipts)
+        mutableState.value = replyWait.project(settled, selectionEpoch())
     }
 
     // Never use the displayed text: another device or the next send can have the same draft.
@@ -218,6 +224,7 @@ internal class RemoteSubmission(
             else -> pending.copy(delivery = RemoteDelivery.ACCEPTED)
         }
         if (target != null && visible() && current.scrollSelection == selectionEpoch()) {
+            replyWait.begin(snapshot, target, next, selectionEpoch())
             scrollRequests.requestAbsoluteBottomAfter(owner, target)
         }
         val updated = snapshot.copy(attempts = snapshot.attempts + (owner to next))

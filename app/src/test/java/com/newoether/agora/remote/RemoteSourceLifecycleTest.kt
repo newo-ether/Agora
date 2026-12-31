@@ -70,15 +70,15 @@ class RemoteSourceLifecycleTest {
         assertEquals(RemoteDelivery.ACCEPTED, accepted.delivery)
         mutable.value = mutable.value.copy(session = mutable.value.session!!.copy(
             access = mutable.value.session!!.access!!.copy(binding = "active-turn-binding")))
-        submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId, "wrong-turn", "user")))
+        submission.publishPage(mutable.value, listOf(RemoteInputReceipt(accepted.clientId, "wrong-turn", "user")))
         assertEquals(accepted, mutable.value.attempts[owner])
         val admitted = mutable.value
         mutable.value = admitted.copy(adapterSelections = mapOf("device" to cli.id))
-        submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
+        submission.publishPage(mutable.value, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
         assertEquals(accepted, mutable.value.attempts[owner])
         assertEquals("hello", mutable.value.drafts[owner])
         mutable.value = admitted
-        submission.confirm(owner, accepted, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
+        submission.publishPage(mutable.value, listOf(RemoteInputReceipt(accepted.clientId, "native-turn", "user")))
         assertEquals(RemoteDelivery.ACCEPTED, mutable.value.attempts[owner]?.delivery)
         assertEquals("hello", mutable.value.drafts[owner])
         val nodes = listOf(RemoteMessageNode("user", "native-turn", null, "user", 1, "r", 5))

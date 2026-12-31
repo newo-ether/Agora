@@ -233,17 +233,24 @@ internal fun RemoteRuntime?.waitingForRemoteAnswer(turn: String, prior: ChatMess
     this?.isRunning == true && !compacting && question == null &&
         turn.isNotBlank() && activeTurnId == turn && prior?.participant == Participant.USER
 
+internal fun ChatMessage.pendingRemoteReply(turn: String?, model: String?) = ChatMessage(
+    id = "remote-active-" + (turn ?: "input-$id"), parentId = id, text = "", participant = Participant.MODEL,
+    timestamp = timestamp, modelName = model, runId = turn,
+    status = MessageStatus.SENDING, displayPageId = displayPageId,
+)
+
 // Body and topology have different evidence for admitting a live turn. Once admitted,
 // both project the same tail without reviving a failure or inventing a user bubble.
 internal fun ChatMessage.remoteProgress(runtime: RemoteRuntime, activity: String?): ChatMessage? {
-    val turn = runtime.activeTurnId ?: return null
-    if (!runtime.isRunning || runId != turn || status == MessageStatus.ERROR || status == MessageStatus.STOPPED) return null
-    if (participant == Participant.USER) return ChatMessage(
-        id = "remote-active-$turn", parentId = id, text = "", participant = Participant.MODEL,
-        timestamp = timestamp, modelName = runtime.model, runId = turn,
-        status = MessageStatus.SENDING, displayPageId = displayPageId,
-    )
-    if (participant != Participant.MODEL) return null
+    val turn = runtime.activeTurnId?.takeIf { it.isNotBlank() } ?: return null
+    if (!runtime.isRunning || status == MessageStatus.ERROR || status == MessageStatus.STOPPED) return null
+    if (participant == Participant.USER) {
+        // Claude Mod publishes the input UUID separately from the engine turn.
+        // The acknowledgement admits presentation only. Never retag the native user.
+        if (runId != turn && !(runId.isNullOrBlank() && runtime.activeTurnHasUserMessage)) return null
+        return pendingRemoteReply(turn, runtime.model)
+    }
+    if (participant != Participant.MODEL || runId != turn) return null
     val progress = when (activity) {
         "thought" -> MessageStatus.THINKING
         "tool" -> MessageStatus.TOOL_CALLING

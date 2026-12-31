@@ -256,6 +256,7 @@ internal class RemoteViewModel(
         refresh()
     }
     private fun resetPresentation() {
+        submission.resetPresentation()
         scrollRequests.clear()
         regenerationTransitions.abortCurrent()
         branchSwitches.abortCurrent()

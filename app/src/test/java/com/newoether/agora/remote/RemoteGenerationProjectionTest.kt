@@ -8,6 +8,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteGenerationProjectionTest {
+    @Test fun claudeCodeCanReportAnActiveInputWithoutPuttingATurnOnTheUserRow() {
+        val input = answer.copy(id = "native-user", role = "user", turnId = "")
+        val page = bodyPage(listOf(input), null, emptyList())
+        val active = RemoteRuntime("active", "engine-turn", activeTurnHasUserMessage = true)
+        val rows = projectRemoteTopology(page.nodes, active).map { it.stub }
+        assertEquals(listOf(input.id, "remote-active-engine-turn"), rows.map { it.id })
+        assertEquals(input.id, rows.last().parentId)
+        assertEquals("", rows.first().runId)
+        assertEquals(rows.map { it.id }, projectRemoteMessages(listOf(input), active, "claude-code").map { it.id })
+        assertEquals(1, projectRemoteTopology(page.nodes, active.copy(activeTurnHasUserMessage = false)).size)
+        assertEquals(1, projectRemoteTopology(page.nodes.map { it.copy(turnId = "older") }, active).size)
+    }
+
     @Test fun allSourcesKeepOneActiveRowBeforeAndAfterFirstOutput() {
         for (source in RemoteSource.entries) {
             assertProgress("turn", source)
