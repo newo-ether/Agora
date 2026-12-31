@@ -1099,8 +1099,12 @@ text, addresses, passwords or raw session identifiers in interaction notificatio
 
 Resolve notification taps against the saved device and a freshly verified source and native
 account. Discard stale navigation after a manual switch. Obtain normal session grants on
-open. A notification confers no control authority. Completion notices are separate and still
-follow previously observed active turns. Test with an isolated seeded gateway using
+open. A notification confers no control authority. The service also watches completion
+without constructing Remote UI. Use scoped, bounded session metadata for discovered live
+sources, independent of the selected device and conversation. Only an observed active
+turn and a later matching completion may alert. Ignore historical completions, silent
+turns, open requests and the presented chat. No history body read, control, or native
+read-state mutation is needed. Test with an isolated seeded gateway using
 `FiloInteractionLiveTest` for question, approval and clear, plus platform and settings tests.
 
 ## Related conversations

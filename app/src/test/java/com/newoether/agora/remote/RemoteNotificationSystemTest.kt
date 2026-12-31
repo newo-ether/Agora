@@ -94,6 +94,83 @@ class RemoteNotificationSystemTest {
         }
     }
 
+    @Test fun monitorDiscoversAndFinishesATurnWithoutOpeningRemote() = kotlinx.coroutines.test.runTest {
+        shadowOf(manager).setNotificationsEnabled(true)
+        val driver = Robolectric.buildService(RemoteNotificationService::class.java).create()
+        val base = mockk<FiloClient>()
+        val scoped = mockk<FiloClient>()
+        val address = "http://fixture.invalid:7435/"
+        val source = RemoteInteractionSource("agora-desktop", "native", emptyList())
+        val target = alertTarget(address, source.id, source.nativeScopeId, "chat")
+        every { base.address } returns address
+        coEvery { base.interactions() } returns RemoteInteractionFeed(listOf(source))
+        every { base.scoped(RemoteAccessPath(source.id, nativeScopeId = "native")) } returns scoped
+        val access = RemoteSessionAccess("native", "canonical", "binding", RemoteCapabilities(history = true, live = true))
+        val row = RemoteSession("chat", "Test", "", 1L, access = access)
+        var status = RemoteSessionStatus("chat", "active", activeTurnId = "turn", completedTurnId = "past")
+        coEvery { scoped.sessions(any()) } coAnswers { RemoteSessionPage(listOf(row), null, listOf(status)) }
+        val ledger = RemoteAlertPublisher(context).ledger { "Desktop" }
+        val job = launch { driver.get().monitor(base, ledger, Semaphore(1)) { true } }
+        fun completions() = manager.activeNotifications.filter { it.id == COMPLETED_ID }
+        try {
+            delay(100)
+            assertTrue(completions().isEmpty())
+            status = RemoteSessionStatus("chat", "idle", completedTurnId = "turn")
+            delay(5_000)
+            assertEquals(listOf(target), completions().map { it.tag })
+            manager.cancel(target, COMPLETED_ID)
+            delay(5_000)
+            assertTrue(completions().isEmpty())
+        } finally {
+            job.cancelAndJoin()
+            driver.destroy()
+        }
+    }
+
+    @Test fun completionRequiresCurrentScopeAndPairingAndDoesNotRepeatViewedOrPendingTurns() =
+        kotlinx.coroutines.test.runTest {
+            shadowOf(manager).setNotificationsEnabled(true)
+            val base = mockk<FiloClient>()
+            val scoped = mockk<FiloClient>()
+            val address = "http://fixture.invalid:7435/"
+            val source = RemoteInteractionSource("agora-desktop", "native", emptyList())
+            every { base.address } returns address
+            every { base.scoped(any()) } returns scoped
+            var eligible = true
+            val turns = RemoteTurnNotifications(context, base, Semaphore(1)) { eligible }
+            val access = RemoteSessionAccess("native", "canonical", "binding", RemoteCapabilities(history = true, live = true))
+            val row = RemoteSession("chat", "Test", "", 1L, access = access)
+            val target = alertTarget(address, source.id, "native", row.id)
+            val running = RemoteSessionStatus(row.id, "active", activeTurnId = "turn")
+            val done = RemoteSessionStatus(row.id, "idle", completedTurnId = "turn")
+            var response = done
+            var revoke = false
+            coEvery { scoped.sessions(any()) } coAnswers {
+                if (revoke) eligible = false
+                RemoteSessionPage(listOf(row), null, listOf(response))
+            }
+            suspend fun sample(entry: RemoteInteractionSource = source) {
+                turns.refresh(RemoteInteractionFeed(listOf(entry)))
+                delay(1)
+                assertTrue(manager.activeNotifications.none { it.id == COMPLETED_ID })
+            }
+            turns.presented(target, running)
+            turns.presented(target, done)
+            sample()
+            turns.presented(target, running)
+            sample(source.copy(pending = listOf(RemotePendingAlert(row.id, "prompt"))))
+            sample()
+            turns.presented(target, running)
+            sample(source.copy(nativeScopeId = "other"))
+            sample()
+            response = running
+            sample()
+            response = done
+            revoke = true
+            sample()
+            turns.clear()
+        }
+
     @Test fun pairedMonitoringUsesASilentServiceAndAnExplicitPauseAction() {
         val driver = Robolectric.buildService(RemoteNotificationService::class.java).create()
         try {

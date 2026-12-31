@@ -21,14 +21,20 @@ private const val EXTRA_EVENT = "com.newoether.agora.remote.event"
 
 /** Only the actually presented Remote conversation should suppress its own notification. */
 internal object PresentedRemote {
-    private val visible = MutableStateFlow<Pair<Any, String?>?>(null)
-    val target get() = visible.value?.second
-    fun show(owner: Any, target: String?) { visible.value = owner to target }
+    private data class Visit(val owner: Any, val target: String?, val status: RemoteSessionStatus?)
+    private val visible = MutableStateFlow<Visit?>(null)
+    val target get() = visible.value?.target
+    fun show(owner: Any, turn: Pair<String, RemoteSessionStatus?>?) {
+        visible.value = Visit(owner, turn?.first, turn?.second)
+    }
     fun hide(owner: Any) {
         val current = visible.value
-        if (current?.first === owner) visible.compareAndSet(current, null)
+        if (current?.owner === owner) visible.compareAndSet(current, null)
     }
-    suspend fun observe(onChange: (String?) -> Unit) { visible.collect { onChange(it?.second) } }
+    suspend fun observe(onChange: (String?) -> Unit) { visible.collect { onChange(it?.target) } }
+    suspend fun observeTurns(onTurn: (String, RemoteSessionStatus) -> Unit) {
+        visible.collect { if (it?.target != null && it.status != null) onTurn(it.target, it.status) }
+    }
 }
 
 internal fun remoteIntent(context: Context, target: String): PendingIntent {

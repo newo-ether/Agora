@@ -95,6 +95,7 @@ private suspend fun RemoteConnectionStore.paired(): List<RemoteConnection> = try
 internal class RemoteNotificationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var listener: Job? = null
+    private val catalogSlots = Semaphore(4)
     private val pauseUri = Uri.fromParts("agora-monitor", UUID.randomUUID().toString(), null)
     private var pausing = false
 
@@ -200,6 +201,20 @@ internal class RemoteNotificationService : Service() {
     internal suspend fun monitor(
         client: FiloClient, ledger: RemoteAlertLedger, slots: Semaphore, current: () -> Boolean,
     ) {
+        val turns = RemoteTurnNotifications(this, client, catalogSlots, current)
+        val visit = CoroutineScope(currentCoroutineContext()).launch { PresentedRemote.observeTurns(turns::presented) }
+        try {
+            poll(client, ledger, slots, turns, current)
+        } finally {
+            visit.cancel()
+            turns.clear()
+        }
+    }
+
+    private suspend fun poll(
+        client: FiloClient, ledger: RemoteAlertLedger, slots: Semaphore, turns: RemoteTurnNotifications,
+        current: () -> Boolean,
+    ) {
         val reader = RemoteInteractionReader(client)
         var retry = 5_000L
         while (currentCoroutineContext().isActive && current()) {
@@ -217,6 +232,7 @@ internal class RemoteNotificationService : Service() {
                     return
                 }
                 ledger.apply(client.address, feed, PresentedRemote.target)
+                turns.refresh(feed)
                 retry = 5_000L
                 delay(reader.intervalMs)
             } catch (cancelled: CancellationException) {
@@ -226,6 +242,7 @@ internal class RemoteNotificationService : Service() {
                 currentCoroutineContext().ensureActive()
                 if (!current()) return
                 if (e is FiloHttpException && e.status in setOf(401, 403)) {
+                    turns.clear()
                     ledger.apply(client.address, RemoteInteractionFeed(emptyList()), null)
                 }
                 delay(retry)

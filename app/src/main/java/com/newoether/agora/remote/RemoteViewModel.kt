@@ -19,7 +19,6 @@ internal class RemoteViewModel(
     projectionDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     attachmentStore: RemoteAttachmentStore? = null,
     modelCatalogStore: RemoteModelCatalogStore? = null,
-    notifications: RemoteTurnNotifications? = null,
     formatRetry: (RemoteRetry) -> String? = { null },
     createClient: (String, String) -> FiloClient = { address, token -> FiloClient(address, token) },
 ) : ViewModel() {
@@ -255,18 +254,6 @@ internal class RemoteViewModel(
         mutableState.value = state.value.copy(session = session, nodes = emptyList(), messageGroups = emptyList(), historyCursor = null, queued = emptyList(), failure = null, runtime = null, presentation = state.value.presentation.copy(model = null), composerFocusOwner = null,
             draftSessionId = null, draftSettings = RemoteSettings())
         refresh()
-    }
-    init {
-        notifications?.watch(viewModelScope, { state.value }, { lifetime.visible }, routes::clientFor) { statuses ->
-            val snapshot = state.value
-            val merged = snapshot.sessionStatuses.toMutableMap()
-            for (item in statuses) {
-                if (lifetime.visible && snapshot.session?.id == item.id) continue
-                val key = snapshot.sessionKey(item.id)
-                merged[key] = reconcileRemoteSessionStatus(merged[key], item)
-            }
-            mutableState.value = snapshot.copy(sessionStatuses = merged)
-        }
     }
     private fun resetPresentation() {
         scrollRequests.clear()

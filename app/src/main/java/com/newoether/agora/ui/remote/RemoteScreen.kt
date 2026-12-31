@@ -94,9 +94,6 @@ internal fun RemoteOverlay(
         RemoteViewModel((context as com.newoether.agora.AgoraApplication).requireContainer().remoteConnections,
             com.newoether.agora.tool.ToolImageStore(context, imageDirectory, prepareForModel = false),
             com.newoether.agora.remote.RemoteImageCache(imageDirectory),
-            notifications = com.newoether.agora.remote.RemoteTurnNotifications(context) {
-                settings.notifications.options.value.remote
-            },
             formatRetry = { retry ->
                 if (retry.maximum == com.newoether.agora.api.GenerationRetries.UNLIMITED)
                     context.getString(R.string.gen_retry_unbounded_attempt, retry.attempt)
@@ -131,7 +128,9 @@ internal fun RemoteOverlay(
             val owner = Any()
             try {
                 remote.state.map { snapshot ->
-                    snapshot.session?.takeIf { snapshot.runtime != null }?.let { snapshot.notificationTarget(it.id) }
+                    snapshot.session?.takeIf { snapshot.runtime != null }?.let {
+                        snapshot.notificationTarget(it.id) to snapshot.sessionStatuses[snapshot.sessionKey(it.id)]
+                    }
                 }.distinctUntilChanged().collect { PresentedRemote.show(owner, it) }
             } finally {
                 PresentedRemote.hide(owner)

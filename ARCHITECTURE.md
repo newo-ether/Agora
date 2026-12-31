@@ -362,6 +362,9 @@ Haptics follow interaction meaning:
 
 ### Main chat and Remote
 
+RemoteNotificationService owns interaction and completion alerts for paired devices
+from ordinary app resume. Remote screen visibility suppresses its own alerts.
+
 For Remote sibling selection and message deletion, RemoteBranchSwitch ties a
 single request to the mounted ChatSwitchingOverlay. RemoteControl revalidates
 the grant after opacity is acknowledged. The verified path supplies a display
