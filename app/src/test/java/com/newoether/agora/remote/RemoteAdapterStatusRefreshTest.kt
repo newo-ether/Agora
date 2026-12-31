@@ -98,6 +98,20 @@ internal class RemoteAdapterStatusRefreshTest : RemoteViewModelFixture() {
         }
     }
 
+    @Test fun pullThatRemovesTheSelectedSourceDoesNotBindAnUnavailableReader() = runTest(dispatcher) {
+        val vm = open()
+        vm.selectAdapter(cli.id)
+        runCurrent()
+        advertised = listOf(desktop)
+        vm.refreshNow()
+        runCurrent()
+        assertEquals(cli.id, vm.state.value.selectedAdapter.id)
+        assertEquals("unavailable", vm.state.value.selectedAdapter.state)
+        assertTrue(vm.state.value.sessions.isEmpty())
+        assertFalse(vm.state.value.loading)
+        vm.setVisible(false)
+    }
+
     @Test fun failedInfoRefreshKeepsTheLastKnownAdapterState() = runTest(dispatcher) {
         val vm = open()
         advertised = listOf(desktop, cli.copy(state = "disconnected"))
