@@ -81,8 +81,8 @@ internal class ChatScrollCoordinator internal constructor(
     val viewportHeightPx: Int
         get() = viewportHeightState.intValue
     fun recordViewportHeight(heightPx: Int) { viewportHeightState.intValue = heightPx }
-    fun recordMessageHydrated(conversationId: String?, messageId: String) {
-        hydrationRegistry.record(conversationId, messageId)
+    fun recordMessageHydration(conversationId: String?, messageId: String, ready: Boolean) {
+        hydrationRegistry.record(conversationId, messageId, ready)
     }
     fun setComposerInputFocused(focused: Boolean) {
         if (composerInputFocusedState.value != focused) {
@@ -646,6 +646,7 @@ internal class ChatScrollCoordinator internal constructor(
         targetMessageId: String?,
     ): Boolean = settleCoveredTransition(
         messages, targetMessageId, scrollToTarget = targetMessageId != null, scrollToAbsoluteBottom = false,
+        requireTargetPayload = true,
     )
 
     private suspend fun settleCoveredTransition(
@@ -653,6 +654,7 @@ internal class ChatScrollCoordinator internal constructor(
         targetMessageId: String?,
         scrollToTarget: Boolean,
         scrollToAbsoluteBottom: Boolean,
+        requireTargetPayload: Boolean = false,
     ): Boolean = withTimeoutOrNull(SCROLL_SETTLE_TIMEOUT_MS) {
         val stability = CoveredLayoutStabilityTracker(STABLE_LAYOUT_SAMPLES)
         while (true) {
@@ -749,6 +751,13 @@ internal class ChatScrollCoordinator internal constructor(
                 continue
             }
 
+            // Remote can measure placeholders before their bodies arrive. Visit the
+            // turn first so lazy composition can start both targeted reads.
+            if (requireTargetPayload && (!hydrationRegistry.isHydrated(target.id) ||
+                    requestedTarget != null && !hydrationRegistry.isHydrated(requestedTarget.id))) {
+                stability.reset()
+                continue
+            }
             val requestedTargetHeight = requestedTarget?.let { messageHeights[it.id] }
             val measuredHeight = messageHeights[target.id]
             if (targetInfo == null || measuredHeight == null || measuredHeight <= 0 ||

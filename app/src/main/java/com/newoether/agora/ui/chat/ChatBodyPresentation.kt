@@ -23,8 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -188,6 +190,7 @@ internal fun ChatSwitchingOverlay(
     appearance: MutableTransitionState<Boolean> = remember {
         MutableTransitionState(isSwitching && !isTransitioningToNewChat && !animateInitialAppearance)
     },
+    onOpaque: (() -> Unit)? = null,
 ) {
     val visible = isSwitching && !isTransitioningToNewChat
     SideEffect { appearance.targetState = visible }
@@ -196,6 +199,13 @@ internal fun ChatSwitchingOverlay(
         enter = fadeIn(animationSpec = tween(200)),
         exit = fadeOut(animationSpec = tween(200))
     ) {
+        if (onOpaque != null && visible && appearance.currentState && appearance.isIdle) {
+            // A fast native receipt must not replace rows in the frame completing entry.
+            LaunchedEffect(onOpaque) {
+                withFrameNanos { }
+                onOpaque()
+            }
+        }
         // The background covers the whole body; the indicator centers in the visible range between
         // the top bar and the bottom bar, whose measured height follows the IME like the welcome.
         Box(

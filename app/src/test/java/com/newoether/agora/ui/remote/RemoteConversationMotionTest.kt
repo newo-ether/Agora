@@ -9,9 +9,14 @@ import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.remote.*
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -211,7 +216,70 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         row.assertDoesNotExist()
     }
 
-    @Test fun agoraChildShowsTerminalActionsAndSwitchesSiblingsUnderOneCover() {
+    @Test fun desktopUserArrowCoversEvenAnImmediateNativeReply() {
+        val source = RemoteSource.AGORA
+        val caps = RemoteCapabilities(history = true, live = true, controls = RemoteControls(messageActions = true))
+        val adapter = RemoteAdapter(source.id, source.family, source.origin, "connected",
+            nativeScopeId = "scope", capabilities = caps)
+        val session = RemoteSession("root", "Chat", "", 0,
+            access = RemoteSessionAccess("scope", "canonical", "binding", caps))
+        fun input(id: String, index: Int): RemoteMessageGroup {
+            val row = history(id).single().stub
+            val grant = RemoteMessageActions(id, "rev-$id", edit = true, branchCount = 2, branchIndex = index)
+            return RemoteMessageGroup(row, listOf(RemoteMessageNode(id, id, null, "user", 1, "rev-$id",
+                row.text.length, nativeId = id, actions = grant)))
+        }
+        val old = input("old", 0)
+        val next = input("selected", 1)
+        val prefix = history("earlier")
+        val suffix = (1..18).flatMap { history("later-$it") }
+        state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
+            adapterSelections = mapOf("device" to adapter.id), session = session, draftSessionId = null,
+            hydrationEnabled = true, runtime = RemoteRuntime("idle"), messageGroups = prefix + old, nodes = old.nodes)
+        val client = mockk<FiloClient>()
+        val scope = MainScope()
+        val controls = RemoteControl(scope, vmState, { client }, { _, _ -> true }, { false }, { 1L }, { null })
+        val grant = requireNotNull(old.actionGrant())
+        coEvery { client.messageAction("root", grant, "next", null) } returns
+            RemoteMessageActionReceipt(true, targetMessageId = "selected")
+        every { vm.messageAction(state.accessOwner!!, "old", grant, "next", null, any()) } answers {
+            controls.messageAction(firstArg(), secondArg(), thirdArg(), arg(3), null, refresh = {
+                vmState.value = vmState.value.copy(messageGroups = prefix + next + suffix, nodes = next.nodes)
+            }, open = { error("Unexpected navigation") }, done = arg(5))
+        }
+        try {
+            show(withNavigation = true, switches = controls.branches)
+            compose.mainClock.advanceTimeBy(1000)
+            compose.mainClock.autoAdvance = false
+            val cover = compose.onNode(SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+            cover.assertDoesNotExist()
+            compose.onNode(hasAnySibling(hasText("1 / 2")) and hasClickAction() and isEnabled()).performClick()
+            compose.mainClock.advanceTimeBy(128)
+            val identity = cover.assertIsDisplayed().assertWidthIsEqualTo(48.dp).fetchSemanticsNode().id
+            coVerify(exactly = 0) { client.messageAction(any(), any(), any(), any()) }
+            compose.mainClock.advanceTimeBy(176)
+            assertEquals(identity, cover.fetchSemanticsNode().id)
+            coVerify(exactly = 1) { client.messageAction("root", grant, "next", null) }
+            compose.mainClock.advanceTimeBy(900)
+            cover.assertDoesNotExist()
+            compose.onNodeWithText("2 / 2").assertIsDisplayed()
+            val top = compose.onNodeWithText("Message selected", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            assertTrue("User branch top: $top", top in 140f..200f)
+            assertEquals(null, controls.branches.request.value)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun agoraChildShowsTerminalActionsAndSwitchesSiblingsUnderOneCover() =
+        checkSiblingCover(childSession = true)
+
+    @Test fun desktopPreviousWaitsForTheBodyAndReturnsToTheQuestionWithoutAReceiptAnchor() =
+        checkSiblingCover(childSession = false)
+
+    private fun checkSiblingCover(childSession: Boolean) {
+        val direction = if (childSession) "next" else "previous"
+        val index = if (childSession) 0 else 1
         val source = RemoteSource.AGORA
         val caps = RemoteCapabilities(history = true, live = true, idleSend = true,
             controls = RemoteControls(messageActions = true))
@@ -220,7 +288,7 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         val parent = RemoteSession("root", "Task", "", 0)
         val child = RemoteSession("child", "Agent", "", 0, parentId = parent.id, returnTo = parent,
             access = RemoteSessionAccess("scope", "canonical", "binding", caps))
-        val question = history("question")
+        val question = history("prefix") + history("question")
         fun answer(id: String, index: Int): RemoteMessageGroup {
             val grant = RemoteMessageActions(id, "rev-$id", regenerate = true, fork = true,
                 delete = true, branchCount = 2, branchIndex = index)
@@ -231,18 +299,23 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
             return RemoteMessageGroup(row, listOf(RemoteMessageNode(id, id, null, "assistant", 2, "rev-$id",
                 row.text.length, nativeId = id, actions = grant)))
         }
-        val old = answer("first", 0)
-        val sibling = answer("second", 1)
+        val old = answer("first", index)
+        val loaded = answer("second", 1 - index)
+        val sibling = loaded.copy(stub = loaded.stub.copy(text = ""))
+        val payload = MutableStateFlow<ChatMessage?>(null)
+        every { vm.observeMessage(any(), "second") } returns payload
+        every { vm.cachedMessage(any(), "second") } answers { payload.value }
         val descendants = (1..18).flatMap { history("descendant-$it") }
         state = state.copy(devices = state.devices.map { it.copy(adapters = listOf(adapter), multiAdapter = true) },
-            adapterSelections = mapOf("device" to adapter.id), session = child, draftSessionId = null,
+            adapterSelections = mapOf("device" to adapter.id), draftSessionId = null,
+            session = if (childSession) child else parent.copy(access = child.access),
             hydrationEnabled = true, runtime = RemoteRuntime("idle"), messageGroups = question + old, nodes = old.nodes)
         val access = requireNotNull(state.accessOwner)
         val actions = mutableListOf<String>()
         every { vm.messageAction(access, "first", old.actionGrant()!!, any(), null, any()) } answers {
             val action = arg<String>(3)
             actions += action
-            if (action == "next") branches.begin(state.owner!!)
+            if (action == direction) branches.begin(state.owner!!)
             true
         }
         show()
@@ -258,8 +331,8 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         val ring = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
         val cover = compose.onNode(ring)
         cover.assertDoesNotExist()
-        compose.onNode(hasAnySibling(hasText("1 / 2")) and hasClickAction() and isEnabled()).performClick()
-        assertEquals(listOf("regenerate", "next"), actions)
+        compose.onNode(hasAnySibling(hasText("${index + 1} / 2")) and hasClickAction() and isEnabled()).performClick()
+        assertEquals(listOf("regenerate", direction), actions)
         val request = requireNotNull(branches.request.value)
         change(state, 80)
         val identity = cover.assertWidthIsEqualTo(48.dp).fetchSemanticsNode().id
@@ -271,14 +344,22 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         }
         assertEquals(identity, cover.fetchSemanticsNode().id)
         val next = state.copy(messageGroups = question + sibling + descendants, nodes = sibling.nodes)
-        branches.expect(request.id, "second")
-        runBlocking { branches.awaitSelection(MutableStateFlow(next), request, access, "first") }
-        change(next, 64)
+        branches.expect(request.id, "second".takeIf { childSession })
+        runBlocking {
+            branches.awaitSelection(MutableStateFlow(next), request, state, "first", old.actionGrant()!!, direction)
+        }
+        assertEquals("second", branches.request.value?.targetMessageId)
+        // A measured skeleton must not release the cover while the payload is in flight.
+        change(next, 560)
         assertEquals(identity, cover.fetchSemanticsNode().id)
+        payload.value = loaded.stub
         change(state, 820)
         cover.assertDoesNotExist()
         assertEquals(null, branches.request.value)
-        compose.onNodeWithText("2 / 2").assertIsDisplayed()
+        compose.onNodeWithText("${2 - index} / 2").assertIsDisplayed()
+        val questionTop = compose.onNodeWithText("Message question", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Question top: $questionTop", questionTop in 140f..200f)
         compose.onNodeWithText("Reply second", useUnmergedTree = true).assertIsDisplayed()
     }
 

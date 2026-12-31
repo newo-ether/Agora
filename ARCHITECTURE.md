@@ -362,6 +362,12 @@ Haptics follow interaction meaning:
 
 ### Main chat and Remote
 
+For Remote sibling selection and message deletion, RemoteBranchSwitch ties a
+single request to the mounted ChatSwitchingOverlay. RemoteControl revalidates
+the grant after opacity is acknowledged. The verified path supplies a display
+target to ChatScrollCoordinator, which waits for the target bodies and layout
+before release. Session opening still owns bottom positioning.
+
 RemotePresentation keeps the last model label and a bounded in-memory list of
 conversation tool previews. Only admitted history updates populate these fields.
 Rendering a preview grants no control or navigation. See [Remote sessions](development/remote-sessions.md).

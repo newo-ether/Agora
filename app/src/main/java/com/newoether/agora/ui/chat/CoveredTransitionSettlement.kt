@@ -4,11 +4,13 @@ internal class ConversationHydrationRegistry(
     private val conversationId: String?,
     private val hydratedMessageIds: MutableMap<String, Unit>,
 ) {
-    fun record(callbackConversationId: String?, messageId: String): Boolean {
+    fun record(callbackConversationId: String?, messageId: String, ready: Boolean = true): Boolean {
         if (conversationId == null || callbackConversationId != conversationId) return false
-        hydratedMessageIds[messageId] = Unit
+        if (ready) hydratedMessageIds[messageId] = Unit else hydratedMessageIds.remove(messageId)
         return true
     }
+
+    fun isHydrated(messageId: String) = messageId in hydratedMessageIds
 
     fun containsAll(messageIds: Collection<String>): Boolean =
         messageIds.all(hydratedMessageIds::containsKey)

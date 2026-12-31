@@ -38,11 +38,11 @@ internal abstract class RemoteConversationFixture {
     protected val replacements = com.newoether.agora.viewmodel.BranchReplacementTransitionCoordinator()
     protected val feedback = mockk<AgoraHaptics>(relaxed = true)
 
-    protected fun show(withNavigation: Boolean = false) {
+    protected fun show(withNavigation: Boolean = false, switches: RemoteBranchSwitch = branches) {
         vmState.value = state
         every { vm.state } answers { vmState.apply { if (!withNavigation) value = state } }
         every { vm.regenerationTransitions } returns replacements
-        every { vm.branchSwitches } returns branches
+        every { vm.branchSwitches } returns switches
         every { vm.animatedScrollRequest } returns scrolls.request
         every { vm.completeAnimatedScroll(any()) } answers { scrolls.complete(firstArg()) }
         every { settings.appearance.blurEffectsEnabled.state } returns MutableStateFlow(false)

@@ -565,10 +565,18 @@ the old suffix before native dispatch, scroll to the input in parallel for Regen
 and follow the new user row only on a confirmed edit. Revalidate the selected grant
 after the fade. Keep the old layout until the matching native turn replaces it.
 Cancellation, failed reads or rejection must release retained content without replay.
-For Previous and Next, use the ordinary switching cover. Wait until it is opaque,
-revalidate the native grant, then dispatch once. Keep the cover until the selected
-native anchor and its layout settle. An older owner without an anchor must still
-remove the outgoing path before reveal. Clear the request on navigation or error.
+For Previous, Next and confirmed message deletion, reuse the ordinary switching
+cover. Dispatch once after the mounted cover reaches full opacity and the native
+grant is revalidated. Keep it up through the verified path change and stable
+layout. A measured placeholder cannot settle the selected row or its input.
+Resolve the receipt's native anchor to its visible group. A user branch targets
+itself and an answer targets its parent input, aligned at the top within the
+list's bottom clamp. Older owners without an anchor must still remove the
+outgoing path. Only use an identifiable replacement at the same branch point.
+For deletion use main chat's surviving sibling / user ancestor rule on the loaded
+path. Compact removal and paths without a target settle without a forced scroll.
+Clear the request on navigation or error. Fork opens through normal conversation
+selection at the absolute bottom.
 An idle subagent with native message grants uses the same action row and guards
 as the main conversation. Scope all actions to the selected child.
 While a session or draft switch still paints the outgoing history under the cover,
@@ -676,8 +684,9 @@ categories or reserves from ordinary-chat defaults.
 
 The chat loading cover is the original content-area ChatApp block before the composer:
 48dp/5dp circle, 200ms opacity. Center it in ChatApp's same measured top-bar/bottom-bar available
-range, including IME changes, not in the whole body. Its lifetime is initial history opening/scroll
-settling, ended by readiness or a definitive error after the admitted fallback/health reads. Empty
+range, including IME changes. It covers the tree changes above and initial history
+opening through scroll settlement. A definitive error after the admitted fallback
+and health reads ends the opening cover. Empty
 foreground retries reuse this same cover, including local-draft retries; automatic background recovery,
 loaded-history recovery and ordinary settings changes do not restart it. The cover itself blocks touch to covered content through its
 visible enter/loading/exit lifetime, as required by application-ui.md; a background alone is not

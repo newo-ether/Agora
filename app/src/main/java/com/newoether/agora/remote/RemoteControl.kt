@@ -122,7 +122,10 @@ internal class RemoteControl(
         if (!snapshot.admitsMessageAction(owner, rowId, grant) || !grant.allows(action, text)) return false
         val selected = selectionEpoch()
         if (replacements.request.value != null || branches.request.value != null) return false
-        val branch = if (action == "next" || action == "previous") branches.begin(snapshot.owner ?: return false) else null
+        val branch = when (action) {
+            "next", "previous", "delete" -> branches.begin(snapshot.owner ?: return false)
+            else -> null
+        }
         // A native compact regenerates in place. Its row never leaves the timeline.
         val recompact = action == "regenerate" &&
             snapshot.messageGroups.single { it.stub.id == rowId }.stub.isContextCompact()
@@ -142,8 +145,9 @@ internal class RemoteControl(
             done(accepted && current)
             if (accepted && current) fork?.let(open) ?: refresh()
             if (branch != null) {
-                if (accepted && current) scope.launch { branches.awaitSelection(mutableState, branch, owner, grant.messageId) }
-                else branches.finish(branch.id, false)
+                if (accepted && current) scope.launch {
+                    branches.awaitSelection(mutableState, branch, snapshot, rowId, grant, action)
+                } else branches.finish(branch.id, false)
             }
         }) { client ->
             val ready = when {

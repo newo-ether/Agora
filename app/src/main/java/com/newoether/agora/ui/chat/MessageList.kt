@@ -540,9 +540,9 @@ private class MessageAnchors(
     fun HydrationEffect(conversationId: String?, id: String, payload: MessageTimeline.Payload) {
         val key = "hydrate:$id"
         LaunchedEffect(id, payload.hydrated, payload.overlay) {
+            viewport.scroll.recordMessageHydration(conversationId, id, !payload.pending)
             if (!payload.pending) {
                 payload.hydrated?.let(branch.cache::put)
-                viewport.scroll.recordMessageHydrated(conversationId, id)
                 if (lock.isActive(key)) {
                     withFrameNanos { }
                     withFrameNanos { }

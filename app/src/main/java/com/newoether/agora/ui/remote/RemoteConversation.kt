@@ -198,6 +198,9 @@ internal fun RemoteConversation(
                     topBarHeight = topBarHeight,
                     bottomBarHeight = barHeight,
                     appearance = viewport.cover,
+                    onOpaque = viewport.pendingCoverId?.takeIf { active }?.let { id ->
+                        { vm.branchSwitches.acknowledgeCover(id) }
+                    },
                 )
             }
         }
@@ -524,6 +527,7 @@ private class RemoteViewport(
     val follow: StreamingTailAvailability, val progress: MutableTransitionState<Boolean>,
     val request: com.newoether.agora.viewmodel.AnimatedScrollRequest?,
     val replacement: com.newoether.agora.viewmodel.BranchReplacementTransitionRequest?,
+    val pendingCoverId: Long?,
 )
 
 @Composable
@@ -584,9 +588,7 @@ private fun rememberHistoryViewport(
         bypassScrollIsolation = switching || scroll.absoluteBottomScrollPhase.isActive || scroll.streamingTailController.isAutoFollowing)
     LaunchedEffect(owner, branch, entering) {
         val request = branch ?: return@LaunchedEffect
-        if (entering) return@LaunchedEffect
-        branches.acknowledgeCover(request.id)
-        if (!request.readyForUi) return@LaunchedEffect
+        if (entering || !request.readyForUi) return@LaunchedEffect
         var settled = false
         try {
             settled = scroll.settleSelectedBranch(renderMessages, request.targetMessageId)
@@ -615,5 +617,6 @@ private fun rememberHistoryViewport(
             state.loadingMore && atHistoryBoundary
     }
     return RemoteViewport(switching, entering, showCover, cover, showBottomButton, renderMessages,
-        leadingSpace, follow, historyProgress, animatedScrollRequest, replacement)
+        leadingSpace, follow, historyProgress, animatedScrollRequest, replacement,
+        branch?.takeUnless { it.readyForUi }?.id)
 }

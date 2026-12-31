@@ -304,6 +304,36 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
         }
     }
 
+    @Test fun deleteWaitsForTheNewPathAndOnlyNormalDeletionRepositions() = runTest(dispatcher) {
+        for (compact in listOf(false, true)) {
+            val target = if (compact) grant.copy(messageId = "compact_marker") else grant
+            val end = row.copy(id = target.messageId, nativeId = target.messageId, actions = target)
+            val initial = page(listOf(user, end))
+            val vm = open(initial = if (!compact) initial else initial.copy(nodes = listOf(
+                initial.nodes.first(), initial.nodes.last().copy(compaction = "completed"),
+            )))
+            try {
+                val snapshot = vm.state.value
+                val id = snapshot.messageGroups.last().stub.id
+                val feed = kotlinx.coroutines.flow.MutableSharedFlow<RemoteConversationPage>(replay = 1)
+                every { client.events(any()) } returns feed
+                coEvery { client.messageAction(chat.id, target, "delete", null) } returns RemoteMessageActionReceipt(true)
+                assertTrue(vm.messageAction(snapshot.accessOwner!!, id, target, "delete"))
+                val request = requireNotNull(vm.branchSwitches.request.value)
+                vm.branchSwitches.acknowledgeCover(request.id)
+                runCurrent()
+                assertEquals(false, vm.branchSwitches.request.value?.readyForUi)
+                feed.emit(page(listOf(user)))
+                pumpProjection { vm.branchSwitches.request.value?.readyForUi == true }
+                val ready = requireNotNull(vm.branchSwitches.request.value)
+                assertTrue(ready.readyForUi)
+                assertEquals(if (compact) null else user.id, ready.targetMessageId)
+                coVerify(exactly = 1) { client.messageAction(chat.id, target, "delete", null) }
+                vm.branchSwitches.finish(request.id, true)
+            } finally { vm.setVisible(false) }
+        }
+    }
+
     @Test fun navigationDuringBranchFadeAndRejectedActionsReleaseOnlyTheirOwnCover() = runTest(dispatcher) {
         for (leave in listOf(true, false)) {
             val vm = open()
@@ -437,6 +467,9 @@ internal class RemoteMessageActionsTest : RemoteViewModelFixture() {
             coEvery { client.messageAction(chat.id, grant, "delete", null) } returns RemoteMessageActionReceipt(true)
             assertTrue(active.delete(id) {})
             assertFalse(active.delete(id) {})
+            runCurrent()
+            coVerify(exactly = 0) { client.messageAction(any(), any(), any(), any()) }
+            vm.branchSwitches.acknowledgeCover(requireNotNull(vm.branchSwitches.request.value).id)
             runCurrent()
             coVerify(exactly = 1) { client.messageAction(any(), any(), any(), any()) }
             coVerify(exactly = 1) { client.messageAction(chat.id, grant, "delete", null) }
