@@ -1,10 +1,51 @@
 package com.newoether.agora.remote
 
 import com.newoether.agora.model.MessageStatus
+import com.newoether.agora.ui.chat.message.AssistantInlineActivityMode
+import com.newoether.agora.ui.chat.message.assistantInlineActivityMode
+import com.newoether.agora.ui.chat.shouldShowStreamingTailIndicator
 import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteGenerationProjectionTest {
+    @Test fun allSourcesKeepOneActiveRowBeforeAndAfterFirstOutput() {
+        for (source in RemoteSource.entries) {
+            assertProgress("turn", source)
+            assertProgress("previous", source)
+        }
+    }
+
+    private fun assertProgress(inputTurn: String, source: RemoteSource) {
+        val adapter = RemoteAdapter(source.id, source.family, source.origin, "connected", nativeScopeId = "scope")
+        val state = RemoteState(deviceId = "device", devices = listOf(RemoteDevice("device", "", "",
+            adapters = listOf(adapter), multiAdapter = true)), adapterSelections = mapOf("device" to adapter.id))
+        val input = answer.copy(id = "input", role = "user", turnId = inputTurn)
+        val empty = answer.copy(text = "", nativeId = answer.id, groupId = answer.id)
+        val live = RemoteRuntime("active", "turn", activeTurnHasUserMessage = inputTurn == "turn")
+        fun project(row: RemoteMessage, runtime: RemoteRuntime) = state.projectRemoteSnapshot(
+            admitRemotePage(emptyList(), bodyPage(listOf(input, row), null, emptyList(), runtime)), runtime,
+        ).map { it.stub }
+        val rows = project(empty, live)
+        assertEquals(source.id, listOf("input", "answer"), rows.map { it.id })
+        val tail = requireNotNull(rows.remoteLiveMessage(live))
+        assertEquals(MessageStatus.SENDING, tail.status)
+        assertEquals("input", tail.parentId)
+        assertEquals(tail.id, project(answer, live).remoteLiveMessage(live)?.id)
+        val full = projectRemoteMessages(listOf(input, empty), live, adapter.id)
+        assertEquals(rows.map { it.id }, full.map { it.id })
+        val pending = requireNotNull(full.remoteLiveMessage(live))
+        assertEquals(AssistantInlineActivityMode.EMPTY, assistantInlineActivityMode(
+            pending.status == MessageStatus.SENDING, pending.text.isNotBlank(), !pending.segments.isNullOrEmpty(), pending.retryText))
+        assertFalse(shouldShowStreamingTailIndicator(true, false, pending))
+        val output = projectRemoteMessages(listOf(input, answer), live, adapter.id).last()
+        assertTrue(shouldShowStreamingTailIndicator(true, false, output))
+        assertFalse(shouldShowStreamingTailIndicator(true, true, output))
+        assertEquals(1, project(empty, RemoteRuntime("idle")).size)
+        assertNull(project(empty.copy(generationStatus = "stopped"), live).remoteLiveMessage(live))
+        assertNull(project(empty.copy(generationStatus = "failed"), live).remoteLiveMessage(live))
+        assertTrue(state.projectRemoteSnapshot(bodyPage(listOf(empty), null, emptyList()).nodes, live).isEmpty())
+    }
+
     @Test fun userHistoryExposesAttachmentNamesWithoutLocalUris() {
         val user = RemoteMessage("u", "t", null, "user", "", 1, attachmentNames = listOf("image.png"))
         val item = projectRemoteMessages(listOf(user)).single().attachmentMeta!!.items.single()

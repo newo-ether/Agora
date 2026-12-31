@@ -3,6 +3,12 @@
 A running flag can precede the first user record. Only append synthetic progress after
 the projected user bubble for that turn. Neither a progress placeholder nor a compact
 marker confirms a send, including on paged histories.
+Any source can supply the new assistant row before its first text.
+Keep that native row and its identity when it matches the active turn and follows
+a real input, including Regenerate reusing the prior input. It owns the same
+inline activity dot as main chat until answer or card content takes over.
+Do not show an extra placeholder, revive an idle or stopped row, or treat an
+empty assistant as proof of delivery.
 
 An arriving Ask User row scrolls once while its conversation is open. Codex uses
 its validated answer envelope. Agora Desktop uses the optional askUserReply node

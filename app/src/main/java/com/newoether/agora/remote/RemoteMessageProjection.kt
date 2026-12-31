@@ -113,7 +113,8 @@ internal fun projectRemoteMessages(
         val last = messages[index - 1].takeIf { first.role == "assistant" }
         val terminal = last?.generationStatus.toTerminalStatus(segments?.any { it.type == "error" } == true || last?.error == true)
         val retry = last?.retry?.takeIf { terminal == null && it.attempt > 0 && (it.maximum == -1 || it.maximum > 0) }
-        if (segments != null && segments.isEmpty() && terminal == null && retry == null) continue
+        if (segments != null && segments.isEmpty() && terminal == null && retry == null &&
+            !runtime.waitingForRemoteAnswer(first.turnId, lastOrNull())) continue
         val usage = reported?.toUsage()
         val reply = if (first.role == "user" && source?.usesCodexMessages == true) codexQuestionReply(userText) else null
         add(ChatMessage(
@@ -148,7 +149,9 @@ internal fun projectRemoteMessages(
             retryText = retry?.let(formatRetry),
         ))
     }
-    if (runtime != null && runtime.hasVisibleGeneration(messages)) {
+    if (runtime != null && !runtime.compacting && (runtime.hasVisibleGeneration(messages) ||
+            lastOrNull()?.participant == Participant.MODEL &&
+                runtime.waitingForRemoteAnswer(last().runId.orEmpty(), getOrNull(lastIndex - 1)))) {
         val tail = lastOrNull() ?: return@buildList
         val progress = tail.remoteProgress(runtime, tail.segments?.lastOrNull()?.type) ?: return@buildList
         if (tail.participant == Participant.USER) add(progress) else set(lastIndex, progress)
@@ -223,6 +226,12 @@ private fun codexQuestionReply(raw: String): MessageSource? {
         null
     }
 }
+
+// Regenerate keeps the previous user row. The new, empty native assistant is
+// the first evidence for the new turn and keeps its ID through the first token.
+internal fun RemoteRuntime?.waitingForRemoteAnswer(turn: String, prior: ChatMessage?) =
+    this?.isRunning == true && !compacting && question == null &&
+        turn.isNotBlank() && activeTurnId == turn && prior?.participant == Participant.USER
 
 // Body and topology have different evidence for admitting a live turn. Once admitted,
 // both project the same tail without reviving a failure or inventing a user bubble.

@@ -188,7 +188,8 @@ private fun projectTimeline(nodes: List<RemoteMessageNode>, runtime: RemoteRunti
             index++
         }
         val start = group.firstOrNull { it.visibleInTimeline() }
-        if (first.role == "assistant" && start == null) continue
+        if (first.role == "assistant" && start == null &&
+            !runtime.waitingForRemoteAnswer(first.turnId, lastOrNull()?.stub)) continue
         val end = group.lastOrNull { it.visibleInTimeline() }
         val hasFinal = (start?.phase == "commentary" || end?.phase == "commentary") &&
             group.any { it.phase == "final_answer" }
