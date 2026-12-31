@@ -59,7 +59,6 @@ internal class RemoteDeviceDirectory(
     private var observedDevice: String? = null
     private var observationGeneration = 0L
     private var storing: Job? = null
-    private val infoRefreshes = mutableMapOf<String, Job>()
 
     fun markViewed(turn: String) {
         val snapshot = state.value
@@ -158,7 +157,6 @@ internal class RemoteDeviceDirectory(
     private fun detach(id: String, keepDrafts: Boolean = false): RemoteState {
         if (observedDevice == id) observeDesktop(null)
         checks.remove(id)?.cancel()
-        infoRefreshes.remove(id)?.cancel()
         val priorClient = mutableClients.remove(id)
         configurations.remove(id)
         if (priorClient != null) onDeviceRemoved(id)
@@ -300,22 +298,15 @@ internal class RemoteDeviceDirectory(
             adapters = it.adapters.map { source -> if (source.id == adapterId) source.copy(state = "unavailable") else source }) }
         observeDesktop(id)
     }
-    /**
-     * A user-triggered refresh re-reads /v1/info once so every adapter entry shows its current
-     * state instead of the last observed snapshot. A failed refresh keeps the last known state;
-     * nothing is erased and no loading indicator is involved.
-     */
-    fun refreshAdapters(id: String) {
+    /** Part of the requesting page's read generation. Preserve the last snapshot on failure. */
+    suspend fun refreshAdapters(id: String) {
         val client = mutableClients[id] ?: return
-        if (infoRefreshes[id]?.isActive == true) return
-        infoRefreshes[id] = scope.launch {
-            try {
-                val desktop = checkSlots.withPermit { client.connect() }
-                if (!isActive || mutableClients[id] !== client) return@launch
-                admitted(id, client, desktop)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { /* The last known adapter state is the whole fallback. */ }
-            finally { if (infoRefreshes[id] === coroutineContext[Job]) infoRefreshes.remove(id) }
+        val desktop = try {
+            checkSlots.withPermit { client.connect() }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { return }
+        if (kotlinx.coroutines.currentCoroutineContext().isActive && mutableClients[id] === client) {
+            admitted(id, client, desktop)
         }
     }
 

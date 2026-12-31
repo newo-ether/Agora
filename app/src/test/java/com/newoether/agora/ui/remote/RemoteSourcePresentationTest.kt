@@ -176,6 +176,23 @@ class RemoteSourcePresentationTest {
         compose.onNodeWithText("DeepSeek Harness").assertExists()
     }
 
+    @Test fun harnessPositionDoesNotDependOnInstanceOrItsOnlineState() {
+        val app = RemoteAdapter("deepseek-desktop", "deepseek", "desktop", "connected")
+        val service = RemoteAdapter("deepseek-service", "deepseek", "service", "disconnected")
+        val other = RemoteAdapter("opencode-desktop", "opencode", "desktop", "connected")
+        var selected by mutableStateOf(app.id)
+        compose.setContent {
+            MaterialTheme { RemoteAgentChipRow(listOf(other, service, app), selected, { selected = it }) }
+        }
+        fun left(id: String) = compose.onNodeWithTag("remote-agent-chip-$id").getUnclippedBoundsInRoot().left
+        val before = left(app.id)
+        assertTrue(before < left(other.id))
+        compose.onNodeWithTag("remote-instance-deepseek-service").performClick().assertIsSelected()
+        assertEquals(before, left(service.id))
+        compose.onNodeWithTag("remote-instance-deepseek-desktop").performClick().assertIsSelected()
+        assertEquals(before, left(app.id))
+    }
+
     @Test fun userAppAndServiceStaySeparateUnderOneProductEvenWhenOneDisconnects() {
         val app = RemoteAdapter("deepseek-desktop", "deepseek", "desktop", "connected")
         val service = RemoteAdapter("deepseek-service", "deepseek", "service", "connected")

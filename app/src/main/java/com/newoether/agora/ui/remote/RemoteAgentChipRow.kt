@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.remote.RemoteAdapter
+import com.newoether.agora.remote.RemoteSource
 import com.newoether.agora.remote.RemoteDeviceStatus
 import com.newoether.agora.ui.settings.McpStatusDot
 
@@ -80,8 +81,19 @@ internal fun RemoteAgentChipRow(
     modifier: Modifier = Modifier, enabled: Boolean = true,
 ) {
     val ordered = remember(sources, selectedId) {
-        sources.visibleRemoteSources(selectedId).sortedWith(compareBy<RemoteAdapter> { it.status != RemoteDeviceStatus.CONNECTED }
-            .thenBy { adapter -> if (adapter.legacy) 0 else adapter.source?.ordinal ?: Int.MAX_VALUE })
+        val harnessOnline = sources.any {
+            it.family == RemoteSource.DEEPSEEK.family && it.status == RemoteDeviceStatus.CONNECTED
+        }
+        sources.visibleRemoteSources(selectedId).sortedWith(compareBy<RemoteAdapter> {
+            if (it.family == RemoteSource.DEEPSEEK.family) !harnessOnline else it.status != RemoteDeviceStatus.CONNECTED
+        }
+            .thenBy { adapter ->
+                when {
+                    adapter.legacy -> 0
+                    adapter.sourceTabKey == RemoteSource.DEEPSEEK.family -> RemoteSource.DEEPSEEK.ordinal
+                    else -> adapter.source?.ordinal ?: Int.MAX_VALUE
+                }
+            })
     }
     val instances = remember(sources, selectedId) { sources.visibleRemoteInstances(selectedId) }
     Column(modifier) {

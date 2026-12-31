@@ -31,6 +31,9 @@ internal class RemoteReadLifetime(private val scope: CoroutineScope) {
     }
 
     fun poll(block: suspend CoroutineScope.() -> Unit) {
-        polling = scope.launch(block = block)
+        // An immediate discovery result can reselect the source and start its own reader.
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY, block = block)
+        polling = job
+        job.start()
     }
 }

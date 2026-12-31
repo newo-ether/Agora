@@ -151,6 +151,9 @@ chip without ever transferring a binding between the two. When DeepSeek Harness
 is selected, count the distinct instances after collapsing legacy bindings for the
 same app. Render the second row (DSH App and DSH Service) only for two or more
 instances. A temporarily offline instance retains its tab and selected identity.
+Sort the top-level Harness chip at the DeepSeek Harness product position, in the
+online group whenever any instance is online. Switching instances changes neither
+the product order nor the scroll offset. Each instance keeps its own status.
 
 The ordered `sources` list
 must contain the exact `adapters` projection in relative order. Extra sources
@@ -408,7 +411,10 @@ not the menu trigger or unrelated read-only controls. Opening a menu never submi
 Sessions automatically loads the next cursor at the laid-out list bottom. Preserve rows
 and scroll position, reject repeated cursors, fence late pages and retain explicit error
 retry. There is no Refresh or Load More button; pull-to-refresh on the catalog list performs the
-existing explicit refresh, and its indicator shows only for that user pull while loading. The
+existing explicit refresh. Refresh all advertised Harness statuses on the selected device
+with one authenticated info read. Keep the pull indicator until both discovery and
+catalog loading settle, even when catalog data is cached or empty. Preserve selection
+and the last known statuses on discovery failure. Never start the indicator for polling. The
 shared Settings scaffold brings it down from the safe page top above the title, toolbar and list
 (see settings-ui-ux.md). Switching source or moving between loading, empty and populated states
 cross-fades the Sessions group over

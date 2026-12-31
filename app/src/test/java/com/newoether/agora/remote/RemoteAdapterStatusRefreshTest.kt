@@ -71,6 +71,33 @@ internal class RemoteAdapterStatusRefreshTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
+    @Test fun aFastCatalogCannotEndThePullWhileHarnessDiscoveryIsPending() = runTest(dispatcher) {
+        val app = RemoteAdapter("deepseek-desktop", "deepseek", "desktop", "disconnected")
+        val service = RemoteAdapter("deepseek-service", "deepseek", "service", "connected")
+        advertised = listOf(desktop, app, service)
+        val vm = open()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { client.connect() } coAnswers {
+            gate.await()
+            advertised = listOf(desktop, app.copy(state = "connected"), service.copy(state = "disconnected"))
+            RemoteDeviceStatus.CONNECTED
+        }
+        try {
+            vm.refreshNow()
+            runCurrent()
+            assertTrue(vm.state.value.loading)
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(vm.state.value.loading)
+            assertEquals(advertised, vm.state.value.devices.single().adapters)
+            assertEquals(desktop.id, vm.state.value.selectedAdapter.id)
+            coVerify(exactly = 2) { client.connect() }
+        } finally {
+            gate.complete(Unit)
+            vm.setVisible(false)
+        }
+    }
+
     @Test fun failedInfoRefreshKeepsTheLastKnownAdapterState() = runTest(dispatcher) {
         val vm = open()
         advertised = listOf(desktop, cli.copy(state = "disconnected"))

@@ -364,6 +364,7 @@ Haptics follow interaction meaning:
 
 RemoteNotificationService owns interaction and completion alerts for paired devices
 from ordinary app resume. Remote screen visibility suppresses its own alerts.
+Explicit catalog refresh awaits device discovery in the same read generation.
 
 For Remote sibling selection and message deletion, RemoteBranchSwitch ties a
 single request to the mounted ChatSwitchingOverlay. RemoteControl revalidates

@@ -329,15 +329,22 @@ internal class RemoteViewModel(
             clients.keys.forEach(deviceDirectory::checkDevice)
             return
         }
-        val client = routes.clientFor(state.value) ?: return
         if (state.value.devices.firstOrNull { it.id == id }?.status != RemoteDeviceStatus.CONNECTED) {
             mutableState.value = state.value.copy(loading = true)
             deviceDirectory.checkDevice(id)
             return
         }
-        deviceDirectory.observeDesktop(id)
-        if (refreshInfo) deviceDirectory.refreshAdapters(id)
         val generation = lifetime.generation
+        if (refreshInfo) mutableState.value = state.value.copy(loading = true)
+        lifetime.poll {
+            if (refreshInfo) deviceDirectory.refreshAdapters(id)
+            if (isActive && generation == lifetime.generation) readSelection(id, generation, preserveRuntime)
+        }
+    }
+
+    private suspend fun readSelection(id: String, generation: Long, preserveRuntime: Boolean) {
+        val client = routes.clientFor(state.value) ?: return
+        deviceDirectory.observeDesktop(id)
         val session = state.value.session
         if (session == null && state.value.terminalSources.size > 1) {
             mutableState.value = state.value.copy(loading = !preserveRuntime)
@@ -352,10 +359,8 @@ internal class RemoteViewModel(
             return
         }
         mutableState.value = state.value.copy(loading = !preserveRuntime)
-        lifetime.poll {
-            reads.collect(id, session, client, capabilities.live, { generation == lifetime.generation }, { lifetime.visible }) { page, ready ->
-                applyPage(client, requireNotNull(session).id, generation, page, controlReady = ready)
-            }
+        reads.collect(id, session, client, capabilities.live, { generation == lifetime.generation }, { lifetime.visible }) { page, ready ->
+            applyPage(client, requireNotNull(session).id, generation, page, controlReady = ready)
         }
     }
     private suspend fun applyPage(
