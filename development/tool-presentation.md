@@ -210,6 +210,16 @@ history consume those fields without requiring a connected or still-existing MCP
 per-tool MCP names retain their existing read-side title fallback. Native and WebUI consume the
 same localized title, lifecycle, summary and detail owners; neither changes protocol identity.
 
+## Native Structured Details
+
+Measure object keys and array indices as chips against the same root width.
+Add 8 dp per level up to one fifth of that width, without nesting cumulative
+padding. Measure a scalar at the available width before placement. Keep it
+beside its chip when both fit, otherwise use a separate full line below the
+chip. Always stack multiline values. Reflow as streamed content grows, with
+large fonts and in both layout directions. Preserve all characters and the
+existing font size. Exercise the Remote search schema in JsonDetailLayoutTest.
+
 ## Remote Router Presentation
 
 Apply [streaming lookup](#search-and-call-title-lookup) to `remote_call_tool` using
