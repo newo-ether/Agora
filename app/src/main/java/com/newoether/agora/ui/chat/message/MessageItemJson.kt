@@ -1,15 +1,12 @@
 package com.newoether.agora.ui.chat.message
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,9 +17,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.model.MessagePersistenceGuard
@@ -52,24 +53,18 @@ internal fun visibleJsonRoots(
     }
 }
 
-// A long or multi-line string value (e.g. a grep match's `content`, or a deep
-// file `path`) would, when squeezed to the right of its key chip through several
-// nested indents, wrap into a thin column hugging the screen's right edge. Such
-// values are instead rendered on their own full-width line below the key.
-private fun isBlockString(value: StreamingJsonNode): Boolean =
-    value is StreamingJsonScalar &&
-        value.kind == StreamingJsonScalarKind.STRING &&
-        (value.content.length > 40 || value.content.contains('\n'))
-
 @Composable
-private fun JsonLabelPill(label: String, color: androidx.compose.ui.graphics.Color) {
+private fun JsonLabelPill(label: String, color: Color) {
+    val style = ChatType.meta
+    // A wrapped key keeps a one-line pill radius so the corners never trim its first line.
+    val radius = with(LocalDensity.current) { style.lineHeight.toDp() / 2 + 2.dp }
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(radius),
         color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Text(
             text = label,
-            style = ChatType.meta,
+            style = style,
             color = color,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -86,117 +81,82 @@ internal val StreamingJsonNode.emptyContainerLiteral: String?
 
 @Composable
 private fun JsonNodeView(node: StreamingJsonNode, depth: Int = 0) {
-    if (node.emptyContainerLiteral != null) {
+    if (node.emptyContainerLiteral != null || node is StreamingJsonScalar) {
+        JsonValue(node)
+        return
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        when (node) {
+            is StreamingJsonObject -> node.entries.forEachIndexed { index, entry ->
+                key(index, entry.key) {
+                    if (entry.key.isNotEmpty() || entry.keyComplete) {
+                        JsonEntry(entry.key, entry.value, depth, arrayIndex = false)
+                    }
+                }
+            }
+            is StreamingJsonArray -> node.values.forEachIndexed { index, item ->
+                key(index) { JsonEntry((index + 1).toString(), item, depth, arrayIndex = true) }
+            }
+            is StreamingJsonScalar -> Unit
+        }
+    }
+}
+
+@Composable
+private fun JsonValue(value: StreamingJsonNode) {
+    if (value is StreamingJsonScalar) {
+        JsonScalarView(value)
+    } else {
         Text(
-            text = stringResource(R.string.tool_json_empty_container),
+            text = when {
+                value.emptyContainerLiteral != null -> stringResource(R.string.tool_json_empty_container)
+                value is StreamingJsonObject -> "{…}"
+                else -> "[…]"
+            },
             style = ChatType.thoughtBody,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        return
-    }
-    when (node) {
-        is StreamingJsonObject -> JsonObjectView(node, depth)
-        is StreamingJsonArray -> JsonArrayView(node, depth)
-        is StreamingJsonScalar -> JsonScalarView(node)
     }
 }
 
 @Composable
-private fun JsonObjectView(obj: StreamingJsonObject, depth: Int) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        obj.entries.forEachIndexed { index, entry ->
-            key("json-object:$depth:$index:${entry.key}") {
-                val value = entry.value
-                val blockString = value?.let(::isBlockString) == true
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        if (entry.key.isNotEmpty() || entry.keyComplete) {
-                            JsonLabelPill(entry.key, MaterialTheme.colorScheme.primary)
-                        }
-                        if (value != null && !blockString) {
-                            Spacer(Modifier.width(8.dp))
-                            when (value) {
-                                is StreamingJsonScalar -> JsonScalarView(
-                                    value,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                is StreamingJsonObject, is StreamingJsonArray -> {
-                                    if (value.emptyContainerLiteral != null) {
-                                        Box(Modifier.weight(1f)) { JsonNodeView(value, depth) }
-                                    } else {
-                                        Text(
-                                            if (value is StreamingJsonObject) "{…}" else "[…]",
-                                            style = ChatType.thoughtBody,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (blockString && value is StreamingJsonScalar) {
-                        JsonScalarView(
-                            value,
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        )
-                    }
-                    when (val nested = value.takeIf { it?.emptyContainerLiteral == null }) {
-                        is StreamingJsonObject -> {
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = ((depth + 1) * 16).dp)
-                                    .padding(top = 2.dp),
-                            ) {
-                                JsonObjectView(nested, depth + 1)
-                            }
-                        }
-                        is StreamingJsonArray -> {
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = ((depth + 1) * 16).dp)
-                                    .padding(top = 2.dp),
-                            ) {
-                                JsonArrayView(nested, depth + 1)
-                            }
-                        }
-                        else -> Unit
-                    }
-                }
-            }
+private fun JsonEntry(label: String, value: StreamingJsonNode?, depth: Int, arrayIndex: Boolean) {
+    val multiline = value is StreamingJsonScalar && ('\n' in value.content || '\r' in value.content)
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(vertical = if (arrayIndex) 2.dp else 1.dp),
+        content = {
+            val colors = MaterialTheme.colorScheme
+            JsonLabelPill(label, if (arrayIndex) colors.onSurfaceVariant else colors.primary)
+            if (value != null) JsonValue(value)
+        },
+    ) { children, constraints ->
+        // Only the row itself is indented. All descendant rows still measure against the
+        // original detail width, including children of numbered array elements.
+        val inset = if (constraints.hasBoundedWidth) {
+            minOf(depth * 8.dp.roundToPx(), constraints.maxWidth / 5)
+        } else 0
+        val available = constraints.maxWidth - inset
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = available)
+        val chip = children.first().measure(loose)
+        val body = children.getOrNull(1)?.measure(loose)
+        val gap = 8.dp.roundToPx()
+        val stacked = body != null && (multiline || chip.width + gap + body.width > available)
+        val bodyX = if (stacked) 0 else chip.width + gap
+        val bodyY = if (stacked) chip.height + 2.dp.roundToPx() else 0
+        val height = maxOf(chip.height, bodyY + (body?.height ?: 0))
+        val width = maxOf(chip.width, body?.let { bodyX + it.width } ?: 0)
+        layout(constraints.constrainWidth(inset + width), constraints.constrainHeight(height)) {
+            chip.placeRelative(inset, 0)
+            body?.placeRelative(inset + bodyX, bodyY)
         }
     }
-}
-
-@Composable
-private fun JsonArrayView(arr: StreamingJsonArray, depth: Int) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        arr.values.forEachIndexed { index, item ->
-            key("json-array:$depth:$index") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    JsonLabelPill("${index + 1}", MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    when (item) {
-                        is StreamingJsonScalar -> JsonScalarView(
-                            item,
-                            modifier = Modifier.weight(1f),
-                        )
-                        is StreamingJsonObject, is StreamingJsonArray ->
-                            Box(Modifier.weight(1f)) { JsonNodeView(item, depth) }
-                    }
-                }
-            }
-        }
+    if (value != null && value !is StreamingJsonScalar && value.emptyContainerLiteral == null) {
+        JsonNodeView(value, depth + 1)
     }
 }
 
 @Composable
-private fun JsonScalarView(
-    scalar: StreamingJsonScalar,
-    modifier: Modifier = Modifier,
-) {
+private fun JsonScalarView(scalar: StreamingJsonScalar) {
     val color = when {
         scalar.kind == StreamingJsonScalarKind.STRING -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.tertiary
@@ -217,7 +177,6 @@ private fun JsonScalarView(
         },
         style = style,
         color = color,
-        modifier = modifier,
     )
 }
 
