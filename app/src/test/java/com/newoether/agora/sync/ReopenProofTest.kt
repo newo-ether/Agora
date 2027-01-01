@@ -13,7 +13,7 @@ import org.robolectric.annotation.SQLiteMode
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReopenProofTest {
     @Test
-    fun reopenRequiresBothHeadersIdenticalManifestAndUnchangedFamily() = runBlocking {
+    fun proofLifetime() = runBlocking {
         val pair = nonce().hex()
         RoomRunner("proof", pair).use { room ->
             val root = room.append("input", "output")
