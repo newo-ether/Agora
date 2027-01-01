@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.automation.LoopManager
+import com.newoether.agora.automation.observeAutomationReads
 import com.newoether.agora.data.local.LoopEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +22,7 @@ internal fun LoopManager.observeCurrentLoop(
             flowOf(null)
         } else {
             combine(
-                loopForConversation(id),
+                loopForConversation(id).observeAutomationReads("LoopPresentation") { emit(null) },
                 runningConversationIds,
             ) { loop, _ ->
                 // Visibility tracks the TIMER only. The card is a schedule indicator, so once

@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Build
 import androidx.core.net.toUri
 import com.newoether.agora.data.local.LoopEntity
@@ -75,13 +76,26 @@ class AutomationScheduler(
                 settings.automation.exactExecutionEnabled.state,
                 AppForegroundTracker.foreground,
             ) { tasks, loops, exact, foreground -> Snapshot(tasks, loops, exact, foreground) }
-                .collect { snapshot -> schedulingMutex.withLock { rescheduleLocked(snapshot) } }
+                .observeAutomationReads("AutomationScheduler")
+                .collect { snapshot ->
+                    runBackgroundRefresh { schedulingMutex.withLock { rescheduleLocked(snapshot) } }
+                }
         }
     }
 
     /** Fire-and-forget refresh for ordinary app code. Receivers use [refreshAndAwait]. */
     fun refresh(recalculateForClockChange: Boolean = false) {
-        scope.launch { refreshAndAwait(recalculateForClockChange) }
+        scope.launch { runBackgroundRefresh { refreshAndAwait(recalculateForClockChange) } }
+    }
+
+    // A refresh can already have changed an occurrence. Never replay its writes after an error.
+    // Explicit callers of refreshAndAwait still receive failures.
+    private suspend fun runBackgroundRefresh(refresh: suspend () -> Unit) {
+        try {
+            refresh()
+        } catch (error: SQLiteException) {
+            DebugLog.e("AutomationScheduler", "Database refresh failed (${error.javaClass.simpleName})")
+        }
     }
 
     /**

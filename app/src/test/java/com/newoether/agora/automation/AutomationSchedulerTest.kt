@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabaseLockedException
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
@@ -23,7 +24,9 @@ import com.newoether.agora.data.repository.TaskRepository
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.service.LoopWorker
 import com.newoether.agora.service.TaskWorker
+import com.newoether.agora.util.DebugLog
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -68,6 +71,33 @@ class AutomationSchedulerTest {
     }
     private val settings = mockk<SettingsRepository> {
         every { automation.exactExecutionEnabled.state } returns MutableStateFlow(true)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun backgroundRefreshReportsFailedWriteOnceButAwaitedRefreshStillThrows() = runTest {
+        tasks.value = listOf(task.copy(nextRunAt = 0))
+        val failure = SQLiteDatabaseLockedException("private payload")
+        coEvery { repository.updateTaskNextRunAtIfUnchanged(any(), any()) } throws failure
+        val scheduler = AutomationScheduler(context, repository, settings, this) { now }
+        mockkObject(DebugLog)
+        try {
+            every { DebugLog.e(any(), any()) } returns Unit
+            scheduler.refresh()
+            runCurrent()
+            coVerify(exactly = 1) { repository.updateTaskNextRunAtIfUnchanged(any(), any()) }
+            verify(exactly = 1) {
+                DebugLog.e("AutomationScheduler", "Database refresh failed (SQLiteDatabaseLockedException)")
+            }
+            try {
+                scheduler.refreshAndAwait()
+                throw AssertionError("Expected the database error")
+            } catch (caught: SQLiteDatabaseLockedException) {
+                assertTrue(caught === failure)
+            }
+        } finally {
+            unmockkObject(DebugLog)
+        }
     }
 
     @Test

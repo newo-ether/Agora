@@ -83,7 +83,8 @@ class TaskManager(
         if (started) return
         started = true
         scope.launch {
-            taskRepository.getAllTasks().collect { mutableTasks.value = it }
+            taskRepository.getAllTasks().observeAutomationReads("TaskManager")
+                .collect { mutableTasks.value = it }
         }
     }
 

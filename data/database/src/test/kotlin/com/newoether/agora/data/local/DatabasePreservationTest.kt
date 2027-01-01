@@ -1,6 +1,10 @@
 package com.newoether.agora.data.local
 
 import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteException
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -15,6 +19,46 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [35], application = Application::class)
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class DatabasePreservationTest {
+    @Test
+    fun contendingWriterAndFailedExecSqlPreserveCommittedRows() = runBlocking(Dispatchers.IO) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val db = ChatDatabase.build(context)
+        try {
+            val dao = db.chatDao()
+            dao.upsertConversation(ChatEntity("target", "before", lastUpdated = 1))
+            SQLiteDatabase.openDatabase(
+                context.getDatabasePath(ChatDatabase.DB_NAME).path,
+                null,
+                SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+            ).use { second ->
+                second.rawQuery("PRAGMA busy_timeout=0", null).use { it.moveToFirst() }
+                db.withTransaction {
+                    dao.upsertConversation(ChatEntity("target", "committed", lastUpdated = 2))
+                    assertThrows(SQLiteDatabaseLockedException::class.java) {
+                        second.execSQL("UPDATE conversations SET title='contender' WHERE id='target'")
+                    }
+                }
+            }
+            try {
+                db.withTransaction {
+                    dao.upsertConversation(ChatEntity("target", "uncommitted", lastUpdated = 3))
+                    db.openHelper.writableDatabase.execSQL("UPDATE missing_fixture_table SET value=1")
+                }
+                fail("An invalid SQL statement must abort its transaction")
+            } catch (_: SQLiteException) {
+                assertEquals("committed", dao.getConversation("target")?.title)
+            }
+        } finally {
+            db.close()
+        }
+        val reopened = ChatDatabase.build(context)
+        try {
+            assertEquals("committed", reopened.chatDao().getConversation("target")?.title)
+        } finally {
+            reopened.close()
+        }
+    }
+
     @Test
     fun corruptHeaderSurvivesRepeatedPreflightAndRoomBuild() = runBlocking(Dispatchers.IO) {
         val context = ApplicationProvider.getApplicationContext<Application>()
