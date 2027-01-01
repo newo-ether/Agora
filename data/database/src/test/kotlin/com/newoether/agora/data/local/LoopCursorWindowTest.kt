@@ -68,6 +68,31 @@ class LoopCursorWindowTest {
         assertNull(dao.getLoop("target").first())
     }
 
+    @Test fun activeDirectorySurvivesConcurrentRemovalAndOversizedRecreation() = withDatabase { _, dao ->
+        val active = LoopEntity("target", 10, "界".repeat(710_000), 20, revision = 7)
+        val paused = active.copy(prompt = "paused", active = false, revision = 8)
+        dao.upsertConversation(ChatEntity("stable", "stable", lastUpdated = 1))
+        val stable = active.copy(conversationId = "stable", prompt = "stable")
+        dao.upsertLoop(stable)
+        dao.upsertLoop(active)
+        coroutineScope {
+            val writer = async {
+                repeat(6) {
+                    dao.deleteLoopRow("target")
+                    dao.upsertLoop(paused)
+                    dao.upsertLoop(active)
+                }
+            }
+            repeat(12) {
+                val rows = dao.getActiveLoops().toSet()
+                assertTrue(rows == setOf(stable) || rows == setOf(stable, active))
+                assertTrue(dao.getLoop("target").first() in listOf(null, active, paused))
+            }
+            writer.await()
+        }
+        assertEquals(setOf(active, stable), dao.observeActiveLoops().first().toSet())
+    }
+
     @Test fun concurrentReplacementsNeverMixMetadataAndSlices() = withDatabase { _, dao ->
         val first = LoopEntity("target", 10, "a".repeat(530_000), 20, revision = 2)
         val second = first.copy(prompt = "b".repeat(531_000), revision = 3)
