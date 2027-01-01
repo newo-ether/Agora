@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.onSizeChanged
 import com.newoether.agora.ui.components.smoothSheetBottomPadding
-import com.newoether.agora.util.NoAutoScrollSelectionContainer
+import com.newoether.agora.util.LazyTextSelectionContainer
 import com.newoether.agora.ui.theme.ChatType
 
 // Bound even an unbroken line or a paste made entirely of line breaks.
@@ -98,7 +98,7 @@ internal fun SelectableMessageBody(
     LaunchedEffect(source, active) {
         if (active != null) state.scrollToItem(blocks.indexOfFirst { active.first in it }.coerceAtLeast(0))
     }
-    NoAutoScrollSelectionContainer(modifier = modifier) {
+    LazyTextSelectionContainer(state, source, modifier) {
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize().onSizeChanged { onReady() },

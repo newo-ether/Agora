@@ -176,7 +176,8 @@ and dismissal never wrap, split, move or normalize body text. MessageList reads 
 for occurrence geometry, and the existing body presenter releases its ranges on update or unmount.
 Selection uses the shared no-auto-scroll selection
 host so dragging handles never repositions the conversation. Active streaming content remains
-non-selectable; terminal selection moves the same composition through movable content instead of
+non-selectable until the parser publishes the matching terminal snapshot.
+Terminal selection moves the same composition through movable content instead of
 recreating its Markdown subtree, resetting state, or emitting a zero-height frame.
 
 Generation terminal presentation is not Markdown syntax or renderer state. One stateless shared text
@@ -620,7 +621,10 @@ capsule overlay. Keep the label clear even when it wraps. Both this action and t
 Select Text action open the same Select Text
 sheet. Selectable text follows the header divider directly, with no search or copy toolbar.
 Its lazy blocks preserve UTF-16 offsets, surrogate pairs and CRLF, and open at the active
-conversation search match. The message menu's Copy action uses the original text. This path avoids
+conversation search match. In Select Text and virtualized Markdown details, a selection can span
+mounted paragraphs. When the visible item keys change or the document is replaced, release both
+handles and their selection registrar together. Keep the list state and keep ordinary scrolling
+free of per-frame selection tracking. The message menu's Copy action uses the original text. This path avoids
 creating a full-height offscreen layer. The following inline disclosure rules cover ordinary bodies.
 
 Only native and WebUI user-message bodies taller than 320 dp/px start with a collapsed viewport.

@@ -54,7 +54,7 @@ import com.newoether.agora.ui.components.rememberSmoothBottomSheetState
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import com.newoether.agora.ui.theme.ChatType
 import com.newoether.agora.ui.theme.WithChatFontSize
-import com.newoether.agora.util.NoAutoScrollSelectionContainer
+import com.newoether.agora.util.LazyTextSelectionContainer
 import com.newoether.agora.util.noOpBringIntoView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -409,7 +409,9 @@ internal fun SegmentDetailSheet(
                                     .fillMaxSize()
                                     .noOpBringIntoView(),
                             ) { revealModifier, onReady ->
-                                NoAutoScrollSelectionContainer(
+                                LazyTextSelectionContainer(
+                                    list = lazyDetailListState,
+                                    document = seg.content,
                                     modifier = revealModifier.fillMaxSize(),
                                 ) {
                                     LazyMarkdownTextContent(

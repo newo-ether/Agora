@@ -85,6 +85,10 @@ internal data class StreamingMarkdownSnapshot(
     val references: Map<String, String> = emptyMap(),
 )
 
+// The model can finish before the parser publishes its last set of selectable text nodes.
+internal fun StreamingMarkdownSnapshot.readyForSelection(content: String): Boolean =
+    !isStreaming && inputContent == content
+
 private data class StreamingMarkdownInput(
     val revision: Long,
     val content: String,
@@ -638,7 +642,7 @@ internal fun IncrementalStreamingMarkdownContent(
         LocalStreamingMarkdownInteractionController provides state,
         LocalHtmlPreviewStreaming provides isStreaming,
     ) {
-        MarkdownSelectionHost(selectionEnabled) {
+        MarkdownSelectionHost(selectionEnabled && snapshot.readyForSelection(content)) {
             Column(modifier = modifier) {
                 var nextOrdinal = imageOffset
                 snapshot.stableBlocks.forEachIndexed { index, block ->
