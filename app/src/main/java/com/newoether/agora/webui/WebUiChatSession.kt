@@ -79,6 +79,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+internal class WebUiSessionText(
+    val accountTemplate: Flow<String?>,
+    val compactFailureMessage: (CompactResult.Failed) -> String,
+)
+
 /**
  * One signed-in browser connection as a [ChatClient] of the process-scoped chat runtime.
  *
@@ -104,7 +109,7 @@ internal class WebUiChatSession(
     attachmentProcessor: AttachmentImportProcessor,
     private val scope: CoroutineScope,
     private val uploadDirectory: File,
-    private val compactFailureMessage: (CompactResult.Failed) -> String,
+    private val text: WebUiSessionText,
     private val allowLocalSandbox: () -> Boolean = { false },
     private val attachmentPolicy: (() -> com.newoether.agora.viewmodel.AttachmentPolicy)? = null,
     sandboxHomeDir: () -> File? = { null },
@@ -151,11 +156,12 @@ internal class WebUiChatSession(
     private val validModels = settings.validChatModels(scope)
     private val modelLabels = combine(
         validModels, settings.models.aliases, settings.providers.customProviders, settings.models.providerNames,
-    ) { valid, aliases, providers, showProvider ->
+        text.accountTemplate,
+    ) { valid, aliases, providers, showProvider, template ->
         valid.orEmpty().sortedWith(compareBy(
             { providerDisplayName(ModelId.parse(it).providerName, providers).lowercase() },
             { ModelId.parse(it).apiModelName.lowercase() },
-        )).associateWith { modelDisplayName(it, aliases, providers, showProvider[it] != false) }
+        )).associateWith { modelDisplayName(it, aliases, providers, showProvider[it] != false, template) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
     // Model and prompt must come from the same row and browser selection.
     private data class Choice(val opened: OpenTarget, val model: String, val systemPromptId: String?)
@@ -461,7 +467,7 @@ internal class WebUiChatSession(
             val result = try { generation.compactManual(captured.first, captured.second) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { CompactResult.Failed(CompactFailureReason.GENERIC) }
-            if (result is CompactResult.Failed) showSnackbar(compactFailureMessage(result))
+            if (result is CompactResult.Failed) showSnackbar(text.compactFailureMessage(result))
         }
     }
     suspend fun settingCommand(command: WebSyncCommand) = ownerMutex.withLock {

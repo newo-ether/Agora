@@ -42,13 +42,16 @@ internal fun fetchedModelGroups(
     modelAliases: Map<String, String>,
     query: String,
     providerOrder: List<String>,
+    accountTemplate: String? = null,
 ): List<ModelProviderGroup> {
     val normalizedQuery = query.trim()
     val providerPositions = providerOrder.withIndex().associate { (index, name) -> name to index }
     return availableModels.filterKeys { !isHiddenBuiltIn(it, providerOrder) }.mapNotNull { (providerName, models) ->
         val providerMatches =
             normalizedQuery.isNotEmpty() &&
-                providerName.contains(normalizedQuery, ignoreCase = true)
+                (providerName.contains(normalizedQuery, ignoreCase = true) ||
+                    accountTemplate?.let { com.newoether.agora.data.accountLabel(providerName, it) }
+                        ?.contains(normalizedQuery, ignoreCase = true) == true)
         val filteredModels = models
             .asSequence()
             .filterNot { it in customModels }

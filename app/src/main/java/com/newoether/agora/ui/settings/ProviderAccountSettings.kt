@@ -1,5 +1,7 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.auth.accountError
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,7 +74,7 @@ internal fun ProviderAccountSettings(
                     val error = state.error
                     val code = state.userCode
                     if (error != null) {
-                        Text(error, color = MaterialTheme.colorScheme.error)
+                        Text(LocalContext.current.resources.accountError(error), color = MaterialTheme.colorScheme.error)
                     } else if (code != null) {
                         Text(stringResource(R.string.opencode_device_code, code))
                     } else if (!state.signedIn && account is com.newoether.agora.auth.OpenCodeAccount) {

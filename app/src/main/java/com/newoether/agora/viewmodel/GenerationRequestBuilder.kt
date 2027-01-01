@@ -38,6 +38,8 @@ import com.newoether.agora.model.ContextBudget
 import com.newoether.agora.model.OpenAiServiceTiers
 import com.newoether.agora.model.apiModelName
 import com.newoether.agora.util.Constants
+import com.newoether.agora.util.appLanguageResources
+import com.newoether.agora.data.accountLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -78,10 +80,11 @@ class GenerationRequestBuilder(
         val directory = providerRegistry.capture()
         val name = directory.providerForModel(modelId)
         if (directory.isConfigured(name)) return name
-        report(appContext.getString(
-            R.string.no_api_key_for_provider,
-            providerDisplayName(name, directory.customProviders),
-        ))
+        val resources = appContext.appLanguageResources(settings.application.appLanguage.value)
+        val display = providerDisplayName(name, directory.customProviders)
+        val label = if (directory.customProviders.any { it.name == display }) display
+            else accountLabel(display, resources.getString(R.string.provider_account_name))
+        report(resources.getString(R.string.no_api_key_for_provider, label))
         return null
     }
 

@@ -49,8 +49,9 @@ internal fun RowScope.LocalModelSelector(
     onSelect: (String) -> Unit,
 ) {
     val haptics = LocalAgoraHaptics.current
+    val accountTemplate = stringResource(R.string.provider_account_name)
     val label = when {
-        models.valid -> models.label(models.selected)
+        models.valid -> models.label(models.selected, accountTemplate)
         models.empty -> stringResource(R.string.no_model_selected)
         else -> stringResource(R.string.select_model)
     }
@@ -70,7 +71,7 @@ internal fun RowScope.LocalModelSelector(
         } else {
             remember(models) { models.sortedModels() }.forEach { model ->
                 ComposerModelMenuItem(
-                    displayText = models.label(model),
+                    displayText = models.label(model, accountTemplate),
                     selected = model == models.selected,
                     onClick = {
                         haptics.selection()

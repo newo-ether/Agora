@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -259,7 +260,7 @@ private fun SubagentModelGroups(
                 supportingContent = providerName?.let { provider ->
                     {
                         Text(
-                            provider,
+                            providerLabel(provider, customProviders),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
@@ -310,7 +311,7 @@ private fun SubagentModelGroups(
                         },
                         supportingContent = {
                             Text(
-                                providerName,
+                                providerLabel(providerName, customProviders),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             )
@@ -435,7 +436,7 @@ private fun RecommendedModelDialog(
                         },
                         supportingContent = {
                             Text(
-                                providerDisplayName(ModelId.parse(model).providerName, customProviders),
+                                providerLabel(providerDisplayName(ModelId.parse(model).providerName, customProviders), customProviders),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         },
@@ -490,7 +491,7 @@ private fun AddSubagentModelsDialog(
                         },
                         supportingContent = {
                             Text(
-                                providerDisplayName(ModelId.parse(model).providerName, customProviders),
+                                providerLabel(providerDisplayName(ModelId.parse(model).providerName, customProviders), customProviders),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         },

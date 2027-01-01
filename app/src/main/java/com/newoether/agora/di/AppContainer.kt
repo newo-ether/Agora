@@ -47,6 +47,7 @@ import com.newoether.agora.data.dataStore
 import com.newoether.agora.webui.WebUiController
 import com.newoether.agora.webui.WebUiSettingsStore
 import com.newoether.agora.util.appLanguageResources
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -240,16 +241,18 @@ class AppContainer(
 
     val localProvider: LocalProvider by lazy { LocalProvider(appContext, settingsRepository.localModels) }
 
+    private fun accountResources() = appContext.appLanguageResources(settingsRepository.application.appLanguage.value)
+
     /** Account sign-ins backing account-based providers. */
     val chatGptAccount: com.newoether.agora.auth.ChatGptAccount by lazy {
-        com.newoether.agora.auth.ChatGptAccount(appContext)
+        com.newoether.agora.auth.ChatGptAccount(appContext, displayResources = ::accountResources)
     }
     val deepSeekAccount: com.newoether.agora.auth.DeepSeekAccount by lazy {
-        com.newoether.agora.auth.DeepSeekAccount(appContext, currentAppVersion())
+        com.newoether.agora.auth.DeepSeekAccount(appContext, currentAppVersion(), displayResources = ::accountResources)
     }
 
     val openCodeAccount: com.newoether.agora.auth.OpenCodeAccount by lazy {
-        com.newoether.agora.auth.OpenCodeAccount(appContext, currentAppVersion())
+        com.newoether.agora.auth.OpenCodeAccount(appContext, currentAppVersion(), displayResources = ::accountResources)
     }
 
     fun oauthAccount(providerName: String): com.newoether.agora.auth.OAuthAccount? = when (providerName) {
@@ -611,7 +614,12 @@ class AppContainer(
                     attachmentProcessor = com.newoether.agora.viewmodel.AttachmentImportProcessor(application),
                     scope = scope,
                     uploadDirectory = appContext.filesDir,
-                    compactFailureMessage = { com.newoether.agora.viewmodel.compactFailureMessage(appContext, it) },
+                    text = com.newoether.agora.webui.WebUiSessionText(
+                        accountTemplate = settingsRepository.application.appLanguage.map {
+                            appContext.appLanguageResources(it).getString(com.newoether.agora.R.string.provider_account_name)
+                        },
+                        compactFailureMessage = { com.newoether.agora.viewmodel.compactFailureMessage(appContext, it) },
+                    ),
                     onConversationOpened = chatRuntime.onConversationOpened,
                     attachmentPolicy = {
                         val enabled = settingsRepository.tools.sandboxEnabled.state.value

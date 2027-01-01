@@ -111,7 +111,7 @@ class WebUiChatSessionEditorsTest {
         generation, stopAdapter, ChatClients(), conversations,
         mockk<ConversationStateRegistry> { every { getOrCreate(any()) } returns state },
         ConversationExecutionCoordinator(), settings, mockk<ConversationSettingsTransferCoordinator>(relaxed = true),
-        mockk<AttachmentImportProcessor>(), scope, temporary.newFolder(), { it.reason.name },
+        mockk<AttachmentImportProcessor>(), scope, temporary.newFolder(), text = WebUiSessionText(kotlinx.coroutines.flow.flowOf("%1\$s Account")) { it.reason.name },
     ) }
     @After fun finish() { scope.cancel() }
     private suspend fun ready(id: String? = null, seq: Long = 0): WebUiComposerState {

@@ -498,7 +498,7 @@ internal fun CompactSegmentBlock(
                                 } else {
                                     WithChatFontSize {
                                         Text(
-                                            text = "Image transcription is empty.",
+                                            text = stringResource(R.string.image_transcription_empty),
                                             style = ChatType.metaNormal,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                         )

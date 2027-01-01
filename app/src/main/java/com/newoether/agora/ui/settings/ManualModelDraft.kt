@@ -157,6 +157,7 @@ internal fun ManualModelDraft.CustomModelDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 CustomModelProviderPicker(
+                    customProviders = customProviders,
                     customModelProvider = customModelProvider,
                     customModelProviderMenuExpanded = customModelProviderMenuExpanded,
                     providerChoices = providerChoices,

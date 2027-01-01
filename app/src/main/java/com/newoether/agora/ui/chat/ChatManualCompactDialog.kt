@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.CustomProviderConfig
-import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.modelLabel
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.ui.components.clearFocusOnTap
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
@@ -85,7 +85,7 @@ internal fun ChatManualCompactDialog(
                     onExpandedChange = { if (!busy && !preserveContext) modelMenu = it },
                 ) {
                     OutlinedTextField(
-                        value = modelDisplayName(model, modelAliases, customProviders, modelProviderNameShown(model, modelProviderNames)),
+                        value = modelLabel(model, modelAliases, customProviders, modelProviderNameShown(model, modelProviderNames)),
                         onValueChange = {},
                         readOnly = true,
                         enabled = !busy && !preserveContext,
@@ -112,7 +112,7 @@ internal fun ChatManualCompactDialog(
                         enabledModels.sorted().forEach { candidate ->
                             AgoraDropdownMenuItem(
                                 text = {
-                                    Text(modelDisplayName(candidate, modelAliases, customProviders, modelProviderNameShown(candidate, modelProviderNames)))
+                                    Text(modelLabel(candidate, modelAliases, customProviders, modelProviderNameShown(candidate, modelProviderNames)))
                                 },
                                 onClick = {
                                     model = candidate

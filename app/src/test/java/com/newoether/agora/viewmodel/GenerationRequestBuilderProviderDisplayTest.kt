@@ -604,8 +604,11 @@ class GenerationRequestBuilderProviderDisplayTest {
         )
         every { directory.providerForModel(modelId) } returns providerId
         every { directory.isConfigured(providerId) } returns false
+        every { settings.application.appLanguage } returns MutableStateFlow("system")
+        val resources = mockk<android.content.res.Resources>()
+        every { appContext.resources } returns resources
         every {
-            appContext.getString(R.string.no_api_key_for_provider, providerAlias)
+            resources.getString(R.string.no_api_key_for_provider, providerAlias)
         } returns "No credentials configured for $providerAlias."
 
         val builder = GenerationRequestBuilder(

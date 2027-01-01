@@ -752,7 +752,9 @@ internal class WebUiSync(
         val shown = message.forDisplay(providers)
         // MessageInfoDialog: modelDisplayName(modelName, aliases, providers, modelProviderNameShown(...)).
         val modelDisplay = message.modelName?.let {
-            com.newoether.agora.data.modelDisplayName(it, display.modelAliases, providers, modelProviderNameShown(it, display.modelProviderNames))
+            com.newoether.agora.data.modelDisplayName(it, display.modelAliases, providers,
+                modelProviderNameShown(it, display.modelProviderNames),
+                display.resources.getString(com.newoether.agora.R.string.provider_account_name))
         }
         shown.toWeb(webPresentation(shown, isStreaming, display), modelDisplay)
     }

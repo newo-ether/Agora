@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CustomModelProviderPicker(
+    customProviders: List<com.newoether.agora.data.CustomProviderConfig>,
     customModelProvider: String,
     customModelProviderMenuExpanded: Boolean,
     providerChoices: List<String>,
@@ -30,7 +32,7 @@ internal fun CustomModelProviderPicker(
         onExpandedChange = { onExpandedChange(it) },
     ) {
         OutlinedTextField(
-            value = customModelProvider,
+            value = providerLabel(customModelProvider, customProviders),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
@@ -69,7 +71,7 @@ internal fun CustomModelProviderPicker(
         ) {
             providerChoices.forEach { providerName ->
                 AgoraDropdownMenuItem(
-                    text = { Text(providerName) },
+                    text = { Text(providerLabel(providerName, customProviders)) },
                     onClick = {
                         onProviderChange(providerName)
                         onExpandedChange(false)

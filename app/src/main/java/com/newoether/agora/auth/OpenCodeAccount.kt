@@ -60,13 +60,14 @@ class OpenCodeAccount internal constructor(
         context: Context,
         appVersion: String,
         file: OAuthCredentialFile = OAuthCredentialFile(context, "opencode-go", requireEncryption = true),
+        displayResources: () -> android.content.res.Resources = { context.resources },
     ) : this(
         appVersion,
         load = file::read,
         save = { if (it == null) file.delete() else file.write(it) },
         browser = { openInBrowser(context, it) },
         send = { executeForText(it, replayable = false, followRedirects = false) },
-        message = { context.getString(it) },
+        message = { displayResources().getString(it) },
     )
 
     private val mutex = Mutex()

@@ -1,5 +1,8 @@
 package com.newoether.agora.ui.onboarding
 
+import com.newoether.agora.auth.accountError
+import androidx.compose.ui.platform.LocalContext
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
@@ -96,7 +99,7 @@ internal fun ProviderPage(providers: List<String>, selected: String?, onSelect: 
                         else -> Icon(Icons.Rounded.Api, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(p, style = MaterialTheme.typography.titleMedium,
+                    Text(providerLabel(p), style = MaterialTheme.typography.titleMedium,
                         fontWeight = if (selected == p) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
@@ -124,7 +127,7 @@ private fun OnboardingProviderCard(
                         else -> Icon(Icons.Rounded.Api, null, modifier = size)
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(provider, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(providerLabel(provider), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -154,7 +157,7 @@ internal fun OnboardingAccountPage(
             Spacer(Modifier.height(12.dp))
         }
         if (!state.busy) state.error?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(LocalContext.current.resources.accountError(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(12.dp))
         }
         val button = Modifier.fillMaxWidth()

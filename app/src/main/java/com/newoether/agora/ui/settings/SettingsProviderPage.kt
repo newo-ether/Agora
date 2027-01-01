@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -261,7 +262,7 @@ private fun ProviderListPage(
                     var menuExpanded by remember { mutableStateOf(false) }
                     Box {
                         SettingsItem(
-                            headlineContent = { Text(name) },
+                            headlineContent = { Text(if (isBuiltIn && custom == null) providerLabel(name) else name) },
                             supportingContent = { Text(status.summary) },
                             leadingContent = {
                                 val tint = if (configured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)

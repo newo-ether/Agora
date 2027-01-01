@@ -36,8 +36,8 @@ internal class ComposerModelCatalog(
     fun thinkingCapability(responsesApi: Boolean) =
         thinkingCapabilityForSelectedModel(selected, providers, responsesApi = responsesApi)
 
-    fun label(model: String) =
-        modelDisplayName(model, aliases, providers, modelProviderNameShown(model, showProviders))
+    fun label(model: String, accountTemplate: String? = null) =
+        modelDisplayName(model, aliases, providers, modelProviderNameShown(model, showProviders), accountTemplate)
 
     fun sortedModels(): List<String> {
         val positions = providerOrder.withIndex().associate { (index, name) -> name to index }

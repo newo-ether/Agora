@@ -189,6 +189,13 @@ internal fun <T> repairOrphanedCustomProviderPreferenceKeys(
     return result
 }
 
+/** Apply an account label to a built-in reference only. Never translate arbitrary display text. */
+internal fun accountLabel(reference: String, template: String): String = when (reference) {
+    Constants.PROVIDER_CHATGPT, Constants.PROVIDER_DEEPSEEK_ACCOUNT, Constants.PROVIDER_OPENCODE_ACCOUNT ->
+        template.replace("%1\$s", reference.removeSuffix(" Account"))
+    else -> reference
+}
+
 fun providerDisplayName(
     providerReference: String,
     customProviders: List<CustomProviderConfig>,
@@ -481,11 +488,15 @@ fun modelDisplayName(
     aliases: Map<String, String>,
     customProviders: List<CustomProviderConfig>,
     showProviderName: Boolean,
+    accountTemplate: String? = null,
 ): String {
     val alias = modelAliasDisplayName(modelId, aliases, customProviders)
     if (!showProviderName) return alias
     val parsed = ModelId.parse(modelId)
-    return "$alias (${providerDisplayName(parsed.providerName, customProviders)})"
+    val name = providerDisplayName(parsed.providerName, customProviders)
+    val label = if (accountTemplate != null && name == parsed.providerName &&
+        customProviders.none { it.name == name }) accountLabel(name, accountTemplate) else name
+    return "$alias ($label)"
 }
 
 /**

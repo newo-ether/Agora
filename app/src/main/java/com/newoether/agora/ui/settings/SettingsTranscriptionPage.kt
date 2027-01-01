@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -255,7 +256,7 @@ private fun TranscriptionModelGroups(
                         )
                     },
                     supportingContent = if (transcriptionModel != null) {
-                        { Text(selectedProvider ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) }
+                        { Text(providerLabel(selectedProvider ?: "", customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) }
                     } else null,
                     leadingContent = {
                         when {
@@ -300,7 +301,7 @@ private fun TranscriptionModelGroups(
                         val isLocal = providerName.equals(Constants.PROVIDER_LOCAL, ignoreCase = true)
                         SettingsItem(
                             headlineContent = { Text(displayName) },
-                            supportingContent = { Text(providerName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) },
+                            supportingContent = { Text(providerLabel(providerName, customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) },
                             leadingContent = {
                                 when {
                                     isLocal -> Icon(LocalModelIcon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
@@ -371,7 +372,7 @@ private fun ChooseTranscriptionModel(
                     )
                     SettingsItem(
                         headlineContent = { Text(displayName, fontWeight = if (transcriptionModel == model) FontWeight.Bold else FontWeight.Normal) },
-                        supportingContent = { Text(providerDisplayName(dialogParsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall) },
+                        supportingContent = { Text(providerLabel(providerDisplayName(dialogParsed.providerName, customProviders), customProviders), style = MaterialTheme.typography.bodySmall) },
                         leadingContent = {
                             RadioButton(selected = transcriptionModel == model, onClick = {
                                 onSelect(model)
@@ -416,7 +417,7 @@ private fun AddTranscriptionModels(
                     val checked = model in selected
                     SettingsItem(
                         headlineContent = { Text(displayName) },
-                        supportingContent = { Text(providerDisplayName(addParsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall) },
+                        supportingContent = { Text(providerLabel(providerDisplayName(addParsed.providerName, customProviders), customProviders), style = MaterialTheme.typography.bodySmall) },
                         leadingContent = {
                             Checkbox(checked = checked, onCheckedChange = {
                                 selected = if (checked) selected - model else selected + model

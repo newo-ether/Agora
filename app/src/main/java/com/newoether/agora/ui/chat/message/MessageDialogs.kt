@@ -33,8 +33,9 @@ internal fun ChatMessage.infoModelLabel(
     aliases: Map<String, String>,
     providers: List<CustomProviderConfig>,
     showProviderName: Boolean,
+    accountTemplate: String? = null,
 ): String? = modelName?.takeIf { it.isNotBlank() }?.let {
-    if (modelNameIsLabel) it else modelDisplayName(it, aliases, providers, showProviderName)
+    if (modelNameIsLabel) it else modelDisplayName(it, aliases, providers, showProviderName, accountTemplate)
 }
 
 /** Read-only message metadata shown from the overflow menu. */
@@ -49,7 +50,7 @@ internal fun MessageInfoDialog(
     val sdf = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val dateString = if (message.timestamp == 0L) stringResource(R.string.unknown)
         else sdf.format(Date(message.timestamp))
-    val modelDisplay = message.infoModelLabel(modelAliases, customProviders, showProviderName)
+    val modelDisplay = message.infoModelLabel(modelAliases, customProviders, showProviderName, stringResource(R.string.provider_account_name))
         ?: stringResource(R.string.unknown)
     val tokenUsage = tokenUsagePresentation(message.tokenUsage)
     val inputTokens = when {

@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -207,7 +208,7 @@ internal fun ProviderRemoteEditor(
         title = when {
             creating -> stringResource(R.string.provider_custom_entry)
             isCustomEditor -> draft.name.ifBlank { providerName }
-            else -> providerName
+            else -> providerLabel(providerName)
         },
         onBack = guardedBack,
         scrollState = rememberSettingsScrollState(),
@@ -281,7 +282,7 @@ internal fun RemoveBuiltInProviderDialog(
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.provider_remove_title, providerName), fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.provider_remove_title, providerLabel(providerName)), fontWeight = FontWeight.Bold) },
         text = { Text(stringResource(R.string.provider_remove_text)) },
         confirmButton = {
             TextButton(

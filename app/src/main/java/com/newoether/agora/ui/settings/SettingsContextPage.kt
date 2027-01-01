@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
-import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.modelLabel
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.repository.CompactionSettings
@@ -163,7 +164,7 @@ internal fun SettingsContextPage(
                                 aliases,
                                 customProviders,
                             ),
-                            provider = providerDisplayName(parsed.providerName, customProviders),
+                            provider = providerLabel(providerDisplayName(parsed.providerName, customProviders), customProviders),
                             selected = compactModel == model,
                             onClick = {
                                 compaction.contextCompactModel.set(model)
@@ -309,7 +310,7 @@ private fun ContextCompactionGroup(
                             if (preserveSystemPrompt) {
                                 stringResource(R.string.context_compact_model_preserved)
                             } else compactModel?.let {
-                                modelDisplayName(it, aliases, customProviders, modelProviderNameShown(it, modelProviderNames))
+                                modelLabel(it, aliases, customProviders, modelProviderNameShown(it, modelProviderNames))
                             } ?: stringResource(R.string.title_gen_current_model)
                         )
                     },

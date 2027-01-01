@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -57,7 +58,11 @@ internal fun ProviderAddPage(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     BackHandler { onBack() }
-    val matches = BUILT_IN_REMOTE_PROVIDERS.filter { it.contains(query.trim(), ignoreCase = true) }
+    val template = stringResource(R.string.provider_account_name)
+    val matches = BUILT_IN_REMOTE_PROVIDERS.filter {
+        it.contains(query.trim(), ignoreCase = true) ||
+            com.newoether.agora.data.accountLabel(it, template).contains(query.trim(), ignoreCase = true)
+    }
 
     CollapsingSettingsScaffold(
         title = stringResource(R.string.custom_provider_add_title),
@@ -132,7 +137,7 @@ internal fun ProviderAddPage(
                             }
                             SettingsItem(
                                 headlineContent = {
-                                    Text(name, color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha))
+                                    Text(providerLabel(name), color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha))
                                 },
                                 supportingContent = {
                                     Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha))

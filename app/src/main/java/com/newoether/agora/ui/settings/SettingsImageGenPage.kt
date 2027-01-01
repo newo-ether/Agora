@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -154,7 +155,7 @@ internal fun SettingsImageGenPage(
                                 Text(displayName, color = if (parsed == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                             },
                             supportingContent = if (providerName != null) {
-                                { Text(providerName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) }
+                                { Text(providerLabel(providerName, customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)) }
                             } else null,
                             leadingContent = {
                                 when {
@@ -246,7 +247,7 @@ internal fun SettingsImageGenPage(
                             )
                             SettingsItem(
                                 headlineContent = { Text(displayName, fontWeight = if (selectedModel == model) FontWeight.Bold else FontWeight.Normal) },
-                                supportingContent = { Text(providerDisplayName(parsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall) },
+                                supportingContent = { Text(providerLabel(providerDisplayName(parsed.providerName, customProviders), customProviders), style = MaterialTheme.typography.bodySmall) },
                                 leadingContent = {
                                     RadioButton(selected = selectedModel == model, onClick = {
                                         images.imageGenModel.set(model); showModelDialog = false

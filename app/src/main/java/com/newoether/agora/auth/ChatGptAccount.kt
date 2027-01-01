@@ -61,6 +61,7 @@ class ChatGptAccount internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
     private val file: OAuthCredentialFile = OAuthCredentialFile(context.applicationContext, "chatgpt"),
     private val authorizeBrowser: (suspend () -> ChatGptCredential)? = null,
+    private val displayResources: () -> android.content.res.Resources = { context.resources },
     private val send: suspend (Request) -> Pair<Int, String> = { executeForText(it, replayable = false) },
 ) : OAuthTokenSource, OAuthAccount {
     private val appContext = context.applicationContext
@@ -207,8 +208,8 @@ class ChatGptAccount internal constructor(
                             return@await null to CallbackReply.Redirect(authorizeUrl(previous, next, redirectUri))
                         }
                         val reply = result.fold(
-                            onSuccess = { CallbackReply.Page("Signed in", "You can return to Agora now.") },
-                            onFailure = { CallbackReply.Page("Sign-in failed", it.message ?: "Unknown error") },
+                            onSuccess = { displayResources().signInPage() },
+                            onFailure = { displayResources().signInPage(it.message.orEmpty()) },
                         )
                         result to reply
                     }

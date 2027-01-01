@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import com.newoether.agora.data.modelAliasDisplayName
-import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.modelLabel
 import com.newoether.agora.data.modelProviderNameShown
 import com.newoether.agora.data.providerDisplayName
 import com.newoether.agora.data.repository.ModelSettings
@@ -77,7 +78,7 @@ internal fun SettingsTitleGenPage(
                                     headlineContent = { Text(stringResource(R.string.title_gen_model)) },
                                     supportingContent = {
                                         val displayName = if (titleGenModel == null) stringResource(R.string.title_gen_current_model) else {
-                                            modelDisplayName(titleGenModel!!, modelAliases, customProviders, modelProviderNameShown(titleGenModel, modelProviderNames))
+                                            modelLabel(titleGenModel!!, modelAliases, customProviders, modelProviderNameShown(titleGenModel, modelProviderNames))
                                         }
                                         Text(displayName)
                                     },
@@ -164,7 +165,7 @@ internal fun SettingsTitleGenPage(
                         )
                         SettingsItem(
                             headlineContent = { Text(displayName, fontWeight = if (titleGenModel == model) FontWeight.Bold else FontWeight.Normal) },
-                            supportingContent = { Text(providerDisplayName(titleParsed.providerName, customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
+                            supportingContent = { Text(providerLabel(providerDisplayName(titleParsed.providerName, customProviders), customProviders), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                             leadingContent = {
                                 RadioButton(selected = titleGenModel == model, onClick = {
                                     titles.titleGenerationModel.set(model)

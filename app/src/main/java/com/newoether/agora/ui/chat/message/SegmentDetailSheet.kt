@@ -472,7 +472,7 @@ internal fun SegmentDetailSheet(
                                             detailSeg.content.isBlank()
                                         ) {
                                             Text(
-                                                text = "Image transcription is empty.",
+                                                text = stringResource(R.string.image_transcription_empty),
                                                 style = ChatType.body,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     .copy(alpha = 0.4f),
@@ -536,7 +536,7 @@ internal fun SegmentDetailSheet(
                                     seg.content.isBlank()
                                 ) {
                                     Text(
-                                        text = "Image transcription is empty.",
+                                        text = stringResource(R.string.image_transcription_empty),
                                         style = ChatType.body,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                             .copy(alpha = 0.4f),

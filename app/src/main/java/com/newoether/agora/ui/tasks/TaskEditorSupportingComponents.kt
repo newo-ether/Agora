@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.tasks
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -602,7 +603,7 @@ internal fun ModelPickerDialog(
                     val parsed = ModelId.parse(model)
                     ChoiceRow(
                         label = modelAliasDisplayName(model, modelAliases, customProviders),
-                        sub = providerDisplayName(parsed.providerName, customProviders),
+                        sub = providerLabel(providerDisplayName(parsed.providerName, customProviders), customProviders),
                         selected = selected == model,
                         onClick = { onSelect(model) },
                     )

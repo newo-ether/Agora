@@ -353,7 +353,7 @@ class WebUiImageArtifactTest {
             registry = mockk { every { getOrCreate(any()) } returns state },
             executionCoordinator = com.newoether.agora.automation.ConversationExecutionCoordinator(),
             settings = settings, transfers = mockk(relaxed = true), attachmentProcessor = processor,
-            scope = scope, uploadDirectory = root, compactFailureMessage = { it.reason.name },
+            scope = scope, uploadDirectory = root, text = WebUiSessionText(kotlinx.coroutines.flow.flowOf("%1\$s Account")) { it.reason.name },
             allowLocalSandbox = { true }, sandboxHomeDir = { home },
         )
         try {

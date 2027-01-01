@@ -55,7 +55,7 @@ import com.newoether.agora.automation.CronExpression
 import com.newoether.agora.automation.ScheduleType
 import com.newoether.agora.automation.TaskSchedule
 import com.newoether.agora.data.local.TaskEntity
-import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.modelLabel
 import com.newoether.agora.data.modelProviderNameShown
 import java.util.Calendar
 import com.newoether.agora.ui.chat.ChatDeleteConfirmDialog
@@ -318,7 +318,7 @@ internal fun TaskDetailPage(
                             headlineContent = { Text(stringResource(R.string.task_model)) },
                             supportingContent = {
                                 Text(
-                                    modelId?.let { modelDisplayName(it, modelAliases, customProviders, modelProviderNameShown(it, modelProviderNames)) }
+                                    modelId?.let { modelLabel(it, modelAliases, customProviders, modelProviderNameShown(it, modelProviderNames)) }
                                         ?: stringResource(R.string.task_model_default)
                                 )
                             },

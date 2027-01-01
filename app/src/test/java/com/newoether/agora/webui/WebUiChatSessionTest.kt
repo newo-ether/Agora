@@ -165,7 +165,7 @@ class WebUiChatSessionTest {
         },
         scope = scope,
         uploadDirectory = uploadDirectory,
-        compactFailureMessage = { it.reason.name },
+        text = WebUiSessionText(kotlinx.coroutines.flow.flowOf("%1\$s Account")) { it.reason.name },
         onConversationOpened = openedOwners::add,
     ) }
 

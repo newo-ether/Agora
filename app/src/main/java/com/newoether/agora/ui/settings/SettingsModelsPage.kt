@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -96,7 +97,9 @@ internal fun SettingsModelsPage(
     val manualModelGroups = remember(customModels, manualProviderOrder) {
         customModelGroups(customModels, manualProviderOrder)
     }
+    val accountTemplate = stringResource(R.string.provider_account_name)
     val autoFetchedModelGroups = remember(
+        accountTemplate,
         availableModels,
         customModels,
         modelAliases,
@@ -108,6 +111,7 @@ internal fun SettingsModelsPage(
             customModels = customModels,
             modelAliases = modelAliases,
             query = modelSearchQuery,
+            accountTemplate = accountTemplate,
             providerOrder = providerList,
         )
     }
@@ -285,7 +289,7 @@ private fun LazyListScope.defaultModelSection(
                 supportingContent = if (hasEnabledModels) {
                     {
                         Text(
-                            providerName,
+                            providerLabel(providerName, customProviders),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
                                 alpha = 0.6f,
@@ -340,7 +344,7 @@ private fun ActiveModelDialog(
                         },
                         supportingContent = {
                             Text(
-                                providerName,
+                                providerLabel(providerName, customProviders),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         },

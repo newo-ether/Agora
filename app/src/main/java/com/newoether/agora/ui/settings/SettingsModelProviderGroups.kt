@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.settings
 
+import com.newoether.agora.ui.providerLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
@@ -95,7 +96,7 @@ internal fun LazyListScope.modelProviderGroups(
                 val isLocalHeader =
                     displayProviderName.equals(Constants.PROVIDER_LOCAL, ignoreCase = true)
                 SettingsItem(
-                    headlineContent = { Text(displayProviderName) },
+                    headlineContent = { Text(providerLabel(displayProviderName, customProviders)) },
                     supportingContent = {
                         val enabledCount = models.count { it in enabledModels }
                         Text(

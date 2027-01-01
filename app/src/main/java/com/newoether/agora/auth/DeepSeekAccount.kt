@@ -55,6 +55,7 @@ class DeepSeekAccount internal constructor(
     private val appVersion: String,
     private val file: OAuthCredentialFile = OAuthCredentialFile(context.applicationContext, "deepseek"),
     private val authorizeBrowser: (suspend () -> DeepSeekCredential)? = null,
+    private val displayResources: () -> android.content.res.Resources = { context.resources },
     private val send: suspend (Request) -> Pair<Int, String> = { executeForText(it, followRedirects = false) },
 ) : OAuthTokenSource, OAuthAccount {
     private val mutex = Mutex()
@@ -228,7 +229,7 @@ class DeepSeekAccount internal constructor(
                         }
                         val reply = outcome.fold(
                             onSuccess = { CallbackReply.Redirect(it.second) },
-                            onFailure = { CallbackReply.Page("Sign-in failed", it.message ?: "Unknown error") },
+                            onFailure = { displayResources().signInPage(it.message.orEmpty()) },
                         )
                         outcome.map { it.first } to reply
                     }.getOrThrow()
