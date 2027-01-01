@@ -3,11 +3,11 @@ package com.newoether.agora.sandbox
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.newoether.agora.api.LocalModelRuntime
 import com.newoether.agora.data.SANDBOX_SHARED_STORAGE_ENABLED
-import com.newoether.agora.data.SettingsManager
-import com.newoether.agora.data.dataStore
+import com.newoether.agora.data.ToolsPreferences
 import com.newoether.agora.data.local.ChatDatabase
 import com.newoether.agora.data.repository.SettingsRepository
 import com.newoether.agora.di.AppContainer
@@ -22,9 +22,14 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -125,14 +130,23 @@ class PlaySandboxFlavorTest {
     @Test
     fun oldMountSettingCannotEnableSharedStorage() = runTest {
         val application = RuntimeEnvironment.getApplication()
-        application.dataStore.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = true }
-        val settings = SettingsManager(application)
-        assertFalse(settings.tools.sharedStorage.first())
-        assertFalse(SandboxSharedStorageAccess.isGranted(application))
-        assertTrue(SandboxSharedStorageAccess.settingsIntent(application) == null)
-        assertTrue(SandboxSharedStorageAccess.legacyPermissions.isEmpty())
-        settings.tools.saveSharedStorage(false)
-        assertTrue(application.dataStore.data.first()[SANDBOX_SHARED_STORAGE_ENABLED] == true)
+        // The process-wide dataStore delegate may still point to another Robolectric application's files.
+        val job = SupervisorJob()
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(job + Dispatchers.IO)) {
+                temporaryFolder.root.resolve("settings.preferences_pb")
+            }
+            store.edit { it[SANDBOX_SHARED_STORAGE_ENABLED] = true }
+            val tools = ToolsPreferences(store, Json { ignoreUnknownKeys = true })
+            assertFalse(tools.sharedStorage.first())
+            assertFalse(SandboxSharedStorageAccess.isGranted(application))
+            assertTrue(SandboxSharedStorageAccess.settingsIntent(application) == null)
+            assertTrue(SandboxSharedStorageAccess.legacyPermissions.isEmpty())
+            tools.saveSharedStorage(false)
+            assertTrue(store.data.first()[SANDBOX_SHARED_STORAGE_ENABLED] == true)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     @Test
