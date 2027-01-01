@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">모델이 접근할 수 있는 원격 대화와 작업을 선택하세요</string>
+    <string name="remote_tools_enable">Remote 도구 사용</string>
+    <string name="remote_tools_access">접근 범위</string>
+    <string name="remote_tools_permissions">작업 권한</string>
+    <string name="remote_tools_read">메시지 읽기</string>
+    <string name="remote_tools_read_desc">화면에 표시되는 사용자와 어시스턴트의 메시지 본문을 현재 모델과 공유합니다</string>
+    <string name="remote_tools_send">메시지 보내기</string>
+    <string name="remote_tools_send_desc">기존 대화에 텍스트를 보냅니다. 원격 작업이 실행될 수 있습니다.</string>
+    <string name="remote_tools_stop">생성 중지</string>
+    <string name="remote_tools_stop_desc">컴퓨터에서 시작한 작업을 포함해 지정한 턴을 중지합니다</string>
+    <string name="remote_tools_deny">꺼짐</string>
+    <string name="remote_tools_ask">항상 묻기</string>
+    <string name="remote_tools_allow">허용</string>
+    <string name="remote_tools_chosen">하네스 %1$d개 선택됨</string>
+    <string name="remote_tools_count">대화 %1$d개</string>
+    <string name="remote_tools_none">접근 권한 없음</string>
+    <string name="remote_tools_all">모든 대화</string>
+    <string name="remote_tools_all_desc">이 하네스에서 앞으로 만들 대화도 포함합니다</string>
+    <string name="remote_tools_warning">모델은 허용된 기기, 하네스, 대화 제목과 상태를 볼 수 있습니다. 메시지 본문을 읽으려면 별도의 권한이 필요합니다.</string>
+    <string name="remote_tools_unattended">매번 묻지 않고 허용할 작업</string>
+    <string name="remote_tools_clear">모든 접근 권한 지우기</string>
+    <string name="remote_tools_clear_desc">페어링된 기기, 대화 및 실행 중인 작업은 유지됩니다</string>
+    <string name="remote_tools_grant">접근을 허용할까요?</string>
+    <string name="remote_tools_remove">접근 권한 취소</string>
+    <string name="remote_tools_remove_desc">대화는 유지하고 이 하네스에 대한 접근 권한을 취소합니다</string>
+    <string name="remote_tools_filter">불러온 제목 필터링</string>
+    <string name="remote_tools_failed">Remote를 새로고침하지 못했습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="remote_tools_unsupported">이 하네스에 연결하고 인증한 후 접근을 허용하세요</string>
+    <string name="remote_tools_read_prompt">현재 모델이 메시지를 최대 %1$s개 읽도록 허용할까요?</string>
+    <string name="remote_tools_stop_prompt">원격 턴 %1$s을 중지할까요?</string>
+    <string name="remote_tools_send_prompt">이 메시지를 보낼까요? 원격 기기에서 작업이 실행될 수 있습니다.</string>
+    <string name="remote_tools_browse">원격 대화</string>
+    <string name="remote_tools_save_failed">Remote 접근 권한을 저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="remote_tools_search">Remote 도구 찾기</string>
+    <string name="remote_tools_call">Remote 도구 사용</string>
+</resources>

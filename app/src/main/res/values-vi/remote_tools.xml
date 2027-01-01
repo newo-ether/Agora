@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">Chọn cuộc trò chuyện và thao tác từ xa mà mô hình có thể sử dụng</string>
+    <string name="remote_tools_enable">Bật công cụ Remote</string>
+    <string name="remote_tools_access">Phạm vi truy cập</string>
+    <string name="remote_tools_permissions">Quyền thao tác</string>
+    <string name="remote_tools_read">Đọc tin nhắn</string>
+    <string name="remote_tools_read_desc">Chia sẻ phần văn bản hiển thị của người dùng và trợ lý với mô hình hiện tại</string>
+    <string name="remote_tools_send">Gửi tin nhắn</string>
+    <string name="remote_tools_send_desc">Gửi văn bản vào cuộc trò chuyện hiện có. Thao tác này có thể kích hoạt hành động từ xa.</string>
+    <string name="remote_tools_stop">Dừng tạo phản hồi</string>
+    <string name="remote_tools_stop_desc">Dừng một lượt cụ thể, kể cả tác vụ khởi chạy trên máy tính</string>
+    <string name="remote_tools_deny">Tắt</string>
+    <string name="remote_tools_ask">Luôn hỏi</string>
+    <string name="remote_tools_allow">Cho phép</string>
+    <string name="remote_tools_chosen">Đã chọn %1$d môi trường</string>
+    <string name="remote_tools_count">%1$d cuộc trò chuyện</string>
+    <string name="remote_tools_none">Chưa cấp quyền</string>
+    <string name="remote_tools_all">Tất cả cuộc trò chuyện</string>
+    <string name="remote_tools_all_desc">Bao gồm các cuộc trò chuyện sẽ tạo trong môi trường này</string>
+    <string name="remote_tools_warning">Mô hình có thể xem thiết bị, môi trường được phép, tiêu đề và trạng thái cuộc trò chuyện. Cần cấp quyền riêng để đọc nội dung tin nhắn.</string>
+    <string name="remote_tools_unattended">Không hỏi lại mỗi lần</string>
+    <string name="remote_tools_clear">Thu hồi mọi quyền truy cập</string>
+    <string name="remote_tools_clear_desc">Giữ lại thiết bị đã ghép nối, cuộc trò chuyện và tác vụ đang chạy</string>
+    <string name="remote_tools_grant">Cho phép truy cập?</string>
+    <string name="remote_tools_remove">Thu hồi quyền truy cập</string>
+    <string name="remote_tools_remove_desc">Thu hồi quyền truy cập môi trường này và giữ lại các cuộc trò chuyện</string>
+    <string name="remote_tools_filter">Lọc tiêu đề đã tải</string>
+    <string name="remote_tools_failed">Không thể làm mới Remote. Hãy kiểm tra kết nối rồi thử lại.</string>
+    <string name="remote_tools_unsupported">Kết nối và xác minh môi trường này để cấp quyền truy cập</string>
+    <string name="remote_tools_read_prompt">Cho phép mô hình hiện tại đọc tối đa %1$s tin nhắn?</string>
+    <string name="remote_tools_stop_prompt">Dừng lượt từ xa %1$s?</string>
+    <string name="remote_tools_send_prompt">Gửi tin nhắn này? Tin nhắn có thể kích hoạt hành động trên thiết bị từ xa.</string>
+    <string name="remote_tools_browse">Cuộc trò chuyện từ xa</string>
+    <string name="remote_tools_save_failed">Không thể lưu quyền truy cập Remote. Hãy thử lại.</string>
+    <string name="remote_tools_search">Tìm công cụ Remote</string>
+    <string name="remote_tools_call">Dùng công cụ Remote</string>
+</resources>

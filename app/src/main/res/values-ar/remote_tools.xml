@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">اختر المحادثات والإجراءات البعيدة المتاحة للنموذج</string>
+    <string name="remote_tools_enable">تفعيل أدوات Remote</string>
+    <string name="remote_tools_access">نطاق الوصول</string>
+    <string name="remote_tools_permissions">أذونات الإجراءات</string>
+    <string name="remote_tools_read">قراءة الرسائل</string>
+    <string name="remote_tools_read_desc">مشاركة النص الظاهر لرسائل المستخدم والمساعد مع النموذج الحالي</string>
+    <string name="remote_tools_send">إرسال الرسائل</string>
+    <string name="remote_tools_send_desc">إرسال نص إلى محادثات حالية. قد يؤدي ذلك إلى تنفيذ إجراءات عن بُعد.</string>
+    <string name="remote_tools_stop">إيقاف التوليد</string>
+    <string name="remote_tools_stop_desc">إيقاف جولة محددة، بما في ذلك المهام التي بدأت على الكمبيوتر</string>
+    <string name="remote_tools_deny">إيقاف</string>
+    <string name="remote_tools_ask">السؤال في كل مرة</string>
+    <string name="remote_tools_allow">سماح</string>
+    <string name="remote_tools_chosen">بيئات التشغيل المحددة: %1$d</string>
+    <string name="remote_tools_count">عدد المحادثات: %1$d</string>
+    <string name="remote_tools_none">لا يوجد إذن بالوصول</string>
+    <string name="remote_tools_all">كل المحادثات</string>
+    <string name="remote_tools_all_desc">تضمين المحادثات التي ستُنشأ في هذه البيئة</string>
+    <string name="remote_tools_warning">يمكن للنموذج رؤية الأجهزة وبيئات التشغيل المصرح بها وعناوين المحادثات وحالتها. تتطلب قراءة نص الرسائل إذنًا منفصلًا.</string>
+    <string name="remote_tools_unattended">دون السؤال في كل مرة</string>
+    <string name="remote_tools_clear">إلغاء جميع أذونات الوصول</string>
+    <string name="remote_tools_clear_desc">الاحتفاظ بالأجهزة المقترنة والمحادثات والمهام الجارية</string>
+    <string name="remote_tools_grant">هل تسمح بالوصول؟</string>
+    <string name="remote_tools_remove">إلغاء إذن الوصول</string>
+    <string name="remote_tools_remove_desc">إلغاء الوصول إلى هذه البيئة مع الاحتفاظ بالمحادثات</string>
+    <string name="remote_tools_filter">تصفية العناوين المحمّلة</string>
+    <string name="remote_tools_failed">تعذّر تحديث Remote. تحقق من الاتصال وأعِد المحاولة.</string>
+    <string name="remote_tools_unsupported">اتصل بهذه البيئة وتحقق منها لمنح الإذن بالوصول</string>
+    <string name="remote_tools_read_prompt">هل تسمح للنموذج الحالي بقراءة ما يصل إلى %1$s من الرسائل؟</string>
+    <string name="remote_tools_stop_prompt">هل تريد إيقاف الجولة البعيدة %1$s؟</string>
+    <string name="remote_tools_send_prompt">هل تريد إرسال هذه الرسالة؟ قد يؤدي ذلك إلى تنفيذ إجراءات على الجهاز البعيد.</string>
+    <string name="remote_tools_browse">محادثة عن بُعد</string>
+    <string name="remote_tools_save_failed">تعذّر حفظ أذونات Remote. أعِد المحاولة.</string>
+    <string name="remote_tools_search">البحث عن أدوات Remote</string>
+    <string name="remote_tools_call">استخدام أدوات Remote</string>
+</resources>

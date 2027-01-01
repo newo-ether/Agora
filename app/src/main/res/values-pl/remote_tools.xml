@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">Wybierz zdalne rozmowy i działania dostępne dla modelu</string>
+    <string name="remote_tools_enable">Włącz narzędzia Remote</string>
+    <string name="remote_tools_access">Zakres dostępu</string>
+    <string name="remote_tools_permissions">Uprawnienia do działań</string>
+    <string name="remote_tools_read">Czytanie wiadomości</string>
+    <string name="remote_tools_read_desc">Udostępniaj bieżącemu modelowi widoczny tekst użytkownika i asystenta</string>
+    <string name="remote_tools_send">Wysyłanie wiadomości</string>
+    <string name="remote_tools_send_desc">Wysyłaj tekst do istniejących rozmów. Może to uruchomić zdalne działania.</string>
+    <string name="remote_tools_stop">Zatrzymywanie generowania</string>
+    <string name="remote_tools_stop_desc">Zatrzymaj wskazaną turę, również rozpoczętą na komputerze</string>
+    <string name="remote_tools_deny">Wył.</string>
+    <string name="remote_tools_ask">Pytaj za każdym razem</string>
+    <string name="remote_tools_allow">Zezwól</string>
+    <string name="remote_tools_chosen">Wybrane środowiska: %1$d</string>
+    <string name="remote_tools_count">Liczba rozmów: %1$d</string>
+    <string name="remote_tools_none">Brak dostępu</string>
+    <string name="remote_tools_all">Wszystkie rozmowy</string>
+    <string name="remote_tools_all_desc">Uwzględnij przyszłe rozmowy w tym środowisku</string>
+    <string name="remote_tools_warning">Model widzi urządzenia i środowiska objęte zgodą oraz tytuły i stan rozmów. Czytanie wiadomości wymaga osobnej zgody.</string>
+    <string name="remote_tools_unattended">Bez pytania za każdym razem</string>
+    <string name="remote_tools_clear">Cofnij wszystkie uprawnienia</string>
+    <string name="remote_tools_clear_desc">Zachowaj sparowane urządzenia, rozmowy i trwające zadania</string>
+    <string name="remote_tools_grant">Zezwolić na dostęp?</string>
+    <string name="remote_tools_remove">Cofnij dostęp</string>
+    <string name="remote_tools_remove_desc">Odbierz dostęp do tego środowiska bez usuwania rozmów</string>
+    <string name="remote_tools_filter">Filtruj wczytane tytuły</string>
+    <string name="remote_tools_failed">Nie udało się odświeżyć Remote. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="remote_tools_unsupported">Połącz się z tym środowiskiem i zweryfikuj je, aby przyznać dostęp</string>
+    <string name="remote_tools_read_prompt">Czy bieżący model może przeczytać do %1$s wiadomości?</string>
+    <string name="remote_tools_stop_prompt">Zatrzymać zdalną turę %1$s?</string>
+    <string name="remote_tools_send_prompt">Wysłać tę wiadomość? Może ona uruchomić działania na zdalnym urządzeniu.</string>
+    <string name="remote_tools_browse">Rozmowa zdalna</string>
+    <string name="remote_tools_save_failed">Nie udało się zapisać uprawnień Remote. Spróbuj ponownie.</string>
+    <string name="remote_tools_search">Znajdź narzędzia Remote</string>
+    <string name="remote_tools_call">Użyj narzędzi Remote</string>
+</resources>

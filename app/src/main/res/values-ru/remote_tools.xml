@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">Выберите доступные модели удалённые чаты и действия</string>
+    <string name="remote_tools_enable">Включить инструменты Remote</string>
+    <string name="remote_tools_access">Область доступа</string>
+    <string name="remote_tools_permissions">Разрешения на действия</string>
+    <string name="remote_tools_read">Чтение сообщений</string>
+    <string name="remote_tools_read_desc">Передавать текущей модели видимый текст пользователя и ассистента</string>
+    <string name="remote_tools_send">Отправка сообщений</string>
+    <string name="remote_tools_send_desc">Отправлять текст в существующие чаты. Это может запустить действия на другом устройстве.</string>
+    <string name="remote_tools_stop">Остановка генерации</string>
+    <string name="remote_tools_stop_desc">Остановить конкретный ход, даже если он начат на компьютере</string>
+    <string name="remote_tools_deny">Выкл.</string>
+    <string name="remote_tools_ask">Спрашивать каждый раз</string>
+    <string name="remote_tools_allow">Разрешить</string>
+    <string name="remote_tools_chosen">Выбрано сред: %1$d</string>
+    <string name="remote_tools_count">Чатов: %1$d</string>
+    <string name="remote_tools_none">Нет доступа</string>
+    <string name="remote_tools_all">Все чаты</string>
+    <string name="remote_tools_all_desc">Включая чаты, которые будут созданы в этой среде</string>
+    <string name="remote_tools_warning">Модель видит разрешённые устройства и среды, заголовки и состояние чатов. Для чтения текста нужно отдельное разрешение.</string>
+    <string name="remote_tools_unattended">Без запроса каждый раз</string>
+    <string name="remote_tools_clear">Отозвать все разрешения</string>
+    <string name="remote_tools_clear_desc">Сохранить сопряжённые устройства, чаты и текущие задачи</string>
+    <string name="remote_tools_grant">Разрешить доступ?</string>
+    <string name="remote_tools_remove">Отозвать доступ</string>
+    <string name="remote_tools_remove_desc">Закрыть доступ к этой среде и сохранить чаты</string>
+    <string name="remote_tools_filter">Фильтр загруженных заголовков</string>
+    <string name="remote_tools_failed">Не удалось обновить Remote. Проверьте подключение и повторите попытку.</string>
+    <string name="remote_tools_unsupported">Подключитесь к среде и подтвердите её для предоставления доступа</string>
+    <string name="remote_tools_read_prompt">Разрешить текущей модели прочитать до %1$s сообщений?</string>
+    <string name="remote_tools_stop_prompt">Остановить удалённый ход %1$s?</string>
+    <string name="remote_tools_send_prompt">Отправить сообщение? Это может запустить действия на удалённом устройстве.</string>
+    <string name="remote_tools_browse">Удалённый чат</string>
+    <string name="remote_tools_save_failed">Не удалось сохранить разрешения Remote. Повторите попытку.</string>
+    <string name="remote_tools_search">Найти инструменты Remote</string>
+    <string name="remote_tools_call">Использовать инструменты Remote</string>
+</resources>

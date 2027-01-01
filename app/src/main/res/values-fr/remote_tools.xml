@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">Choisir les conversations et actions à distance accessibles au modèle</string>
+    <string name="remote_tools_enable">Activer les outils Remote</string>
+    <string name="remote_tools_access">Périmètre d’accès</string>
+    <string name="remote_tools_permissions">Autorisations des actions</string>
+    <string name="remote_tools_read">Lire les messages</string>
+    <string name="remote_tools_read_desc">Partager le texte visible de l’utilisateur et de l’assistant avec le modèle actuel</string>
+    <string name="remote_tools_send">Envoyer des messages</string>
+    <string name="remote_tools_send_desc">Envoyer du texte dans une conversation existante. Des actions à distance peuvent se déclencher.</string>
+    <string name="remote_tools_stop">Arrêter la génération</string>
+    <string name="remote_tools_stop_desc">Arrêter un tour précis, même s’il a été lancé depuis l’ordinateur</string>
+    <string name="remote_tools_deny">Désactivé</string>
+    <string name="remote_tools_ask">Toujours demander</string>
+    <string name="remote_tools_allow">Autoriser</string>
+    <string name="remote_tools_chosen">Environnements sélectionnés : %1$d</string>
+    <string name="remote_tools_count">Conversations : %1$d</string>
+    <string name="remote_tools_none">Aucun accès</string>
+    <string name="remote_tools_all">Toutes les conversations</string>
+    <string name="remote_tools_all_desc">Inclure les futures conversations de cet environnement</string>
+    <string name="remote_tools_warning">Le modèle voit les appareils et environnements autorisés, les titres et l’état des conversations. La lecture des messages nécessite une autorisation distincte.</string>
+    <string name="remote_tools_unattended">Sans demander à chaque fois</string>
+    <string name="remote_tools_clear">Révoquer tous les accès</string>
+    <string name="remote_tools_clear_desc">Conserver les appareils associés, les conversations et les tâches en cours</string>
+    <string name="remote_tools_grant">Autoriser l’accès ?</string>
+    <string name="remote_tools_remove">Révoquer l’accès</string>
+    <string name="remote_tools_remove_desc">Retirer l’accès à cet environnement sans supprimer les conversations</string>
+    <string name="remote_tools_filter">Filtrer les titres chargés</string>
+    <string name="remote_tools_failed">Impossible d’actualiser Remote. Vérifiez la connexion et réessayez.</string>
+    <string name="remote_tools_unsupported">Connectez et vérifiez cet environnement pour autoriser l’accès</string>
+    <string name="remote_tools_read_prompt">Autoriser le modèle actuel à lire jusqu’à %1$s messages ?</string>
+    <string name="remote_tools_stop_prompt">Arrêter le tour distant %1$s ?</string>
+    <string name="remote_tools_send_prompt">Envoyer ce message ? Il peut déclencher des actions sur l’appareil distant.</string>
+    <string name="remote_tools_browse">Conversation à distance</string>
+    <string name="remote_tools_save_failed">Impossible d’enregistrer les accès à Remote. Réessayez.</string>
+    <string name="remote_tools_search">Rechercher des outils Remote</string>
+    <string name="remote_tools_call">Utiliser les outils Remote</string>
+</resources>

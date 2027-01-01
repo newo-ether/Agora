@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">モデルがアクセスできるリモートの会話と操作を選択します</string>
+    <string name="remote_tools_enable">Remote ツールを有効にする</string>
+    <string name="remote_tools_access">アクセス範囲</string>
+    <string name="remote_tools_permissions">操作の権限</string>
+    <string name="remote_tools_read">メッセージを読む</string>
+    <string name="remote_tools_read_desc">表示されているユーザーとアシスタントの本文を現在のモデルと共有します</string>
+    <string name="remote_tools_send">メッセージを送信</string>
+    <string name="remote_tools_send_desc">既存の会話にテキストを送信します。リモートで操作が実行される場合があります。</string>
+    <string name="remote_tools_stop">生成を停止</string>
+    <string name="remote_tools_stop_desc">パソコンで開始した作業も含め、指定したターンを停止します</string>
+    <string name="remote_tools_deny">オフ</string>
+    <string name="remote_tools_ask">毎回確認</string>
+    <string name="remote_tools_allow">許可</string>
+    <string name="remote_tools_chosen">選択したハーネス数 %1$d</string>
+    <string name="remote_tools_count">会話 %1$d 件</string>
+    <string name="remote_tools_none">アクセス権なし</string>
+    <string name="remote_tools_all">すべての会話</string>
+    <string name="remote_tools_all_desc">このハーネスで今後作成する会話も含めます</string>
+    <string name="remote_tools_warning">モデルは許可された端末、ハーネス、会話のタイトルと状態を確認できます。本文を読むには別途許可が必要です。</string>
+    <string name="remote_tools_unattended">毎回確認せずに許可する操作</string>
+    <string name="remote_tools_clear">すべての許可を取り消す</string>
+    <string name="remote_tools_clear_desc">ペア設定済みの端末、会話、実行中のタスクは保持します</string>
+    <string name="remote_tools_grant">アクセスを許可しますか？</string>
+    <string name="remote_tools_remove">アクセス権を取り消す</string>
+    <string name="remote_tools_remove_desc">会話を保持したまま、このハーネスへのアクセス権を取り消します</string>
+    <string name="remote_tools_filter">読み込み済みのタイトルを絞り込む</string>
+    <string name="remote_tools_failed">Remote を更新できませんでした。接続を確認して再試行してください。</string>
+    <string name="remote_tools_unsupported">アクセスを許可するにはこのハーネスに接続して認証してください</string>
+    <string name="remote_tools_read_prompt">現在のモデルに最大 %1$s 件のメッセージの読み取りを許可しますか？</string>
+    <string name="remote_tools_stop_prompt">リモートのターン %1$s を停止しますか？</string>
+    <string name="remote_tools_send_prompt">このメッセージを送信しますか？リモート端末で操作が実行される場合があります。</string>
+    <string name="remote_tools_browse">リモートの会話</string>
+    <string name="remote_tools_save_failed">Remote のアクセス権を保存できませんでした。再試行してください。</string>
+    <string name="remote_tools_search">Remote ツールを検索</string>
+    <string name="remote_tools_call">Remote ツールを使用</string>
+</resources>
