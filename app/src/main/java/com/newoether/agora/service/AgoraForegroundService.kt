@@ -164,6 +164,9 @@ internal class ForegroundOwnerLeases {
 internal fun stableCompletionNotificationId(conversationId: String): Int =
     conversationId.hashCode() and Int.MAX_VALUE
 
+internal fun foregroundStartEligible(importance: Int?): Boolean =
+    importance != null && importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+
 class AgoraForegroundService : Service() {
 
     companion object {
@@ -208,16 +211,15 @@ class AgoraForegroundService : Service() {
                 info.importance
             } catch (e: Exception) {
                 CrashReporter.note("FGS.start getMyMemoryState threw ${e.javaClass.simpleName}")
-                // If we can't read state, assume foreground so we don't silently disable FGS.
-                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                null
             }
             CrashReporter.note("FGS.start api=${Build.VERSION.SDK_INT} importance=$importance trim=${info.lastTrimLevel}")
             // Fail closed: starting a foreground service after the process is backgrounded risks
             // ForegroundServiceDidNotStartInTimeException because the system may defer Service
             // instantiation beyond the five-second promotion deadline (#60, 140 crashes). Returning
-            // false requires the generation caller to terminalize before provider or tool work begins.
+            // false lets a local generation continue without foreground protection.
             // Foreground owners (importance <= FOREGROUND_SERVICE) always proceed.
-            if (importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE) {
+            if (!foregroundStartEligible(importance)) {
                 CrashReporter.note("FGS.start skipped importance=$importance not-foreground")
                 DebugLog.w(TAG, "Skipping FGS start: process not foreground (importance=$importance)")
                 return false

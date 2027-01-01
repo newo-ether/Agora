@@ -51,7 +51,7 @@ when cleanup fails. If checkpoint settlement or a terminal transaction fails ear
 still releases the lease. A rejected start leaves the run active without a lease. Task and Loop
 workers retain their existing WorkManager ownership.
 
-Keep
+If process importance cannot be established, skip the optional service. Keep
 the initial promotion synchronous. A platform start denial after the request
 stops the exact delivered command. A dataSync timeout stops immediately.
 Both retire the instance without restarting from the old owners. Owners still

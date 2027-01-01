@@ -7,6 +7,14 @@ import org.junit.Test
 
 class AgoraForegroundServiceLeaseTest {
     @Test
+    fun unknownAndBackgroundImportanceDoNotCreatePromotionObligations() {
+        assertFalse(foregroundStartEligible(null))
+        assertFalse(foregroundStartEligible(android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED))
+        assertTrue(foregroundStartEligible(android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND))
+        assertTrue(foregroundStartEligible(android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE))
+    }
+
+    @Test
     fun deniedPromotion_stopsExactCommandAndSkipsRestartUntilAnotherRequest() {
         val leases = ForegroundOwnerLeases()
         leases.acquire("first")
