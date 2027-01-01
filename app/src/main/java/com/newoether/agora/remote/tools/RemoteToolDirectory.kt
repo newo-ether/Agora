@@ -28,6 +28,8 @@ internal data class ToolSessionRow(
     val updated: Long,
     val status: String?,
     val agentName: String?,
+    val parentId: String? = null,
+    val authorizedParent: RemoteTarget? = null,
 ) {
     fun displayTitle(runtime: RemoteRuntime? = null): String =
         agentName ?: runtime?.title?.takeUnless { it.isBlank() || it == target.id }?.take(160) ?: title
@@ -94,13 +96,19 @@ internal class RemoteToolDirectory(
         val scope = remoteKey(source.nativeScopeId)
         val page = base.scoped(RemoteAccessPath(adapter, null, source.nativeScopeId)).sessions(cursor)
         val rows = page.sessions.mapNotNull { row ->
-            val access = row.access?.takeIf { it.matchesScope(source.nativeScopeId) } ?: return@mapNotNull null
+            val access = row.access?.takeIf { it.matchesScope(source.nativeScopeId) && it.capabilities.history } ?: return@mapNotNull null
             val target = RemoteTarget(pairing, adapter, scope, row.id, access.canonicalSessionRef)
             ToolSessionRow(target, row.title.takeUnless { it == row.id }.orEmpty().take(160), row.updatedAt,
                 page.statuses.firstOrNull { it.id == row.id }?.status ?: row.status,
-                row.agentName?.takeIf { row.parentId != null && it.isNotBlank() }?.take(160))
+                row.agentName?.takeIf { row.parentId != null && it.isNotBlank() }?.take(160), row.parentId)
+        }.distinctBy { it.target.canonical }
+        val related = rows.map { row ->
+            val parent = row.parentId?.takeIf { it != row.target.id }?.let { parentId ->
+                rows.singleOrNull { it.target.id == parentId }?.target
+            }
+            row.copy(authorizedParent = parent)
         }
-        return SessionSlice(rows.distinctBy { it.target.canonical }, page.nextCursor, scope)
+        return SessionSlice(related, page.nextCursor, scope)
     }
 
     suspend fun inspect(

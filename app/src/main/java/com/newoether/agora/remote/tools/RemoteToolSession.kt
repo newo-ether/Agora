@@ -58,21 +58,32 @@ internal class RemoteToolSession(
         val device = args.optional("device_id").orEmpty()
         val source = args.optional("harness_id").orEmpty()
         val filter = args.optional("query").orEmpty()
-        val pos = bookmark(remoteKey(owner, action, device, source, filter), args)
+        val parentId = args.optional("parent_conversation_id")
+        val pos = bookmark(remoteKey(owner, action, device, source, filter, parentId.orEmpty()), args)
         val selected = settings.deviceKeys.filterTo(mutableSetOf()) { device.isEmpty() || deviceRef(it) == device }
         if (selected.isEmpty()) denied()
         if (action == "list_conversations") {
             val pairing = selected.singleOrNull() ?: denied()
-            if (filter.isNotEmpty()) {
+            val parent = parentId?.let { token ->
+                val target = refs.conversations.get(token)?.target ?: stale()
+                if (ref(target) != token || target.pairing != pairing || target.adapter != source) denied()
+                if (!directory.inspect(target).grant.history) denied()
+                target
+            }
+            if (filter.isNotEmpty() || parent != null) {
                 val result = pos.collectFiltered(size, 16, load = { cursor ->
                     checkAccess()
                     val batch = directory.sessions(pairing, source, cursor)
                     checkAccess()
                     val rows = batch.rows.filter {
-                        it.title.contains(filter, true) || it.agentName?.contains(filter, true) == true
+                        (parent == null || parent.scope == batch.scope && it.parentId == parent.id && it.target != parent) &&
+                            (it.title.contains(filter, true) || it.agentName?.contains(filter, true) == true)
                     }
                     FilteredBatch(rows, batch.next, batch.scope)
-                }, identity = { ref(it.target) }, project = ::conversationItem)
+                }, identity = { ref(it.target) }) { row ->
+                    conversationItem(if (parent == null) row else row.copy(authorizedParent = parent))
+                }
+                if (parent != null && !directory.inspect(parent).grant.history) denied()
                 return page(result.items, result.next, scanLimited = result.limited)
             }
             val batch = directory.sessions(pairing, source, pos.nativeCursor)
@@ -115,6 +126,11 @@ internal class RemoteToolSession(
         return buildJsonObject {
             put("conversation_id", id)
             put("title", row.displayTitle().ifBlank { null })
+            row.authorizedParent?.let { parent ->
+                val key = ref(parent)
+                if (refs.conversations.get(key) == null) refs.conversations.put(key, ToolSessionRow(parent, "", 0, null, null))
+                put("parent_conversation_id", key)
+            }
             row.agentName?.let { put("agent_name", it) }
             put("updated_at", row.updated.takeIf { it in 1..253402300799L }?.let { Instant.ofEpochSecond(it).toString() })
             put("status", remoteState(row.status))

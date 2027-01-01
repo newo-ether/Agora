@@ -155,3 +155,10 @@ opaque client ID and compatible turn. Otherwise origin is unknown, including
 after journal expiry. Never infer human authorship, disclose receipt IDs,
 copy a model-supplied name, or prefix message text. The current protocol has
 no authenticated sending device or agent display-name assertion.
+
+Use list_conversations with parent_conversation_id to enumerate direct
+members on the same device, adapter and scope. Verify the parent grant
+before and after scanning. Require a separate history grant and native
+parent ID on every member. An unfiltered listing can link two independently
+granted rows on the same catalog page. Never expose a raw parent ID,
+infer members from names or follow a parent across harnesses.

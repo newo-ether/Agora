@@ -143,6 +143,26 @@ class RemoteToolProviderTest {
         assertTrue(prompts.all { it.title.startsWith("Hubble · ") })
     }
 
+    @Test fun directMembersRequireBothGrantsAndNeverExposeNativeParentIds() = runTest {
+        start(backgroundScope)
+        browse()
+        val device = call("list_devices").singleRow().string("device_id")
+        val route = """"device_id":"$device","harness_id":"${source.id}""""
+        val parent = conversation.substringAfter(""":"""").dropLast(1)
+        val child = row.copy(id = "child", parentId = row.id, agentName = "Hubble",
+            access = access.copy(canonicalSessionRef = "member"))
+        coEvery { client.sessions(null) } returns RemoteSessionPage(listOf(child,
+            child.copy(id = "denied", agentName = "Private", access = access.copy(capabilities = RemoteCapabilities())),
+            child.copy(id = "sibling", parentId = "elsewhere", access = access.copy(canonicalSessionRef = "other"))), null)
+        val fields = """$route,"parent_conversation_id":"$parent""""
+        val member = call("list_conversations", fields).singleRow()
+        assertEquals("Hubble", member.string("agent_name"))
+        assertEquals(parent, member.string("parent_conversation_id"))
+        assertFalse("parent_conversation_id" in call("list_conversations", route).toString())
+        page = page.copy(access = access.copy(capabilities = RemoteCapabilities()))
+        call("list_conversations", fields, "not_authorized")
+    }
+
     @Test fun titleQueryFillsAcrossSparseCatalogPagesAndBindsTheFilter() = runTest {
         start(backgroundScope)
         search()

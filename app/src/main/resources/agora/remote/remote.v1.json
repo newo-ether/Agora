@@ -414,6 +414,13 @@
             "maxLength": 160,
             "pattern": "^cur_[A-Za-z0-9_-]+$",
             "description": "Opaque next_cursor from the same listing and filter. Omit for the first page."
+          },
+          "parent_conversation_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "^conv_[A-Za-z0-9_-]+$",
+            "description": "Authorized parent on this device and harness. Only list independently visible direct members."
           }
         },
         "required": [
@@ -480,6 +487,13 @@
                   "minLength": 1,
                   "maxLength": 160,
                   "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
+                },
+                "parent_conversation_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "pattern": "^conv_[A-Za-z0-9_-]+$",
+                  "description": "Verified parent reference when both sessions are authorized."
                 }
               },
               "required": [
