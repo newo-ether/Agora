@@ -234,13 +234,13 @@ internal class RemoteToolSession(
         if (!live.grant.history) denied()
         if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
         val sends = if ("user" in roles) receipts.sends(owner, row.target) else emptyList()
-        val nativeTime = live.adapter.source?.usesCodexMessages == false
+        val nativeTime = live.adapter.bodyHistory || live.adapter.source?.usesCodexMessages == false
         val expected = after?.let { refs.anchors.get(remoteKey(it, filter)) }
         suspend fun collect(head: VerifiedRemote): JsonObject {
             var reached = false
             var invalid = after != null && expected == null
             val result = pos.collectFiltered(
-                count, if (live.adapter.bodyHistory) 1 else 16, 32 * 1024,
+                count, if (live.adapter.bodyHistory) 1 else 16, 32 * 1024, sourceBudget = live.adapter.bodyHistory,
                 load = { cursor ->
                     checkAccess()
                     val chunk = if (cursor == pos.nativeCursor) head

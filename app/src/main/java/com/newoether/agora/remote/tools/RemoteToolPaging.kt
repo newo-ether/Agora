@@ -16,7 +16,7 @@ internal fun stalePage(): Nothing = throw RemoteToolFailure("stale_cursor", "ref
 /** Keep only opaque identities in bookmarks. Resume at the first unread row,
  * even when a newly appended tail has pushed that row into an older page. */
 internal suspend fun <T> RemotePageRef.collectFiltered(
-    limit: Int, maxPages: Int, byteLimit: Int = Int.MAX_VALUE,
+    limit: Int, maxPages: Int, byteLimit: Int = Int.MAX_VALUE, sourceBudget: Boolean = false,
     load: suspend (String?) -> FilteredBatch<T>,
     identity: (T) -> String, project: (T) -> JsonObject,
 ): FilteredResult {
@@ -53,7 +53,7 @@ internal suspend fun <T> RemotePageRef.collectFiltered(
         val recent = pos.nativeCursor?.let { (pos.recent + remoteKey(it)).takeLast(32) } ?: pos.recent
         pos = pos.copy(nativeCursor = next, recent = recent)
         if (items.size == limit || batch.scanLimited || index + 1 == maxPages) {
-            return FilteredResult(items, pos, batch.scanLimited || (items.size < limit && index + 1 == maxPages))
+            return FilteredResult(items, pos, batch.scanLimited || (!sourceBudget && items.size < limit && index + 1 == maxPages))
         }
     }
     error("Invalid scan budget")

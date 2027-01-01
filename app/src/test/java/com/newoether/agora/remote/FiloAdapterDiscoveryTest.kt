@@ -9,6 +9,7 @@ import org.junit.Test
 import java.net.InetSocketAddress
 
 class FiloAdapterDiscoveryTest {
+    private var query: String? = null
     private val token = "a".repeat(64)
     private fun discovery(adapters: List<RemoteAdapter>, extension: String = "1") =
         """{"protocolVersion":2,"extensions":{"multiAdapter":$extension},"adapters":${Json.encodeToString(adapters)}}"""
@@ -16,6 +17,7 @@ class FiloAdapterDiscoveryTest {
         var response = "{}"
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
+            query = exchange.requestURI.query
             val bytes = response.toByteArray()
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -25,6 +27,32 @@ class FiloAdapterDiscoveryTest {
             val client = applicationFixtureClient("http://127.0.0.1:${server.address.port}/", token)
             return block(client) { response = it }
         } finally { server.stop(0) }
+    }
+
+    @Test fun negotiatedBodyReadDoesNotRequestActivityAndRejectsSilentDowngrade() = fixture { root, respond ->
+        runBlocking {
+            val source = RemoteAdapter("codex-cli", "codex", "cli", "connected", nativeScopeId = "scope",
+                capabilities = RemoteCapabilities(history = true), bodyHistory = true)
+            respond(discovery(listOf(source)))
+            root.connect()
+            assertTrue(root.adapters!!.single().bodyHistory)
+            val client = root.scoped(RemoteAccessPath(source.id, null, "scope"))
+            val plain = """{"messages":[],"queued":[],"nextCursor":null}"""
+            respond(plain)
+            client.historyBodies("thread", null, null, 8)
+            assertNull(query)
+            assertTrue(runCatching { client.historyBodies("thread", null, "user", 8) }.isFailure)
+            respond("""{"messages":[{"id":"u","turnId":"","clientId":null,"timestamp":0,"role":"user","text":"hello","textContinues":true}],"queued":[],"nextCursor":null,"bodyRoles":"user","textCursors":{"u":"signed"}}""")
+            val read = client.historyBodies("thread", "position", "user", 8)
+            assertEquals("signed", read.textCursors["u"])
+            assertEquals(setOf("cursor=position", "bodyRoles=user", "bodyLimit=8"), query!!.split("&").toSet())
+            respond("""{"messages":[],"queued":[],"nextCursor":null,"bodyRoles":"user","bodySearch":true}""")
+            client.searchBodies("thread", null, "user", 2, "a&b")
+            assertTrue(query!!.contains("bodyQuery=a&b"))
+            respond(plain)
+            client.conversation("thread")
+            assertTrue(query!!.contains("includeActivity=true") && query!!.contains("includeMetadata=true"))
+        }
     }
 
     @Test fun fourInstalledSourcesRetainIndependentNativeStates() = fixture { client, respond ->

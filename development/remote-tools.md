@@ -141,7 +141,7 @@ Human timelines and stored history are unchanged.
 ### Text continuation
 
 Report created_at only for native message timestamps in milliseconds.
-Codex turn start times and missing timestamps do not qualify. A truncated
+Codex index creation times qualify on negotiated reads. Turn start times and missing timestamps do not qualify. A truncated
 item may supply text_cursor. Use it with only conversation_id to continue
 the same authorized revision, without consuming the history cursor.
 Text references expire in five minutes, store no text and bind the caller,

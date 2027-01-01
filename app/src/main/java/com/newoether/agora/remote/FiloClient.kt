@@ -223,8 +223,12 @@ internal class FiloClient(
         val query = if (roles == null) emptyMap() else mapOf("bodyRoles" to roles, "bodyLimit" to limit.toString())
         decodePage(request("v1/sessions/${sessionId(id)}", cursor, query = query)).also { page ->
             require(!page.bodySearch && page.bodyRoles == roles && (!page.scanLimited || page.nextCursor != null))
+            require(page.textCursors.all { (key, value) ->
+                roles != null && value.isNotBlank() && value.length <= 24576 &&
+                    page.messages.any { it.id == key && it.textContinues }
+            })
             if (roles != null) require(page.messages.size <= limit && page.messages.all {
-                it.activity == null && it.role in roles.split(',')
+                it.activity == null && it.role in roles.split(',') && it.text.codePointCount(0, it.text.length) <= 4000
             })
         }
     }
