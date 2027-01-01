@@ -1455,6 +1455,7 @@
             "type": "string",
             "enum": [
               "disabled",
+              "invalid_context",
               "not_authorized",
               "not_found",
               "offline",

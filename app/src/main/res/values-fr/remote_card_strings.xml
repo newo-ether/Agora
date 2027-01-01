@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">Les outils à distance ne sont pas disponibles dans ce contexte</string>
     <string name="remote_card_error_disabled">Outils à distance désactivés</string>
     <string name="remote_card_error_result_too_large">Résultat distant trop volumineux</string>
     <string name="remote_card_status_pending">Opération en attente</string>

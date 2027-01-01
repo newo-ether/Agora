@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">当前上下文无法使用远程工具</string>
     <string name="remote_card_error_disabled">远程工具已停用</string>
     <string name="remote_card_error_result_too_large">远程结果过大</string>
     <string name="remote_card_status_pending">操作待处理</string>

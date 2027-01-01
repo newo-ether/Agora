@@ -27,7 +27,7 @@ class RemoteCardTest {
 
     @Test fun allOperationsAndWireErrorsUseCurrentResources() {
         val operations = "list_devices list_harnesses list_conversations get_conversation read_messages send_message stop_turn get_operation".split(" ")
-        val errors = "disabled result_too_large not_authorized offline stale_target busy confirmation_denied confirmation_expired duplicate_pending invalid_arguments not_found operation_expired stale_cursor stale_turn temporarily_unavailable unsupported".split(" ")
+        val errors = "disabled invalid_context result_too_large not_authorized offline stale_target busy confirmation_denied confirmation_expired duplicate_pending invalid_arguments not_found operation_expired stale_cursor stale_turn temporarily_unavailable unsupported".split(" ")
         val en = app.appLanguageResources("en")
         for (lang in "en zh zh-Hant es fr de ru pt-BR ja ko ar vi pl".split(" ")) {
             val r = app.appLanguageResources(lang)

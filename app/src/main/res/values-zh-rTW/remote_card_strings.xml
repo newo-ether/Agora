@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">目前的情境無法使用遠端工具</string>
     <string name="remote_card_error_disabled">遠端工具已停用</string>
     <string name="remote_card_error_result_too_large">遠端結果過大</string>
     <string name="remote_card_status_pending">操作待處理</string>

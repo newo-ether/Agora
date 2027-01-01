@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">الأدوات البعيدة غير متاحة في هذا السياق</string>
     <string name="remote_card_error_disabled">الأدوات البعيدة معطّلة</string>
     <string name="remote_card_error_result_too_large">النتيجة البعيدة كبيرة جدًا</string>
     <string name="remote_card_status_pending">العملية قيد الانتظار</string>

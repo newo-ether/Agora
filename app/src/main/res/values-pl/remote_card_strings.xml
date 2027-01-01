@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">Narzędzia zdalne są niedostępne w tym kontekście</string>
     <string name="remote_card_error_disabled">Narzędzia zdalne są wyłączone</string>
     <string name="remote_card_error_result_too_large">Zbyt duży wynik zdalny</string>
     <string name="remote_card_status_pending">Operacja oczekuje</string>

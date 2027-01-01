@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">Không thể dùng công cụ từ xa trong ngữ cảnh này</string>
     <string name="remote_card_error_disabled">Đã tắt công cụ từ xa</string>
     <string name="remote_card_error_result_too_large">Kết quả từ xa quá lớn</string>
     <string name="remote_card_status_pending">Thao tác đang chờ</string>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">현재 상황에서는 원격 도구를 사용할 수 없습니다</string>
     <string name="remote_card_error_disabled">원격 도구 사용 중지됨</string>
     <string name="remote_card_error_result_too_large">원격 결과가 너무 큼</string>
     <string name="remote_card_status_pending">작업 대기 중</string>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="remote_card_error_invalid_context">このコンテキストではリモートツールを使用できません</string>
     <string name="remote_card_error_disabled">リモートツールは無効です</string>
     <string name="remote_card_error_result_too_large">リモートの結果が大きすぎます</string>
     <string name="remote_card_status_pending">操作は保留中です</string>

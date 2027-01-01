@@ -101,6 +101,7 @@ private fun JsonObject?.field(name: String): String? =
     (this?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
 
 private fun errorResource(code: String?) = when (code) {
+    "invalid_context" -> R.string.remote_card_error_invalid_context
     "disabled" -> R.string.remote_card_error_disabled
     "result_too_large" -> R.string.remote_card_error_result_too_large
     "not_authorized" -> R.string.remote_card_error_not_authorized
