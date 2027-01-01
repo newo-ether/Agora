@@ -252,6 +252,17 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun originRequiresAnExactReceiptAndDoesNotInferAHuman() = runTest {
+        start(backgroundScope)
+        browse()
+        call("send_message", sendArgs())
+        val sent = page.messages.first().copy(clientId = clientId, turnId = "two")
+        page = page.copy(messages = listOf(sent, sent.copy(id = "b", clientId = null), sent.copy(id = "c", turnId = "other")))
+        val result = call("read_messages", conversation)
+        assertEquals(listOf("remote_tool", "unknown", "unknown"), result.getValue("items").jsonArray.map { it.jsonObject.string("origin") })
+        assertFalse(clientId in result.toString())
+    }
+
     @Test fun continuationChecksFullRevisionAndNativeTime() = runTest {
         start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
         browse()

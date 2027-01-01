@@ -802,13 +802,22 @@
                   "maxLength": 160,
                   "pattern": "^txt_[A-Za-z0-9_-]+$",
                   "description": "Continue a truncated message in the same conversation. Omit cursor, limit and roles."
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "remote_tool",
+                    "unknown"
+                  ],
+                  "description": "Only an exact send receipt for this caller and target proves remote_tool. Unknown never implies human authorship."
                 }
               },
               "required": [
                 "message_id",
                 "role",
                 "text",
-                "truncated"
+                "truncated",
+                "origin"
               ],
               "additionalProperties": false
             },

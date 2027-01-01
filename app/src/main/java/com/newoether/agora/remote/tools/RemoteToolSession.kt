@@ -198,6 +198,7 @@ internal class RemoteToolSession(
             directory.inspect(row.target, pos.nativeCursor, filter, count) else first
         if (!live.grant.history) denied()
         if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
+        val sends = if ("user" in roles) receipts.sends(owner, row.target) else emptyList()
         val nativeTime = live.adapter.source?.usesCodexMessages == false
         val result = pos.collectFiltered(
             count, if (live.adapter.bodyHistory) 1 else 16, 32 * 1024,
@@ -221,7 +222,7 @@ internal class RemoteToolSession(
                 }
             },
             identity = { remoteKey(it.message.role, it.message.id) },
-        ) { body -> body.project(owner, id, filter, refs, text?.offset ?: 0, nativeTime) }
+        ) { body -> body.project(owner, id, filter, refs, text?.offset ?: 0, nativeTime, sends) }
         return page(result.items.asReversed(), result.next, live.grant.historyMode != "complete", row.agentName, result.limited)
     }
 

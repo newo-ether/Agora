@@ -81,13 +81,17 @@ internal data class RemoteBody(
 
     fun project(
         owner: String, conversation: String, roles: String, refs: RemoteToolHandles,
-        offset: Int, nativeTime: Boolean,
+        offset: Int, nativeTime: Boolean, sends: List<RemoteOperation>,
     ): JsonObject = buildJsonObject {
         val text = message.text
         if (offset !in text.indices) stalePage()
         val end = text.offsetByCodePoints(offset, minOf(4000, text.codePointCount(offset, text.length)))
         put("message_id", "msg_" + remoteKey(owner, conversation, message.id))
         put("role", message.role)
+        val attributed = message.role == "user" && !message.clientId.isNullOrBlank() && sends.singleOrNull {
+            it.clientId == message.clientId && (it.turn == null || it.turn == message.turnId)
+        } != null
+        put("origin", if (attributed) "remote_tool" else "unknown")
         put("text", text.substring(offset, end))
         put("truncated", end < text.length || message.textContinues)
         message.timestamp?.takeIf { nativeTime && it in 1..253402300799999L }?.let {

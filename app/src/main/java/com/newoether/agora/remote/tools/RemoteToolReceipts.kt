@@ -76,6 +76,12 @@ internal class RemoteToolReceipts(
         file.savePrivateRecord(seal(Json.encodeToString(operations)))
     }
 
+    suspend fun sends(owner: String, target: RemoteTarget): List<RemoteOperation> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            read().filter { it.owner == owner && it.target == target && it.action == "send_message" && it.status != "rejected" }
+        }
+    }
+
     suspend fun lookup(owner: String, id: String): RemoteOperation = withContext(Dispatchers.IO) {
         mutex.withLock {
             read().firstOrNull { it.owner == owner && it.id == id }

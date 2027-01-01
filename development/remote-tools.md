@@ -148,3 +148,10 @@ Text references expire in five minutes, store no text and bind the caller,
 target, role filter, source grant and message. Filo checks the full revision
 on its current branch. Older servers require the complete row to be visible
 on reread. Never splice an unverified or displaced fragment.
+
+Only attribute a user row to remote_tool when the same caller and exact
+authorized target have a non-rejected local send operation with the same
+opaque client ID and compatible turn. Otherwise origin is unknown, including
+after journal expiry. Never infer human authorship, disclose receipt IDs,
+copy a model-supplied name, or prefix message text. The current protocol has
+no authenticated sending device or agent display-name assertion.
