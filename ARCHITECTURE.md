@@ -482,6 +482,9 @@ policies. RemoteToolStore keeps a display snapshot of names and pairing keys
 across page visits, updated on pairing revisions. The tool directory independently
 resolves selected pairings and verified native scopes
 at dispatch. Filo owns the remote turn. Tool access never drives the browser.
+MCP and Remote share a bounded router argument reader for streaming card titles.
+RemoteToolProvider supplies the catalog operation as display metadata, independent
+of dispatch. Android and WebUI share [title rendering](development/tool-presentation.md).
 Keep configuration, tool access and live execution resources separate. A new
 tool receives only its named inputs. See [tool inputs](development/generation-tool-inputs.md).
 

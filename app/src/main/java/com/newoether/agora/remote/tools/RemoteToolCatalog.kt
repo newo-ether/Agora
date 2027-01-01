@@ -4,6 +4,7 @@ import com.newoether.agora.remote.RemoteSource
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.api.ToolFunction
 import com.newoether.agora.api.ToolParameters
+import com.newoether.agora.tool.routerStringForPresentation
 import kotlinx.serialization.json.*
 
 internal class RemoteToolFailure(
@@ -34,6 +35,12 @@ internal object RemoteToolCatalog {
     val definitions = roots.map { (name, item) ->
         ToolDefinition(function = ToolFunction(name = name, description = item.string("description"),
             parameters = ToolParameters(properties = emptyMap(), schema = item.getValue("parameters").jsonObject)))
+    }
+
+    fun presentationName(arguments: String?, parsed: JsonObject? = null): String? {
+        val name = if (parsed == null) routerStringForPresentation(arguments, "name")
+            else (parsed["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return name?.takeIf { it in operations }
     }
 
     fun parse(name: String, text: String): JsonObject {

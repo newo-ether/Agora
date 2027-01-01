@@ -95,6 +95,23 @@ class RemoteToolProviderTest {
     private suspend fun sendArgs() = """$conversation,"mode":"idle","text":"private text","state_id":"${inspect().string("state_id")}""""
     private suspend fun lookup(op: JsonObject) = call("get_operation", """"operation_id":"${op.string("operation_id")}"""")
 
+    @Test fun streamingTitleUsesOnlyACompleteRootOperationName() = runTest {
+        start(backgroundScope)
+        fun title(args: String?) = provider.presentationMetadata("remote_call_tool", args)?.displayName
+        val prefix = """{"name":"read_messages"""
+        assertNull(title(prefix))
+        assertEquals("read_messages", title(prefix + '"'))
+        assertEquals("read_messages", title(prefix + """","arguments":{"text":"""" + "x".repeat(100_000)))
+        assertEquals("send_message", title("""{"arguments":{"name":"stop_turn"},"name":"send_\u006dessage"}"""))
+        assertNull(title("""{"arguments":{"name":"stop_turn"}}"""))
+        assertNull(title("""{"name":"stop_turn","name":"list_devices"}"""))
+        assertNull(title("""{"name":"unknown_operation"}"""))
+        assertNull(title("""{"name":42}"""))
+        assertNull(provider.presentationMetadata("remote_search_tools", """{"name":"list_devices"}"""))
+        assertTrue(prompts.isEmpty())
+        coVerify(exactly = 0) { client.connect() }
+    }
+
     @Test fun endToEndSelectionReadSendReceiptStop() = runTest {
         start(backgroundScope)
         browse()

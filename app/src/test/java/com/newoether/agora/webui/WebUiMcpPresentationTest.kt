@@ -26,6 +26,11 @@ class WebUiMcpPresentationTest {
     fun `router cards share native labels lifecycle and persisted target in all locales`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val segments = listOf(
+            MessageSegment(type = "tool", toolName = "remote_call_tool",
+                toolArgs = """{"name":"list_devices","arguments":{""", toolState = ToolExecutionStates.CALLING),
+            MessageSegment(type = "tool", toolName = "remote_call_tool", toolDisplayName = "stop_turn",
+                toolArgs = """{"name":"stop_turn","arguments":{}}""", toolResult = "done",
+                toolState = ToolExecutionStates.SUCCEEDED),
             MessageSegment(type = "tool", toolName = "mcp_list_servers",
                 toolArgs = """{"limit":20,"offset":""", toolState = ToolExecutionStates.CALLING),
             MessageSegment(type = "tool", toolName = "mcp_list_servers",

@@ -136,6 +136,19 @@ history consume those fields without requiring a connected or still-existing MCP
 per-tool MCP names retain their existing read-side title fallback. Native and WebUI consume the
 same localized title, lifecycle, summary and detail owners; neither changes protocol identity.
 
+## Remote Router Presentation
+
+Keep the localized generic title for `remote_call_tool` until the closing quote of a
+known top-level `name` arrives. Use the same 4096-character JSON prefix reader and
+title formatting as MCP. For example, `read_messages` becomes `Read Messages` while
+the arguments object is still streaming. Nested names and partial or unknown values
+cannot select a title. Persist only the operation name as display metadata. Older
+segments can recover it from the original arguments. When a long arguments object
+precedes the name outside the streaming prefix, use the completed presentation's
+parsed arguments after the result arrives. Compose and WebUI use the
+same title through execution, completion and replay. Preserve the router name,
+original arguments, lifecycle and the separate localized `remote_search_tools` title.
+
 ## Phone Use Tools
 The eleven `phone_*` tools use the shared Phone kind with localized action titles. Individual
 native and WebUI cards use the shared Material Symbols Outlined `mobile_hand` icon, matching

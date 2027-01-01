@@ -56,6 +56,11 @@ token, scope, title, server binding or timestamp enters a definition.
    current authorization. Unknown fields, coercions and invented handles fail.
    Return `{"ok":true,"data":{...}}` or `{"ok":false,"error":{"code":"stale_turn","message":"The target turn changed.","next":"refresh"}}`.
 
+The [tool card](tool-presentation.md#remote-router-presentation) shows the exact
+operation in title case as soon as its top-level name is complete. This display
+lookup uses the bundled catalog and requires no device, discovery or consent.
+Execution still performs all three checks.
+
 | Operation | Inputs and behavior |
 | --- | --- |
 | list_devices | Authorized devices only. Optional refresh on the first page. |

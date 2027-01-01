@@ -85,6 +85,11 @@ internal class RemoteToolProvider(
 
     override fun handles(name: String) = name == RemoteToolCatalog.SEARCH || name == RemoteToolCatalog.CALL
 
+    override fun presentationMetadata(name: String, arguments: String?): ToolPresentationMetadata? {
+        if (name != RemoteToolCatalog.CALL) return null
+        return RemoteToolCatalog.presentationName(arguments)?.let { ToolPresentationMetadata(displayName = it) }
+    }
+
     override suspend fun execute(name: String, arguments: String, ctx: RemoteToolAccess) =
         executeOneShotResult(name, arguments, ctx).text
 
