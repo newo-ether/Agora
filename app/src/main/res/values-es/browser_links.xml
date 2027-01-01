@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">No hay ningún navegador disponible</string>
+    <string name="browser_copy_link">Copiar enlace</string>
+    <string name="browser_copy_failed">No se pudo copiar el enlace.</string>
+</resources>

@@ -1,7 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +29,7 @@ private const val LICENSE_URL = "https://github.com/newo-ether/Agora/blob/master
 @Composable
 internal fun LicenseDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val openLink = rememberBrowserLink()
     val licenseText = remember {
         runCatching {
             context.assets.open(LICENSE_ASSET).bufferedReader().use { it.readText() }
@@ -67,9 +66,7 @@ internal fun LicenseDialog(onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LICENSE_URL)))
-            }) {
+            TextButton(onClick = { openLink(LICENSE_URL) }) {
                 Text(stringResource(R.string.about_github))
             }
         }

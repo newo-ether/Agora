@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">사용 가능한 브라우저가 없습니다</string>
+    <string name="browser_copy_link">링크 복사</string>
+    <string name="browser_copy_failed">링크를 복사할 수 없습니다.</string>
+</resources>

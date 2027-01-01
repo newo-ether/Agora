@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">没有可用的浏览器</string>
+    <string name="browser_copy_link">复制链接</string>
+    <string name="browser_copy_failed">无法复制链接。</string>
+</resources>

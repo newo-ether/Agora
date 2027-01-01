@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">No Browser Available</string>
+    <string name="browser_copy_link">Copy Link</string>
+    <string name="browser_copy_failed">Could not copy the link.</string>
+</resources>

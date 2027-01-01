@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">Không có trình duyệt khả dụng</string>
+    <string name="browser_copy_link">Sao chép liên kết</string>
+    <string name="browser_copy_failed">Không thể sao chép liên kết.</string>
+</resources>

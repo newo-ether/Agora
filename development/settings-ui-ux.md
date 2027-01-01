@@ -442,6 +442,10 @@ and WebUI share this contract.
   remains separate from the documentation destination and its visibility setting.
 
 - Reuse the shared `DocumentationFab` exactly; do not create page-specific styling, iconography, shape, animation, or spacing.
+- Use `rememberBrowserLink` for public documentation, About, rating and license links.
+  If Android cannot open the link or policy blocks it, show the exact URL and
+  offer Copy Link and Cancel. Copy only on request. Never use this fallback
+  for credentials or login redirects.
 - The FAB belongs on the actionable configuration surface that the manual explains. For list/detail flows, place it on the Add/Edit detail editor and not on a root list that cannot configure the documented fields.
 - Gate the FAB with the shared documentation-visibility setting and add the established 80 dp bottom spacer only to the same scrollable surface.
 - Every target path must be present in MkDocs navigation and resolve for every built locale through a maintained page or the configured English fallback.

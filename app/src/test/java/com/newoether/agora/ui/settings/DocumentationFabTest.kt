@@ -1,6 +1,14 @@
 package com.newoether.agora.ui.settings
 
 import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -26,6 +34,41 @@ import java.util.Locale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DocumentationFabTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun missingOrBlockedBrowserOffersToCopyOnlyAfterAnExplicitTap() {
+        var blocked = false
+        var opened: Intent? = null
+        lateinit var clipboard: ClipboardManager
+        compose.setContent {
+            val context = LocalContext.current
+            clipboard = requireNotNull(context.getSystemService(ClipboardManager::class.java))
+            val unavailable = object : ContextWrapper(context) {
+                override fun startActivity(intent: Intent) {
+                    opened = intent
+                    if (blocked) throw SecurityException()
+                    throw ActivityNotFoundException()
+                }
+            }
+            CompositionLocalProvider(LocalContext provides unavailable) {
+                AgoraTheme { DocumentationFab("remote.md") }
+            }
+        }
+        val url = documentationUrl(Locale.ENGLISH, "remote.md")
+        val prior = clipboard.primaryClip
+        compose.onNodeWithText("Documentation").performClick()
+        compose.onNodeWithText("No Browser Available").assertIsDisplayed()
+        compose.onNodeWithText(url).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle {
+            assertEquals(Intent.ACTION_VIEW, opened?.action)
+            assertEquals(url, opened?.dataString)
+            assertEquals(prior, clipboard.primaryClip)
+            blocked = true
+        }
+        compose.onNodeWithText("Documentation").performClick()
+        compose.onNodeWithText("Copy Link").performClick()
+        compose.runOnIdle { assertEquals(url, clipboard.primaryClip?.getItemAt(0)?.text?.toString()) }
+    }
 
     @Test fun helpOpensTheCurrentPageInTheSelectedLanguage() {
         val prefixes = mapOf(

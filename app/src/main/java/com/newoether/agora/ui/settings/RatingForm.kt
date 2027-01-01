@@ -1,7 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import java.util.Base64
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -287,8 +285,9 @@ private fun RatingIntroduction() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+    val openLink = rememberBrowserLink()
     TextButton(
-        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(projectUrl))) },
+        onClick = { openLink(projectUrl) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
     ) {
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))

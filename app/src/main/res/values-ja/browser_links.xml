@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">利用可能なブラウザがありません</string>
+    <string name="browser_copy_link">リンクをコピー</string>
+    <string name="browser_copy_failed">リンクをコピーできませんでした。</string>
+</resources>

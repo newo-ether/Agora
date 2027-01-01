@@ -1,7 +1,5 @@
 package com.newoether.agora.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -63,9 +61,7 @@ internal fun SettingsAboutPage(
 
     val focusManager = LocalFocusManager.current
 
-    fun openUrl(url: String) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    }
+    val openUrl = rememberBrowserLink()
 
     fun onVersionTapped() {
         val result = DeveloperModeUnlockPolicy.advance(
@@ -200,7 +196,7 @@ internal fun SettingsAboutPage(
                 )
             }))
 
-            AboutLinks(::openUrl) { showLicenseDialog = true }
+            AboutLinks(openUrl) { showLicenseDialog = true }
 
             // -- Rating Section (title + card as one unit so the title stays tight to the card) --
             Column(modifier = Modifier.fillMaxWidth()) {

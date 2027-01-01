@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">لا يتوفر متصفح</string>
+    <string name="browser_copy_link">نسخ الرابط</string>
+    <string name="browser_copy_failed">تعذّر نسخ الرابط.</string>
+</resources>

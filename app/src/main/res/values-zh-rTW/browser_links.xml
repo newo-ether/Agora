@@ -1,0 +1,5 @@
+<resources>
+    <string name="browser_unavailable">沒有可用的瀏覽器</string>
+    <string name="browser_copy_link">複製連結</string>
+    <string name="browser_copy_failed">無法複製連結。</string>
+</resources>
