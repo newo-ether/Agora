@@ -79,7 +79,13 @@ internal class RemoteToolStore(
     private val current = MutableStateFlow(defaults)
     val state = current.asStateFlow()
     private val json = Json { encodeDefaults = true }
+    // Publish the initial local directory before making an enabled preference visible.
+    // Null denotes a storage error. A refresh never clears the last snapshot while reading.
+    private val devices = MutableStateFlow<List<PairedToolDevice>?>(emptyList())
+    val pairedDevices = devices.asStateFlow()
+    private val initialPairingRevision = connections.revision.value
     private val loaded = scope.async(Dispatchers.IO) {
+        devices.value = readPairings()
         current.value = try {
             if (file.exists()) decode(file.readText()) else defaults
         } catch (_: Exception) { defaults }
@@ -96,22 +102,24 @@ internal class RemoteToolStore(
     }
 
     init {
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             loaded.await()
-            connections.revision.collect {
+            connections.revision.collect { revision ->
+                if (revision != initialPairingRevision) devices.value = readPairings()
+                val paired = devices.value ?: return@collect
                 val before = current.value
                 val selected = before.settings.deviceKeys
                 if (selected.isEmpty()) return@collect
-                val paired = try { pairedDevices() }
-                catch (_: java.io.IOException) { return@collect }
                 val remaining = selected.intersect(paired.map { it.key }.toSet())
                 if (remaining != selected) save(before, before.settings.copy(deviceKeys = remaining))
             }
         }
     }
 
-    suspend fun pairedDevices(): List<PairedToolDevice> = withContext(Dispatchers.IO) {
+    private suspend fun readPairings(): List<PairedToolDevice>? = try {
         connections.load().map { PairedToolDevice(it.toolPairingKey, remoteDeviceName(it.name)) }
+    } catch (_: java.io.IOException) {
+        null
     }
 
     suspend fun awaitReady() = loaded.await()

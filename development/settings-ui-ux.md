@@ -86,8 +86,11 @@ layout, states, density, or interaction design has been approved.
 The Remote page contains the global switch. While enabled, show Access scope
 and Action permissions in this order. Use the same 20 dp group spacing as
 `SettingsCategoryHome`. Do not show a footer, toolbar refresh or pull-to-refresh.
-Read only the local pairing list here. Pairing and network refresh stay in the
-manual Remote browser.
+Render Access scope directly from the local pairing snapshot. Opening, toggling,
+revisiting or scrolling the group into view must never display a loading bar,
+spinner, skeleton or transient empty row. Keep the previous list during a local
+pairing update. Show the empty row only for an actual empty selection. Pairing
+and network refresh stay in the manual Remote browser.
 
 Access scope follows the Subagents model list. Start empty with a 64 dp minimum
 placeholder row. Show one computer icon, device name, secondary line and overflow

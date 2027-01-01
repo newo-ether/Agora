@@ -13,7 +13,10 @@ device grants access to all its verified harnesses and existing and future
 conversations. A new pairing needs a separate selection. Removing a row revokes
 access immediately and preserves the pairing. Turning the switch off invalidates
 pending requests and keeps the list and policy choices. The manual Remote browser
-owns pairing and refresh. Settings never probes the network.
+owns pairing and refresh. Settings never probes the network. RemoteToolStore publishes device names
+and pairing keys from local storage at initialization and after pairing edits.
+UI composition never triggers a read. A failed read leaves permissions intact
+and displays a storage error. Tool execution still verifies current pairings.
 
 Local preferences v2 replace per-harness grants with a set of pairing keys.
 Persist all fields atomically, including version and defaults. Load v1 preferences

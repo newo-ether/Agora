@@ -20,22 +20,13 @@ import com.newoether.agora.remote.tools.RemoteToolStore
 import com.newoether.agora.ui.components.AgoraDropdownMenu
 import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 import com.newoether.agora.ui.components.optionClickable
-import java.io.IOException
 
 @Composable
 internal fun RemoteDeviceScope(store: RemoteToolStore, selected: Set<String>, save: (Set<String>) -> Unit) {
     val revision by store.connections.revision.collectAsState()
-    var loadFailed by remember(store, revision) { mutableStateOf(false) }
-    var paired by remember(store, revision) { mutableStateOf<List<PairedToolDevice>?>(null) }
+    val paired by store.pairedDevices.collectAsState()
     var adding by remember(revision) { mutableStateOf(false) }
     var menu by remember(revision) { mutableStateOf<String?>(null) }
-    LaunchedEffect(store, revision) {
-        try {
-            paired = store.pairedDevices()
-        } catch (_: IOException) {
-            loadFailed = true
-        }
-    }
     val all = paired.orEmpty()
     val (included, available) = all.partition { it.key in selected }
     val duplicateNames = all.groupingBy { it.name }.eachCount()
@@ -52,8 +43,7 @@ internal fun RemoteDeviceScope(store: RemoteToolStore, selected: Set<String>, sa
             if (paired == null) add {
                 Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    if (loadFailed) Text(stringResource(R.string.remote_storage_failed))
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.remote_storage_failed))
                 }
             } else if (included.isEmpty()) add {
                 SettingsItem(

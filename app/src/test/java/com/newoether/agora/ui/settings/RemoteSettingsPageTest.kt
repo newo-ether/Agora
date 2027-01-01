@@ -2,7 +2,9 @@ package com.newoether.agora.ui.settings
 
 import android.app.Application
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,44 @@ class RemoteSettingsPageTest {
 
     @Test @Config(qualifiers = "w840dp-h900dp-night")
     fun wideDark() = checkGlobalPolicy(true)
+
+    @Test fun scopeKeepsRowsDuringPairingChangesAndReusesThemAcrossToggles() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val connections = mockk<RemoteConnectionStore>()
+        val edits = MutableStateFlow(0L)
+        val reading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        every { connections.revision } returns edits
+        coEvery { connections.load() } coAnswers {
+            if (edits.value > 0) {
+                reading.complete(Unit)
+                release.await()
+            }
+            val name = if (edits.value == 0L) "Desk" else "Renamed"
+            listOf(RemoteConnection(name, "https://desk.invalid/", "", cacheId = "desk"))
+        }
+        val store = RemoteToolStore(temp.root.resolve("scope"), connections, scope)
+        runBlocking {
+            store.awaitReady()
+            store.save(store.state.value, RemoteToolSettings(enabled = true, deviceKeys = setOf("desk")))
+        }
+        compose.setContent { MaterialTheme { RemoteSettingsContent(store) {} } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Desk").fetchSemanticsNodes().isNotEmpty() }
+        edits.value++
+        compose.waitUntil(5_000) { reading.isCompleted }
+        compose.onNode(SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate,
+        )).assertDoesNotExist()
+        compose.onNodeWithText("Desk").assertIsDisplayed()
+        release.complete(Unit)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Renamed").fetchSemanticsNodes().isNotEmpty() }
+        for (enabled in listOf(false, true)) {
+            compose.onNodeWithText(app.getString(R.string.remote_tools_enable)).performClick()
+            compose.waitUntil(5_000) { store.state.value.settings.enabled == enabled }
+        }
+        compose.onNodeWithText("Renamed").assertIsDisplayed()
+        coVerify(exactly = 2) { connections.load() }
+    }
 
     private fun checkGlobalPolicy(dark: Boolean) {
         val app = ApplicationProvider.getApplicationContext<Application>()
