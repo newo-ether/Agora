@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26, 28, 35], application = Application::class)
+@Config(sdk = [26, 27, 28, 35], application = Application::class)
 class ConchDerivationTest {
     @Test fun independentHandshakesRoundTripRawKeysWithNoProviderRegistration() {
         val request = ShellCrypto.generateEphemeralKeyPair()
