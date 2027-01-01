@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Auf alle Chats auf gekoppelten Geräten zugreifen</string>
+    <string name="remote_tools_desc">Verfügbare Remote-Chats und Aktionen für das Modell auswählen</string>
+    <string name="remote_tools_access">Zugriffsbereich</string>
+    <string name="remote_tools_none">Kein Zugriff</string>
+    <string name="remote_tools_device_all">Alle Harnesses und Chats auf diesem Gerät</string>
     <string name="remote_tools_enable">Remote-Tools aktivieren</string>
     <string name="remote_tools_permissions">Aktionsberechtigungen</string>
     <string name="remote_tools_read">Nachrichten lesen</string>

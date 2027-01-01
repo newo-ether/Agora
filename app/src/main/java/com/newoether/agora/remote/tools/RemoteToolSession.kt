@@ -29,7 +29,7 @@ internal class RemoteToolSession(
         if (action.startsWith("list_")) return list(action, args)
         val conversation = args.string("conversation_id")
         val row = refs.conversations.get(conversation) ?: stale()
-        if (ref(row.target) != conversation) denied()
+        if (ref(row.target) != conversation || row.target.pairing !in settings.deviceKeys) denied()
         return when (action) {
             "get_conversation" -> describe(row, directory.inspect(row.target))
             "read_messages" -> messages(row, args)
@@ -57,9 +57,10 @@ internal class RemoteToolSession(
         val source = args.optional("harness_id").orEmpty()
         val filter = args.optional("query").orEmpty()
         val pos = bookmark(remoteKey(owner, action, device, source, filter), args)
-        val pairing = if (device.isEmpty()) null else directory.pairing { deviceRef(it) == device }
+        val selected = settings.deviceKeys.filterTo(mutableSetOf()) { device.isEmpty() || deviceRef(it) == device }
+        if (selected.isEmpty()) denied()
         if (action == "list_conversations") {
-            val batch = directory.sessions(requireNotNull(pairing), source, pos.nativeCursor)
+            val batch = directory.sessions(selected.singleOrNull() ?: denied(), source, pos.nativeCursor)
             val rows = batch.rows.filter { it.title.contains(filter, true) }
             return slice(pos, size, rows.map { ref(it.target) }, batch.next) { i ->
                 val row = rows[i]
@@ -73,7 +74,7 @@ internal class RemoteToolSession(
                 }
             }
         }
-        val devices = directory.devices(pairing, refresh)
+        val devices = directory.devices(selected, refresh)
         if (action == "list_devices") {
             return slice(pos, size, devices.map { it.pairing }, null) { i ->
                 val item = devices[i]
@@ -256,7 +257,7 @@ internal class RemoteToolSession(
 
     private suspend fun operation(id: String): JsonObject {
         val saved = receipts.lookup(owner, id)
-        if (settings.policy(saved.action) == RemotePolicy.DENY) denied()
+        if (saved.target.pairing !in settings.deviceKeys || settings.policy(saved.action) == RemotePolicy.DENY) denied()
         if (saved.status in setOf("rejected", "delivered", "finished", "stopped")) return receipt(saved)
         val live = try { directory.inspect(saved.target) }
         catch (e: CancellationException) { throw e }

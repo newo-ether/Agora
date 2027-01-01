@@ -40,44 +40,38 @@ internal class RemoteToolDirectory(
     private val checks = Semaphore(3)
     private val cache = ConcurrentHashMap<String, ToolDevice>()
 
-    // Pre-cache pairings have no cache ID. Bind them to the endpoint and credential together.
-    private val RemoteConnection.key get() = cacheId.ifBlank { remoteKey("legacy", address, token) }
-
-    suspend fun pairing(matches: (String) -> Boolean): String =
-        connections.load().singleOrNull { matches(it.key) }?.key ?: denied()
-
     private fun RemoteConnection.device() = ToolDevice(
-        key, remoteDeviceName(name).take(80).ifBlank { "Remote device" },
+        toolPairingKey, remoteDeviceName(name).take(80).ifBlank { "Remote device" },
     )
 
     private suspend fun connect(saved: RemoteConnection): Pair<ToolDevice, FiloClient> = checks.withPermit {
         val base = createClient(saved.address, saved.token)
         withTimeoutOrNull(8_000) { base.connect() } ?: offline()
         val device = saved.device().copy(sources = base.adapters.orEmpty(), online = true, checkedAt = Instant.now().toString())
-        cache[saved.key] = device
+        cache[saved.toolPairingKey] = device
         device to base
     }
 
-    suspend fun devices(pairing: String?, refresh: Boolean): List<ToolDevice> = coroutineScope {
+    suspend fun devices(selected: Set<String>, refresh: Boolean): List<ToolDevice> = coroutineScope {
         val saved = connections.load()
-        cache.keys.retainAll(saved.map { it.key }.toSet())
-        saved.filter { pairing == null || it.key == pairing }.map { connection ->
+        cache.keys.retainAll(saved.map { it.toolPairingKey }.toSet())
+        saved.filter { it.toolPairingKey in selected }.map { connection ->
             async {
-                val prior = cache[connection.key]
+                val prior = cache[connection.toolPairingKey]
                 if (!refresh && prior != null) return@async prior
                 try {
                     connect(connection).first
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
                     connection.device().copy(sources = prior?.sources.orEmpty(), checkedAt = Instant.now().toString())
-                        .also { cache[connection.key] = it }
+                        .also { cache[connection.toolPairingKey] = it }
                 }
             }
         }.awaitAll()
     }
 
     private suspend fun route(pairing: String, adapterId: String, scope: String?): Triple<ToolDevice, RemoteAdapter, FiloClient> {
-        val saved = connections.load().singleOrNull { it.key == pairing && pairing.isNotBlank() } ?: stale()
+        val saved = connections.load().singleOrNull { it.toolPairingKey == pairing && pairing.isNotBlank() } ?: stale()
         val (device, client) = connect(saved)
         val adapter = device.sources.singleOrNull { it.id == adapterId && it.verifiedSource != null } ?: stale()
         if (adapter.nativeScopeId.isBlank() || scope != null && remoteKey(adapter.nativeScopeId) != scope) stale()

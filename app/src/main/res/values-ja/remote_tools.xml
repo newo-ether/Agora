@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">ペア設定済みの端末のすべての会話にアクセスします</string>
+    <string name="remote_tools_desc">モデルがアクセスできるリモートの会話と操作を選択します</string>
+    <string name="remote_tools_access">アクセス範囲</string>
+    <string name="remote_tools_none">アクセス権なし</string>
+    <string name="remote_tools_device_all">この端末のすべてのハーネスと会話</string>
     <string name="remote_tools_enable">Remote ツールを有効にする</string>
     <string name="remote_tools_permissions">操作の権限</string>
     <string name="remote_tools_read">メッセージを読む</string>

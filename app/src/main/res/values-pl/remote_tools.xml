@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Dostęp do wszystkich rozmów na sparowanych urządzeniach</string>
+    <string name="remote_tools_desc">Wybierz zdalne rozmowy i działania dostępne dla modelu</string>
+    <string name="remote_tools_access">Zakres dostępu</string>
+    <string name="remote_tools_none">Brak dostępu</string>
+    <string name="remote_tools_device_all">Wszystkie środowiska i rozmowy na tym urządzeniu</string>
     <string name="remote_tools_enable">Włącz narzędzia Remote</string>
     <string name="remote_tools_permissions">Uprawnienia do działań</string>
     <string name="remote_tools_read">Czytanie wiadomości</string>

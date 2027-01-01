@@ -473,9 +473,9 @@ a cloud engine explicitly reports that a fragment cannot be synthesized.
 
 GenerationRequestBuilder assembles input from the captured admission snapshot.
 ToolAdmission scopes capabilities for a conversation, child or tool-free pass.
-[Remote tools](development/remote-tools.md) use a global opt-in for all paired
-devices in manual Android chats. Settings only stores action policies and the
-switch. The tool directory resolves current pairings and verified native scopes
+[Remote tools](development/remote-tools.md) use a device allowlist for manual
+Android chats. Settings stores the switch, selected pairing identities and action
+policies. The tool directory resolves selected pairings and verified native scopes
 at dispatch. Filo owns the remote turn. Tool access never drives the browser.
 Keep configuration, tool access and live execution resources separate. A new
 tool receives only its named inputs. See [tool inputs](development/generation-tool-inputs.md).

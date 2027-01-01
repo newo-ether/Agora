@@ -7,22 +7,25 @@ Device Sync are independent of model access. There is no MCP server to configure
 ## Settings and consent
 
 Settings → Remote devices → Remote uses the shared [settings UI](settings-ui-ux.md).
-The switch is off by default. Turning it on covers all conversations across all
-verified harnesses on paired devices, including future pairings and conversations.
-An empty directory returns an empty page. No selection, refresh or pairing flow
-runs in Settings. Turning the switch off invalidates pending requests and keeps
-the three policy choices. The manual Remote browser still owns pairing and refresh.
+The switch is off by default. Access scope starts empty. Add paired devices
+from the local list with the same multi-select flow as Subagents. Each selected
+device grants access to all its verified harnesses and existing and future
+conversations. A new pairing needs a separate selection. Removing a row revokes
+access immediately and preserves the pairing. Turning the switch off invalidates
+pending requests and keeps the list and policy choices. The manual Remote browser
+owns pairing and refresh. Settings never probes the network.
 
-Local preferences v2 remove the grant list. Persist all fields atomically,
-including version and defaults. Load v1 preferences disabled, retain explicit
-policy choices and require a new opt-in before granting global access. Never
+Local preferences v2 replace per-harness grants with a set of pairing keys.
+Persist all fields atomically, including version and defaults. Load v1 preferences
+disabled with an empty set and retain explicit policy choices. Require a new
+selection before widening access from individual conversations to a whole device. Never
 reuse a v1 revision. Missing or invalid preferences start disabled. The v1 model
 tool interface is unchanged. A changed pairing or native scope cannot reuse a
 previous target reference.
 
 | Operation | Default | Scope |
 | --- | --- | --- |
-| Directory and status | All paired devices when enabled | Never project bodies or paths |
+| Directory and status | Selected devices when enabled | Never project bodies or paths |
 | Read messages | allow | Current visible branch, user and assistant text only |
 | Send text | ask | Existing conversation, exact idle or steer mode |
 | Stop generation | ask | One verified active turn only |
@@ -77,7 +80,7 @@ Use the ordinary ToolAdmission, provider projection, session tool switch, dispat
 and interactive approval paths. Only admit manual local phone conversations.
 Exclude child, Task, Loop, WebUI, delegated, tool-free and low-context passes.
 Revalidate the captured revision, current pairings and policy. With the switch
-off advertise nothing. With only directory privileges return four operations.
+off or no selection advertise nothing. With only directory privileges return four operations.
 The enabled defaults expose all eight operations. MCP discovery and server switches stay independent.
 
 Resolve the pairing generation, verified adapter ID and native scope plus canonical
@@ -99,7 +102,7 @@ include message text, raw connection keys or credentials in receipts or diagnost
 ## Verification and rollback
 
 Test the catalog against the runtime resource, strict variant validation, discovery,
-pagination, overlapping source identities, all-pairing access and v1 migration, all three policies,
+pagination, overlapping source identities, selected-device isolation and v1 migration, all three policies,
 stale confirmations, cancellation, lost replies, native receipt matching, revocation,
 turn replacement, child exclusion and disabled sessions. Exercise narrow and wide
 settings and dark/light themes. Verify independent manual Remote and MCP behavior.

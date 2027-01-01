@@ -28,16 +28,22 @@ internal enum class RemotePolicy {
     @SerialName("allow") ALLOW,
 }
 
+// Older pairings have no cache ID. Bind them to the endpoint and credential together.
+internal val RemoteConnection.toolPairingKey get() = cacheId.ifBlank { remoteKey("legacy", address, token) }
+
+internal data class PairedToolDevice(val key: String, val name: String)
+
 @Serializable
 internal data class RemoteToolSettings(
     val version: Int = 2,
     val enabled: Boolean = false,
+    @SerialName("device_keys") val deviceKeys: Set<String> = emptySet(),
     @SerialName("read_messages") val read: RemotePolicy = RemotePolicy.ALLOW,
     @SerialName("send_message") val send: RemotePolicy = RemotePolicy.ASK,
     @SerialName("stop_turn") val stop: RemotePolicy = RemotePolicy.ASK,
 ) {
     init {
-        require(version == 2)
+        require(version == 2 && deviceKeys.none(String::isBlank))
     }
 
     fun policy(name: String): RemotePolicy = when (name) {
@@ -89,10 +95,29 @@ internal class RemoteToolStore(
         return json.decodeFromString<RemotePreferences>(text)
     }
 
+    init {
+        scope.launch {
+            loaded.await()
+            connections.revision.collect {
+                val before = current.value
+                val selected = before.settings.deviceKeys
+                if (selected.isEmpty()) return@collect
+                val paired = try { pairedDevices() }
+                catch (_: java.io.IOException) { return@collect }
+                val remaining = selected.intersect(paired.map { it.key }.toSet())
+                if (remaining != selected) save(before, before.settings.copy(deviceKeys = remaining))
+            }
+        }
+    }
+
+    suspend fun pairedDevices(): List<PairedToolDevice> = withContext(Dispatchers.IO) {
+        connections.load().map { PairedToolDevice(it.toolPairingKey, remoteDeviceName(it.name)) }
+    }
+
     suspend fun awaitReady() = loaded.await()
 
     fun revision(): String? = current.value.takeIf {
-        it.settings.enabled && it.revision.isNotBlank()
+        it.settings.enabled && it.settings.deviceKeys.isNotEmpty() && it.revision.isNotBlank()
     }?.let { it.revision + ":" + connections.revision.value }
 
     suspend fun save(expected: RemotePreferences, settings: RemoteToolSettings): Boolean = withContext(Dispatchers.IO) {

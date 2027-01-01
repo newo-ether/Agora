@@ -72,6 +72,10 @@ internal fun RemoteSettingsContent(store: RemoteToolStore, onBack: () -> Unit) {
         if (!settings.enabled) return@CollapsingSettingsLazyScaffold
         item {
             Spacer(Modifier.height(SettingsHomeGroupGap))
+            RemoteDeviceScope(store, settings.deviceKeys) { save(settings.copy(deviceKeys = it)) }
+        }
+        item {
+            Spacer(Modifier.height(SettingsHomeGroupGap))
             SettingsGroup(stringResource(R.string.remote_tools_permissions), bottomPadding = 0.dp, items = listOf(
                 { PolicyChoice(R.string.remote_tools_read, R.string.remote_tools_read_desc, Icons.Rounded.ChatBubble,
                     settings.read) { value, desc -> change(settings.copy(read = value), value, desc) } },

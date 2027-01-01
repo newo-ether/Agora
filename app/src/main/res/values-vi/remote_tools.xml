@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Truy cập mọi cuộc trò chuyện trên các thiết bị đã ghép nối</string>
+    <string name="remote_tools_desc">Chọn cuộc trò chuyện và thao tác từ xa mà mô hình có thể sử dụng</string>
+    <string name="remote_tools_access">Phạm vi truy cập</string>
+    <string name="remote_tools_none">Chưa cấp quyền</string>
+    <string name="remote_tools_device_all">Mọi môi trường và cuộc trò chuyện trên thiết bị này</string>
     <string name="remote_tools_enable">Bật công cụ Remote</string>
     <string name="remote_tools_permissions">Quyền thao tác</string>
     <string name="remote_tools_read">Đọc tin nhắn</string>

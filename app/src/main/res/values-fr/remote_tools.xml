@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Accéder à toutes les conversations des appareils associés</string>
+    <string name="remote_tools_desc">Choisir les conversations et actions à distance accessibles au modèle</string>
+    <string name="remote_tools_access">Périmètre d’accès</string>
+    <string name="remote_tools_none">Aucun accès</string>
+    <string name="remote_tools_device_all">Tous les environnements et toutes les conversations de cet appareil</string>
     <string name="remote_tools_enable">Activer les outils Remote</string>
     <string name="remote_tools_permissions">Autorisations des actions</string>
     <string name="remote_tools_read">Lire les messages</string>

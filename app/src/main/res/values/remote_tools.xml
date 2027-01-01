@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Access all conversations on paired devices</string>
+    <string name="remote_tools_desc">Choose remote conversations and actions available to the model</string>
+    <string name="remote_tools_access">Access scope</string>
+    <string name="remote_tools_none">No access</string>
+    <string name="remote_tools_device_all">All harnesses and conversations on this device</string>
     <string name="remote_tools_enable">Enable Remote tools</string>
     <string name="remote_tools_permissions">Action permissions</string>
     <string name="remote_tools_read">Read messages</string>

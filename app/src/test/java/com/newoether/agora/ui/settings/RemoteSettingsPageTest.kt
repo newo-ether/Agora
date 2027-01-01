@@ -39,6 +39,10 @@ class RemoteSettingsPageTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val connections = mockk<RemoteConnectionStore>()
         every { connections.revision } returns MutableStateFlow(0L)
+        coEvery { connections.load() } returns listOf(
+            RemoteConnection("Desk", "https://desk.invalid/", "", cacheId = "desk"),
+            RemoteConnection("Laptop", "https://laptop.invalid/", "", cacheId = "laptop"),
+        )
         val store = RemoteToolStore(temp.root.resolve("prefs"), connections, scope)
         runBlocking { store.awaitReady() }
         compose.setContent {
@@ -54,14 +58,17 @@ class RemoteSettingsPageTest {
         assertNull(store.revision())
         compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertDoesNotExist()
         click(R.string.remote_tools_enable)
-        compose.waitUntil(5_000) { store.revision() != null }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(label(R.string.remote_add_device)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertNull(store.revision())
         compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertIsDisplayed()
         compose.onNodeWithContentDescription(label(R.string.remote_refresh)).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.remote_add_device)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.remote_tools_access)).assertIsDisplayed()
         compose.onAllNodesWithText(label(R.string.remote_tools_ask)).assertCountEquals(2)
         compose.onNodeWithText(label(R.string.remote_tools_allow)).assertIsDisplayed()
         assertEquals(RemotePolicy.ALLOW, store.state.value.settings.read)
-        click(R.string.remote_tools_send)
+        compose.onNodeWithText(label(R.string.remote_tools_send)).performScrollTo().performClick()
         compose.onNode(hasText(label(R.string.remote_tools_allow)) and hasAnyAncestor(isPopup())).performClick()
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(label(R.string.remote_tools_grant), useUnmergedTree = true)
@@ -69,9 +76,27 @@ class RemoteSettingsPageTest {
         assertEquals(FontWeight.Bold, layouts.single().layoutInput.style.fontWeight)
         click(R.string.cancel)
         assertEquals(RemotePolicy.ASK, store.state.value.settings.send)
-        click(R.string.remote_tools_enable)
-        compose.waitUntil(5_000) { store.revision() == null }
+        compose.onNodeWithText(label(R.string.remote_add_device)).performScrollTo().performClick()
+        compose.onNodeWithText("Desk").performClick()
+        click(R.string.provider_cancel)
+        assertNull(store.revision())
+        click(R.string.remote_add_device)
+        compose.onNodeWithText("Desk").performClick()
+        compose.onNodeWithText("Laptop").performClick()
+        click(R.string.provider_add)
+        compose.waitUntil(5_000) { store.state.value.settings.deviceKeys.size == 2 }
+        assertNotNull(store.revision())
+        compose.onNodeWithText(label(R.string.remote_add_device)).assertDoesNotExist()
+        for ((index, name) in listOf("Desk", "Laptop").withIndex()) {
+            compose.onNodeWithText(name).performScrollTo().performClick()
+            click(R.string.remove)
+            compose.waitUntil(5_000) { store.state.value.settings.deviceKeys.size == 1 - index }
+            compose.onNodeWithText(name).assertDoesNotExist()
+        }
+        assertNull(store.revision())
+        compose.onNodeWithText(label(R.string.remote_tools_enable)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { !store.state.value.settings.enabled }
         compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertDoesNotExist()
-        coVerify(exactly = 0) { connections.load() }
+        coVerify(exactly = 0) { connections.remove(any()) }
     }
 }

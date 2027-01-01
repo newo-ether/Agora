@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Доступ ко всем чатам на сопряжённых устройствах</string>
+    <string name="remote_tools_desc">Выберите доступные модели удалённые чаты и действия</string>
+    <string name="remote_tools_access">Область доступа</string>
+    <string name="remote_tools_none">Нет доступа</string>
+    <string name="remote_tools_device_all">Все среды и чаты на этом устройстве</string>
     <string name="remote_tools_enable">Включить инструменты Remote</string>
     <string name="remote_tools_permissions">Разрешения на действия</string>
     <string name="remote_tools_read">Чтение сообщений</string>

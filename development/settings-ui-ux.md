@@ -83,12 +83,20 @@ layout, states, density, or interaction design has been approved.
 
 ## Remote tool settings
 
-The Remote page contains the global switch and, when enabled, one Action
-permissions group. Use the same spacing as `SettingsCategoryHome`. The switch
-description explains that enabling covers all conversations on paired devices.
-No Access scope group, device picker, pairing shortcut, reset row, footer, toolbar
-refresh or pull-to-refresh appears here. Opening Settings never probes devices.
-Pairing stays in the manual Remote browser.
+The Remote page contains the global switch. While enabled, show Access scope
+and Action permissions in this order. Use the same 20 dp group spacing as
+`SettingsCategoryHome`. Do not show a footer, toolbar refresh or pull-to-refresh.
+Read only the local pairing list here. Pairing and network refresh stay in the
+manual Remote browser.
+
+Access scope follows the Subagents model list. Start empty with a 64 dp minimum
+placeholder row. Show one computer icon, device name, secondary line and overflow
+menu per selected device. A red Remove action immediately revokes that device's
+tool access and keeps its pairing. Offer the centered `SettingsAddItem` while
+there are unselected pairings. Open a bold-titled multi-select dialog with
+whole-row checkboxes, Add and Cancel. Add saves immediately. Adding a device
+includes every verified harness and all current and future conversations on it.
+Never show separate harness or conversation selectors. No page-level Save.
 
 Show Read messages with a rounded chat bubble, Send messages with the mirrored
 send icon and Stop generation with the stop icon. Read defaults to Allow. Send

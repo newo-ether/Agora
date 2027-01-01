@@ -112,7 +112,7 @@
   "actions": [
     {
       "name": "list_devices",
-      "description": "List all paired devices. Start here to find a device.",
+      "description": "List paired devices selected in Remote settings. Start here to find a device.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -232,7 +232,7 @@
     },
     {
       "name": "list_harnesses",
-      "description": "List verified harnesses on one paired device. Keep desktop, CLI and service routes distinct.",
+      "description": "List verified harnesses on one selected device. Keep desktop, CLI and service routes distinct.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -1232,7 +1232,7 @@
       },
       "enabled": {
         "type": "boolean",
-        "description": "Allow eligible local chats to access all conversations on paired devices through verified harnesses."
+        "description": "Enable Remote tools in eligible local chats for selected paired devices."
       },
       "read_messages": {
         "type": "string",
@@ -1260,6 +1260,15 @@
           "allow"
         ],
         "description": "Effective permission to stop the current turn."
+      },
+      "device_keys": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Local pairing references. Each selected device includes all verified harnesses and all conversations. An empty list grants no access."
       }
     },
     "required": [
@@ -1267,7 +1276,8 @@
       "enabled",
       "read_messages",
       "send_message",
-      "stop_turn"
+      "stop_turn",
+      "device_keys"
     ],
     "additionalProperties": false
   },
@@ -1276,6 +1286,7 @@
     "enabled": false,
     "read_messages": "allow",
     "send_message": "ask",
-    "stop_turn": "ask"
+    "stop_turn": "ask",
+    "device_keys": []
   }
 }

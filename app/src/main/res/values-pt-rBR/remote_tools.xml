@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">Acessar todas as conversas em dispositivos pareados</string>
+    <string name="remote_tools_desc">Escolha as conversas e ações remotas disponíveis para o modelo</string>
+    <string name="remote_tools_access">Escopo de acesso</string>
+    <string name="remote_tools_none">Sem acesso</string>
+    <string name="remote_tools_device_all">Todos os ambientes e conversas neste dispositivo</string>
     <string name="remote_tools_enable">Ativar ferramentas do Remote</string>
     <string name="remote_tools_permissions">Permissões de ações</string>
     <string name="remote_tools_read">Ler mensagens</string>

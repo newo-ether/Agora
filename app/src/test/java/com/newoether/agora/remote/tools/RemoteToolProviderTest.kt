@@ -28,7 +28,7 @@ class RemoteToolProviderTest {
     private val source = RemoteAdapter("claude-code", "claude", "cli", "connected", nativeScopeId = "scope", capabilities = caps)
     private val access = RemoteSessionAccess("scope", "canonical", "binding", caps)
     private val row = RemoteSession("native", "Title", "/private", 1L, access = access)
-    private val settings = RemoteToolSettings(enabled = true, read = RemotePolicy.ASK)
+    private val settings = RemoteToolSettings(enabled = true, deviceKeys = setOf("pair"), read = RemotePolicy.ASK)
     private var page = RemoteConversationPage(
         listOf(RemoteMessage("u", "one", null, "user", "hello", null),
             RemoteMessage("s", "one", null, "system", "hidden", null),
@@ -218,28 +218,36 @@ class RemoteToolProviderTest {
         coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
-    @Test fun allPairingsAndVerifiedSourcesAreAvailableWithoutASelection() = runTest {
-        start(backgroundScope)
-        search()
-        coEvery { connections.load() } returns emptyList()
-        assertTrue(call("list_devices").getValue("items").jsonArray.isEmpty())
+    @Test fun emptyDeviceSelectionPublishesNothing() = runTest {
+        start(backgroundScope, settings.copy(deviceKeys = emptySet()))
+        assertNull(store.revision())
+        assertTrue(provider.definitions(ctx).isEmpty())
+        call("list_devices", error = "not_authorized")
+        coVerify(exactly = 0) { client.connect() }
+    }
+
+    @Test fun selectedDevicesCoverEveryVerifiedSourceAndSkipUnselectedPairings() = runTest {
         val legacy = RemoteConnection("Earlier", "https://earlier.invalid/", "b".repeat(64))
-        coEvery { connections.load() } returns listOf(paired, legacy)
+        val excluded = RemoteConnection("Private", "https://private.invalid/", "c".repeat(64), cacheId = "excluded")
+        coEvery { connections.load() } returns listOf(paired, legacy, excluded)
+        start(backgroundScope, settings.copy(deviceKeys = setOf("pair", legacy.toolPairingKey)))
+        search()
         every { client.adapters } returns RemoteSource.entries.reversed().map {
             source.copy(id = it.id, family = it.family, origin = it.origin)
         } + source.copy(id = "unverified")
         val devices = call("list_devices").getValue("items").jsonArray
-        assertEquals(2, devices.size)
+        assertEquals(listOf("Desk", "Earlier"), devices.map { it.jsonObject.string("name") })
+        coVerify(exactly = 2) { client.connect() }
         for (device in devices) {
             val key = device.jsonObject.string("device_id")
             val rows = call("list_harnesses", """"device_id":"$key"""").getValue("items").jsonArray
             assertEquals(RemoteSource.entries.map { it.id }, rows.map { it.jsonObject.string("harness_id") })
         }
         coEvery { connections.load() } returns listOf(paired)
-        call("list_harnesses", """"device_id":"${devices.last().jsonObject.string("device_id")}"""", "not_authorized")
+        call("list_harnesses", """"device_id":"${devices.last().jsonObject.string("device_id")}"""", "stale_target")
     }
 
-    @Test fun oldScopedOptInCannotEnableGlobalAccessAndNewPoliciesSurviveRestart() = runTest {
+    @Test fun oldScopedOptInCannotGrantEntireDeviceAndNewPoliciesSurviveRestart() = runTest {
         val file = temp.root.resolve("scope")
         file.writeText("""{"revision":"old","settings":{"enabled":true,"grants":[{}],"send_message":"deny"}}""")
         val migrated = RemoteToolStore(file, connections, backgroundScope)
@@ -248,7 +256,8 @@ class RemoteToolProviderTest {
         val current = migrated.state.value
         assertFalse(current.settings.enabled)
         assertEquals(RemotePolicy.DENY, current.settings.send)
-        val updated = current.settings.copy(enabled = true, read = RemotePolicy.ASK)
+        assertTrue(current.settings.deviceKeys.isEmpty())
+        val updated = current.settings.copy(enabled = true, deviceKeys = setOf("pair"), read = RemotePolicy.ASK)
         assertTrue(migrated.save(current, updated))
         val restored = RemoteToolStore(file, connections, backgroundScope)
         restored.awaitReady()

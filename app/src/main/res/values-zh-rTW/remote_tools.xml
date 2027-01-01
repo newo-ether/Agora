@@ -1,5 +1,8 @@
 <resources>
-    <string name="remote_tools_desc">存取所有已配對裝置上的全部對話</string>
+    <string name="remote_tools_desc">選擇模型可存取的遠端對話與操作</string>
+    <string name="remote_tools_access">存取範圍</string>
+    <string name="remote_tools_none">未授權</string>
+    <string name="remote_tools_device_all">此裝置上的所有 Harness 和對話</string>
     <string name="remote_tools_enable">啟用 Remote 工具</string>
     <string name="remote_tools_permissions">操作權限</string>
     <string name="remote_tools_read">讀取訊息</string>
