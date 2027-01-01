@@ -8,7 +8,7 @@
     <string name="alerts_task">예약된 작업 및 반복 실행 알림</string>
     <string name="alerts_system_blocked">Android 알림이 꺼져 있습니다</string>
     <string name="alerts_open_system">시스템 설정에서 알림 허용</string>
-    <string name="alerts_remote_monitor">Remote 모니터링</string>
+    <string name="alerts_remote_monitor">원격 모니터링</string>
     <string name="alerts_remote_waiting">페어링된 기기의 승인 요청 및 질문 확인 중</string>
     <string name="alerts_remote_problem">더 이상 이 원격 세션을 사용할 수 없습니다</string>
     <string name="alerts_remote_approval">승인 대기 중</string>

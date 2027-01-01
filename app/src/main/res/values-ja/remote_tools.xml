@@ -3,7 +3,7 @@
     <string name="remote_tools_access">アクセス範囲</string>
     <string name="remote_tools_none">アクセス権なし</string>
     <string name="remote_tools_device_all">この端末のすべてのハーネスと会話</string>
-    <string name="remote_tools_enable">Remote ツールを有効にする</string>
+    <string name="remote_tools_enable">リモートツールを有効にする</string>
     <string name="remote_tools_permissions">操作の権限</string>
     <string name="remote_tools_read">メッセージを読む</string>
     <string name="remote_tools_read_desc">表示されているユーザーとアシスタントの本文を現在のモデルと共有します</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">現在のモデルに最大 %1$s 件のメッセージの読み取りを許可しますか？</string>
     <string name="remote_tools_stop_prompt">リモートのターン %1$s を停止しますか？</string>
     <string name="remote_tools_send_prompt">このメッセージを送信しますか？リモート端末で操作が実行される場合があります。</string>
-    <string name="remote_tools_save_failed">Remote のアクセス権を保存できませんでした。再試行してください。</string>
-    <string name="remote_tools_search">Remote ツールを検索</string>
-    <string name="remote_tools_call">Remote ツールを使用</string>
+    <string name="remote_tools_save_failed">リモートのアクセス権を保存できませんでした。再試行してください。</string>
+    <string name="remote_tools_search">リモートツールを検索</string>
+    <string name="remote_tools_call">リモートツールを使用</string>
 </resources>

@@ -8,7 +8,7 @@
     <string name="alerts_task">スケジュールされたタスクとループの通知</string>
     <string name="alerts_system_blocked">Android の通知がオフです</string>
     <string name="alerts_open_system">システム設定を開いて通知を許可</string>
-    <string name="alerts_remote_monitor">Remote の監視</string>
+    <string name="alerts_remote_monitor">リモートの監視</string>
     <string name="alerts_remote_waiting">ペア設定済みの端末の承認依頼と質問を確認しています</string>
     <string name="alerts_remote_problem">このリモートセッションは利用できなくなりました</string>
     <string name="alerts_remote_approval">承認待ち</string>

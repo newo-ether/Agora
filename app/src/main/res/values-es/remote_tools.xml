@@ -3,7 +3,7 @@
     <string name="remote_tools_access">Alcance del acceso</string>
     <string name="remote_tools_none">Sin acceso</string>
     <string name="remote_tools_device_all">Todos los entornos y conversaciones de este dispositivo</string>
-    <string name="remote_tools_enable">Activar herramientas de Remote</string>
+    <string name="remote_tools_enable">Activar herramientas remotas</string>
     <string name="remote_tools_permissions">Permisos de acciones</string>
     <string name="remote_tools_read">Leer mensajes</string>
     <string name="remote_tools_read_desc">Compartir el texto visible del usuario y del asistente con el modelo actual</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">¿Permitir que el modelo actual lea hasta %1$s mensajes?</string>
     <string name="remote_tools_stop_prompt">¿Detener el turno remoto %1$s?</string>
     <string name="remote_tools_send_prompt">¿Enviar este mensaje? Puede activar acciones en el dispositivo remoto.</string>
-    <string name="remote_tools_save_failed">No se pudo guardar el acceso a Remote. Inténtalo de nuevo.</string>
-    <string name="remote_tools_search">Buscar herramientas de Remote</string>
-    <string name="remote_tools_call">Usar herramientas de Remote</string>
+    <string name="remote_tools_save_failed">No se pudo guardar el acceso remoto. Inténtalo de nuevo.</string>
+    <string name="remote_tools_search">Buscar herramientas remotas</string>
+    <string name="remote_tools_call">Usar herramientas remotas</string>
 </resources>

@@ -1,6 +1,6 @@
 <resources>
     <string name="settings_notifications">Thông báo</string>
-    <string name="settings_notifications_desc">Remote, trò chuyện cục bộ và tác vụ</string>
+    <string name="settings_notifications_desc">Truy cập từ xa, trò chuyện cục bộ và tác vụ</string>
     <string name="alerts_types">Loại thông báo</string>
     <string name="alerts_remote">Yêu cầu phê duyệt, câu hỏi và câu trả lời từ thiết bị đã ghép đôi, kể cả khi chạy nền</string>
     <string name="alerts_local_chat">Trò chuyện cục bộ</string>
@@ -8,7 +8,7 @@
     <string name="alerts_task">Thông báo về tác vụ theo lịch và vòng lặp</string>
     <string name="alerts_system_blocked">Android đang tắt thông báo</string>
     <string name="alerts_open_system">Mở cài đặt hệ thống để cho phép thông báo</string>
-    <string name="alerts_remote_monitor">Theo dõi Remote</string>
+    <string name="alerts_remote_monitor">Theo dõi truy cập từ xa</string>
     <string name="alerts_remote_waiting">Đang kiểm tra các yêu cầu phê duyệt và câu hỏi trên thiết bị đã ghép đôi</string>
     <string name="alerts_remote_problem">Phiên từ xa này không còn khả dụng</string>
     <string name="alerts_remote_approval">Chờ bạn phê duyệt</string>

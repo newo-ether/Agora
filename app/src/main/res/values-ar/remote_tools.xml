@@ -3,7 +3,7 @@
     <string name="remote_tools_access">نطاق الوصول</string>
     <string name="remote_tools_none">لا يوجد إذن بالوصول</string>
     <string name="remote_tools_device_all">جميع بيئات التشغيل والمحادثات على هذا الجهاز</string>
-    <string name="remote_tools_enable">تفعيل أدوات Remote</string>
+    <string name="remote_tools_enable">تفعيل أدوات التحكم عن بُعد</string>
     <string name="remote_tools_permissions">أذونات الإجراءات</string>
     <string name="remote_tools_read">قراءة الرسائل</string>
     <string name="remote_tools_read_desc">مشاركة النص الظاهر لرسائل المستخدم والمساعد مع النموذج الحالي</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">هل تسمح للنموذج الحالي بقراءة ما يصل إلى %1$s من الرسائل؟</string>
     <string name="remote_tools_stop_prompt">هل تريد إيقاف الجولة البعيدة %1$s؟</string>
     <string name="remote_tools_send_prompt">هل تريد إرسال هذه الرسالة؟ قد يؤدي ذلك إلى تنفيذ إجراءات على الجهاز البعيد.</string>
-    <string name="remote_tools_save_failed">تعذّر حفظ أذونات Remote. أعِد المحاولة.</string>
-    <string name="remote_tools_search">البحث عن أدوات Remote</string>
-    <string name="remote_tools_call">استخدام أدوات Remote</string>
+    <string name="remote_tools_save_failed">تعذّر حفظ أذونات الوصول عن بُعد. أعِد المحاولة.</string>
+    <string name="remote_tools_search">البحث عن أدوات التحكم عن بُعد</string>
+    <string name="remote_tools_call">استخدام أدوات التحكم عن بُعد</string>
 </resources>

@@ -3,7 +3,7 @@
     <string name="remote_failed">Không thể hoàn tất thao tác từ xa. Hãy xem chi tiết lỗi.</string>
     <string name="remote_unknown">Không thể xác nhận tin nhắn đã được gửi.</string>
     <string name="remote_rejected">%1$s không chấp nhận tin nhắn. Hãy xem chi tiết lỗi trước khi thử lại.</string>
-    <string name="remote_storage_failed">Agora không thể truy cập dữ liệu Remote cục bộ. Hãy kiểm tra dung lượng trống.</string>
+    <string name="remote_storage_failed">Agora không thể truy cập dữ liệu truy cập từ xa cục bộ. Hãy kiểm tra dung lượng trống.</string>
     <string name="remote_network_failed">Không thể kết nối Filo. Hãy kiểm tra máy đích, địa chỉ dịch vụ và mạng.</string>
     <string name="remote_auth_failed">Filo không thể xác thực yêu cầu này. Điều này không nhất thiết có nghĩa là mã truy cập sai. Nếu lỗi tiếp diễn, hãy kiểm tra mã và đồng hồ trên máy đích.</string>
     <string name="remote_configuration_failed">Nhập URL dịch vụ hợp lệ và mã truy cập gồm 64 ký tự.</string>

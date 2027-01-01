@@ -1,6 +1,6 @@
 <resources>
     <string name="settings_notifications">Notifications</string>
-    <string name="settings_notifications_desc">Remote, discussions locales et tâches</string>
+    <string name="settings_notifications_desc">Accès à distance, discussions locales et tâches</string>
     <string name="alerts_types">Types de notification</string>
     <string name="alerts_remote">Autorisations, questions et réponses des appareils associés, même en arrière-plan</string>
     <string name="alerts_local_chat">Discussions locales</string>
@@ -8,7 +8,7 @@
     <string name="alerts_task">Alertes des tâches planifiées et des boucles</string>
     <string name="alerts_system_blocked">Notifications désactivées dans Android</string>
     <string name="alerts_open_system">Ouvrir les paramètres système pour autoriser les notifications</string>
-    <string name="alerts_remote_monitor">Surveillance de Remote</string>
+    <string name="alerts_remote_monitor">Surveillance à distance</string>
     <string name="alerts_remote_waiting">Recherche de demandes et de questions sur les appareils associés</string>
     <string name="alerts_remote_problem">Cette session distante est indisponible</string>
     <string name="alerts_remote_approval">En attente de votre autorisation</string>

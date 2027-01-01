@@ -1,6 +1,6 @@
 <resources>
     <string name="settings_notifications">الإشعارات</string>
-    <string name="settings_notifications_desc">Remote والمحادثات المحلية والمهام</string>
+    <string name="settings_notifications_desc">الوصول عن بُعد والمحادثات المحلية والمهام</string>
     <string name="alerts_types">أنواع الإشعارات</string>
     <string name="alerts_remote">طلبات الموافقة والأسئلة والردود من الأجهزة المقترنة، حتى في الخلفية</string>
     <string name="alerts_local_chat">المحادثات المحلية</string>
@@ -8,7 +8,7 @@
     <string name="alerts_task">تنبيهات المهام المجدولة والحلقات</string>
     <string name="alerts_system_blocked">الإشعارات متوقفة في Android</string>
     <string name="alerts_open_system">افتح إعدادات النظام للسماح بالإشعارات</string>
-    <string name="alerts_remote_monitor">مراقبة Remote</string>
+    <string name="alerts_remote_monitor">مراقبة الوصول عن بُعد</string>
     <string name="alerts_remote_waiting">جارٍ التحقق من طلبات الموافقة والأسئلة على الأجهزة المقترنة</string>
     <string name="alerts_remote_problem">لم تعد هذه الجلسة البعيدة متاحة</string>
     <string name="alerts_remote_approval">بانتظار موافقتك</string>

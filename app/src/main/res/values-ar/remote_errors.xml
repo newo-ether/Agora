@@ -3,7 +3,7 @@
     <string name="remote_failed">تعذر إكمال الإجراء عن بُعد. راجع تفاصيل الخطأ.</string>
     <string name="remote_unknown">تعذر تأكيد إرسال الرسالة.</string>
     <string name="remote_rejected">لم يقبل %1$s الرسالة. راجع تفاصيل الخطأ قبل المحاولة مجددًا.</string>
-    <string name="remote_storage_failed">تعذر على Agora الوصول إلى بيانات Remote المحلية. تحقق من المساحة المتاحة.</string>
+    <string name="remote_storage_failed">تعذر على Agora الوصول إلى بيانات الوصول عن بُعد المحلية. تحقق من المساحة المتاحة.</string>
     <string name="remote_network_failed">تعذر الاتصال بـ Filo. تحقق من الكمبيوتر المستهدف وعنوان الخدمة والشبكة.</string>
     <string name="remote_auth_failed">تعذر على Filo مصادقة هذا الطلب. لا يعني ذلك بالضرورة أن رمز الوصول غير صحيح. إذا استمرت المشكلة، تحقق من الرمز والوقت على الكمبيوتر المستهدف.</string>
     <string name="remote_configuration_failed">أدخل عنوان URL صالحًا للخدمة ورمز وصول من 64 حرفًا.</string>

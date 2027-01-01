@@ -3,7 +3,7 @@
     <string name="remote_tools_access">Phạm vi truy cập</string>
     <string name="remote_tools_none">Chưa cấp quyền</string>
     <string name="remote_tools_device_all">Mọi môi trường và cuộc trò chuyện trên thiết bị này</string>
-    <string name="remote_tools_enable">Bật công cụ Remote</string>
+    <string name="remote_tools_enable">Bật công cụ từ xa</string>
     <string name="remote_tools_permissions">Quyền thao tác</string>
     <string name="remote_tools_read">Đọc tin nhắn</string>
     <string name="remote_tools_read_desc">Chia sẻ phần văn bản hiển thị của người dùng và trợ lý với mô hình hiện tại</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">Cho phép mô hình hiện tại đọc tối đa %1$s tin nhắn?</string>
     <string name="remote_tools_stop_prompt">Dừng lượt từ xa %1$s?</string>
     <string name="remote_tools_send_prompt">Gửi tin nhắn này? Tin nhắn có thể kích hoạt hành động trên thiết bị từ xa.</string>
-    <string name="remote_tools_save_failed">Không thể lưu quyền truy cập Remote. Hãy thử lại.</string>
-    <string name="remote_tools_search">Tìm công cụ Remote</string>
-    <string name="remote_tools_call">Dùng công cụ Remote</string>
+    <string name="remote_tools_save_failed">Không thể lưu quyền truy cập từ xa. Hãy thử lại.</string>
+    <string name="remote_tools_search">Tìm công cụ từ xa</string>
+    <string name="remote_tools_call">Dùng công cụ từ xa</string>
 </resources>

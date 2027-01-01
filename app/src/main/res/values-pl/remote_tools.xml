@@ -3,7 +3,7 @@
     <string name="remote_tools_access">Zakres dostępu</string>
     <string name="remote_tools_none">Brak dostępu</string>
     <string name="remote_tools_device_all">Wszystkie środowiska i rozmowy na tym urządzeniu</string>
-    <string name="remote_tools_enable">Włącz narzędzia Remote</string>
+    <string name="remote_tools_enable">Włącz narzędzia zdalne</string>
     <string name="remote_tools_permissions">Uprawnienia do działań</string>
     <string name="remote_tools_read">Czytanie wiadomości</string>
     <string name="remote_tools_read_desc">Udostępniaj bieżącemu modelowi widoczny tekst użytkownika i asystenta</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">Czy bieżący model może przeczytać do %1$s wiadomości?</string>
     <string name="remote_tools_stop_prompt">Zatrzymać zdalną turę %1$s?</string>
     <string name="remote_tools_send_prompt">Wysłać tę wiadomość? Może ona uruchomić działania na zdalnym urządzeniu.</string>
-    <string name="remote_tools_save_failed">Nie udało się zapisać uprawnień Remote. Spróbuj ponownie.</string>
-    <string name="remote_tools_search">Znajdź narzędzia Remote</string>
-    <string name="remote_tools_call">Użyj narzędzi Remote</string>
+    <string name="remote_tools_save_failed">Nie udało się zapisać uprawnień dostępu zdalnego. Spróbuj ponownie.</string>
+    <string name="remote_tools_search">Znajdź narzędzia zdalne</string>
+    <string name="remote_tools_call">Użyj narzędzi zdalnych</string>
 </resources>

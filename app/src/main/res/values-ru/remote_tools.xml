@@ -3,7 +3,7 @@
     <string name="remote_tools_access">Область доступа</string>
     <string name="remote_tools_none">Нет доступа</string>
     <string name="remote_tools_device_all">Все среды и чаты на этом устройстве</string>
-    <string name="remote_tools_enable">Включить инструменты Remote</string>
+    <string name="remote_tools_enable">Включить удалённые инструменты</string>
     <string name="remote_tools_permissions">Разрешения на действия</string>
     <string name="remote_tools_read">Чтение сообщений</string>
     <string name="remote_tools_read_desc">Передавать текущей модели видимый текст пользователя и ассистента</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">Разрешить текущей модели прочитать до %1$s сообщений?</string>
     <string name="remote_tools_stop_prompt">Остановить удалённый ход %1$s?</string>
     <string name="remote_tools_send_prompt">Отправить сообщение? Это может запустить действия на удалённом устройстве.</string>
-    <string name="remote_tools_save_failed">Не удалось сохранить разрешения Remote. Повторите попытку.</string>
-    <string name="remote_tools_search">Найти инструменты Remote</string>
-    <string name="remote_tools_call">Использовать инструменты Remote</string>
+    <string name="remote_tools_save_failed">Не удалось сохранить разрешения удалённого доступа. Повторите попытку.</string>
+    <string name="remote_tools_search">Найти удалённые инструменты</string>
+    <string name="remote_tools_call">Использовать удалённые инструменты</string>
 </resources>
