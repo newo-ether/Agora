@@ -151,7 +151,7 @@ on reread. Never splice an unverified or displaced fragment.
 
 Only attribute a user row to remote_tool when the same caller and exact
 authorized target have a non-rejected local send operation with the same
-opaque client ID and compatible turn. Otherwise origin is unknown, including
+opaque client ID and an independently confirmed matching turn. Otherwise origin is unknown, including
 after journal expiry. Never infer human authorship, disclose receipt IDs,
 copy a model-supplied name, or prefix message text. The current protocol has
 no authenticated sending device or agent display-name assertion.
@@ -162,3 +162,14 @@ before and after scanning. Require a separate history grant and native
 parent ID on every member. An unfiltered listing can link two independently
 granted rows on the same catalog page. Never expose a raw parent ID,
 infer members from names or follow a parent across harnesses.
+
+### Incremental reads
+
+Pass after_message_id with the role set that returned that message. Stop
+before the matching body. Follow more and scan_limited with the same anchor
+and filter. Advance the anchor to the newest returned ID only after updated.
+An expired, out-of-scope, missing or changed anchor yields anchor_invalid.
+No_update means the verified anchor was at the head. Optional wait_ms on
+the initial incremental request adds at most five seconds of cancellable
+polling after a verified no-update. Recheck authorization on each poll.
+The prompt covers this bounded operation once. No background watch survives.

@@ -743,6 +743,19 @@
             "maxLength": 160,
             "pattern": "^txt_[A-Za-z0-9_-]+$",
             "description": "Continue a truncated message in the same conversation. Omit cursor, limit and roles."
+          },
+          "after_message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "^msg_[A-Za-z0-9_-]+$",
+            "description": "Only return bodies newer than this previously read message. Keep the same roles. Follow next_cursor with the same anchor until verified."
+          },
+          "wait_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000,
+            "description": "After an initial no_update, wait up to this many milliseconds for an update. Only for the first incremental page."
           }
         },
         "required": [
@@ -768,9 +781,34 @@
               "required": [
                 "roles"
               ]
+            },
+            {
+              "required": [
+                "after_message_id"
+              ]
+            },
+            {
+              "required": [
+                "wait_ms"
+              ]
             }
           ]
-        }
+        },
+        "dependentRequired": {
+          "wait_ms": [
+            "after_message_id"
+          ]
+        },
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "cursor",
+                "wait_ms"
+              ]
+            }
+          }
+        ]
       },
       "output_schema": {
         "type": "object",
@@ -865,6 +903,17 @@
           "scan_limited": {
             "type": "boolean",
             "description": "The scan budget was reached with more history to inspect. Resume using next_cursor."
+          },
+          "update_status": {
+            "type": "string",
+            "enum": [
+              "updated",
+              "no_update",
+              "scan_limited",
+              "more",
+              "anchor_invalid"
+            ],
+            "description": "Incremental reads only. Follow more or scan_limited with the same anchor. Only advance the anchor after updated. Restart on anchor_invalid."
           }
         },
         "required": [

@@ -46,6 +46,7 @@ internal class RemoteToolHandles {
     val discovered = ToolReferences<Set<String>>(128)
     val conversations = ToolReferences<ToolSessionRow>(2048)
     val pages = ToolReferences<RemotePageRef>(256)
+    val anchors = ToolReferences<String>(2048)
     val texts = ToolReferences<RemoteTextRef>(256)
     val states = ToolReferences<RemoteInputState>(256)
     val mutations = Mutex()

@@ -272,11 +272,35 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun incrementalReadSeparatesNoUpdateAppendAndInvalidAnchor() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        val anchor = call("read_messages", conversation).getValue("items").jsonArray.last().jsonObject.string("message_id")
+        val fields = """$conversation,"after_message_id":"$anchor""""
+        assertEquals("no_update", call("read_messages", fields).string("update_status"))
+        val previous = page
+        page = page.copy(messages = page.messages + page.messages.last().copy(id = "extra", text = "new"))
+        val update = call("read_messages", fields)
+        assertEquals("updated", update.string("update_status"))
+        assertEquals("new", update.singleRow().string("text"))
+        page = previous.copy(messages = previous.messages.dropLast(1))
+        assertEquals("anchor_invalid", call("read_messages", fields).string("update_status"))
+        page = previous
+        val pending = async(Dispatchers.Default) { call("read_messages", """$fields,"wait_ms":5000""") }
+        withContext(Dispatchers.Default) { delay(100) }
+        pending.cancelAndJoin()
+        assertTrue(pending.isCancelled)
+        call("read_messages", """$conversation,"wait_ms":1""", "invalid_arguments")
+    }
+
     @Test fun originRequiresAnExactReceiptAndDoesNotInferAHuman() = runTest {
         start(backgroundScope)
         browse()
-        call("send_message", sendArgs())
+        val receipt = call("send_message", sendArgs())
         val sent = page.messages.first().copy(clientId = clientId, turnId = "two")
+        page = page.copy(messages = listOf(sent))
+        assertEquals("unknown", call("read_messages", conversation).singleRow().string("origin"))
+        assertEquals("delivered", lookup(receipt).string("status"))
         page = page.copy(messages = listOf(sent, sent.copy(id = "b", clientId = null), sent.copy(id = "c", turnId = "other")))
         val result = call("read_messages", conversation)
         assertEquals(listOf("remote_tool", "unknown", "unknown"), result.getValue("items").jsonArray.map { it.jsonObject.string("origin") })

@@ -77,6 +77,8 @@ internal data class RemoteTextRef(
 internal data class RemoteBody(
     val message: RemoteMessage, val fence: String, val cursor: String?, val textToken: String?,
 ) {
+    fun messageId(owner: String, conversation: String) = "msg_" + remoteKey(owner, conversation, message.id)
+    fun anchor(conversation: String, roles: String) = remoteKey(conversation, roles, fence, revision())
     fun revision() = remoteKey(message.id, message.turnId, message.role, message.text)
 
     fun project(
@@ -86,10 +88,10 @@ internal data class RemoteBody(
         val text = message.text
         if (offset !in text.indices) stalePage()
         val end = text.offsetByCodePoints(offset, minOf(4000, text.codePointCount(offset, text.length)))
-        put("message_id", "msg_" + remoteKey(owner, conversation, message.id))
+        put("message_id", messageId(owner, conversation))
         put("role", message.role)
         val attributed = message.role == "user" && !message.clientId.isNullOrBlank() && sends.singleOrNull {
-            it.clientId == message.clientId && (it.turn == null || it.turn == message.turnId)
+            it.clientId == message.clientId && !it.turn.isNullOrBlank() && it.turn == message.turnId
         } != null
         put("origin", if (attributed) "remote_tool" else "unknown")
         put("text", text.substring(offset, end))
