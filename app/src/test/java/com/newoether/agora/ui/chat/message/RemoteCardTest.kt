@@ -47,7 +47,7 @@ class RemoteCardTest {
                 assertEquals(code, r.getString(reason), summary)
                 if (lang != "en") assertNotEquals(code, en.toolSummary(row), summary)
                 val failed = r.toolDetailPresentation(row).body as ToolDetailBody.Failed
-                assertTrue(failed.text.contains(code))
+                assertEquals(code, summary, failed.text)
             }
         }
     }
@@ -81,9 +81,13 @@ class RemoteCardTest {
         assertEquals("已停止生成", result("""{"status":"stopped"}""", "stop_turn"))
         val stale = call("get_conversation", """{"ok":false,"error":{"code":"stale_target","next":"refresh"}}""")
         assertTrue(r.toolSummary(stale).contains("刷新"))
+        val detail = (r.toolDetailPresentation(stale).body as ToolDetailBody.Failed).text
+        assertTrue(detail.contains("刷新"))
+        assertFalse(detail.contains("stale_target"))
         assertTrue(r.toolSummary(stale.copy(toolState = "stopped")).contains("取消"))
         val unknown = call("send_message", """{"ok":false,"error":{"code":"new_code","message":"access token: secret"}}""")
         assertEquals("New code", r.toolSummary(unknown))
+        assertEquals("new_code", (r.toolDetailPresentation(unknown).body as ToolDetailBody.Failed).text)
         assertTrue(r.toolSummary(call("read_messages", "malformed")).contains("未知"))
     }
 }

@@ -168,7 +168,8 @@ private fun Resources.remoteError(p: ToolPresentation, card: RemoteCard, detail:
     val reason = stateReason ?: known ?: message ?: code?.replace('_', ' ') ?: fallback
     if (!detail) return toolFailureReasonSummary(listOfNotNull(reason, recovery).joinToString(" · ")) ?: fallback
     val diagnostic = message?.takeUnless { known != null && it == "Remote: " + code?.replace('_', ' ') + "." }
-    return listOfNotNull(stateReason, known, diagnostic, code, recovery).distinct().joinToString("\n").ifBlank { fallback }
+    return listOfNotNull(stateReason ?: known, diagnostic, code.takeIf { known == null }, recovery)
+        .distinct().joinToString("\n").ifBlank { fallback }
 }
 
 internal fun Resources.remoteCardSummary(p: ToolPresentation, detail: Boolean = false): String? {

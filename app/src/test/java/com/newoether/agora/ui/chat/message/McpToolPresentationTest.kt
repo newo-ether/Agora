@@ -43,7 +43,7 @@ class McpToolPresentationTest {
     }
 
     @Test
-    fun `revoked Remote calls show the reason and keep the exact code in Result`() {
+    fun `revoked Remote calls show one localized reason and keep the structured diagnostic`() {
         val resources = app.appLanguageResources("en")
         val denied = """{"ok":false,"error":{"code":"not_authorized","message":"Remote: not authorized.","next":"none"}}"""
         for (name in listOf("read_messages", "get_conversation")) {
@@ -52,8 +52,8 @@ class McpToolPresentationTest {
                 toolStructuredResult = denied, toolState = ToolExecutionStates.FAILED)
             assertEquals("Remote access not authorized", resources.toolSummary(segment))
             val detail = resources.toolDetailPresentation(segment).body as ToolDetailBody.Failed
-            assertTrue(detail.text.contains("Remote access not authorized"))
-            assertTrue(detail.text.contains("not_authorized"))
+            assertEquals("Remote access not authorized", detail.text)
+            assertEquals(denied, ToolPresentationResolver.resolve(segment).result.toString())
             val raw = segment.copy(toolStructuredResult = null)
             assertEquals(detail, resources.toolDetailPresentation(raw).body)
             assertEquals("Old error", resources.toolSummary(raw.copy(toolResult = """{"error":"old_error"}""")))

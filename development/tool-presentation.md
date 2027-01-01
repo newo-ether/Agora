@@ -251,7 +251,7 @@ Use localized quantity resources. Never include a message body in the card summa
 For `ok: false` inspect `error.code`, `error.message` and `error.next` at the router
 boundary. Follow [failure formatting](#failure-formatting). In zh, `not_authorized`
 shows `未获远程访问授权` even if the wire message is `Remote: not authorized.`;
-Result also retains `not_authorized`. `offline` reports an offline connection;
+The structured result retains `not_authorized`. Show a known reason once in the detail, with safe extra diagnostics and actionable recovery. Keep unknown codes available. `offline` reports an offline connection;
 `stale_target` with `refresh` advises refreshing the target. Do not suggest a retry
 for `none`, and never resend an uncertain write from a formatter. Test missing fields,
 unknown codes, legacy failures, `ok: true` with an error-shaped message inside `data`,
