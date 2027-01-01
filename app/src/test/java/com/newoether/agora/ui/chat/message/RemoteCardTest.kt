@@ -52,6 +52,16 @@ class RemoteCardTest {
         }
     }
 
+    @Test fun remoteReadModesUseLocalizedStateWithoutLeakingText() {
+        val r = app.appLanguageResources("zh")
+        fun result(data: String, id: String = "read_messages") = r.toolSummary(call(id, """{"ok":true,"data":$data}"""))
+        assertEquals("没有新消息", result("""{"items":[],"update_status":"no_update"}"""))
+        assertEquals("已达扫描上限，可继续读取", result("""{"items":[],"scan_limited":true}"""))
+        assertEquals("消息锚点已失效", result("""{"items":[],"update_status":"anchor_invalid"}"""))
+        assertEquals("已检查会话状态", result("""{"items":[{}]}""", "get_conversation"))
+        assertEquals("已找到匹配的消息", result("""{"items":[{"text":"secret"}],"search":true}"""))
+    }
+
     @Test fun streamedSelectorAndSummariesNeverReadTheMessageBody() {
         val r = app.appLanguageResources("zh")
         val row = call("read_messages")

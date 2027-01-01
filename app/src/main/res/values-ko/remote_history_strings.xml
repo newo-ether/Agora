@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">새 메시지 없음</string>
+    <string name="remote_history_scan_limited">검색 한도에 도달했습니다. 기록이 더 있습니다.</string>
+    <string name="remote_history_anchor_invalid">기준 메시지가 더 이상 유효하지 않습니다</string>
+    <string name="remote_history_state_expired">전송 상태가 만료되었습니다</string>
+    <string name="remote_history_state_unavailable">전송 상태를 사용할 수 없습니다</string>
+    <string name="remote_history_batch">대화 상태를 확인했습니다</string>
+    <string name="remote_history_matches">일치하는 메시지를 찾았습니다</string>
+    <string name="remote_history_no_matches">일치하는 메시지 없음</string>
+</resources>

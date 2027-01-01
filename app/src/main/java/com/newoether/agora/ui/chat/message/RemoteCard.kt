@@ -159,10 +159,15 @@ private fun Resources.remoteError(p: ToolPresentation, card: RemoteCard, detail:
         ?: p.errorMessage?.takeUnless { root != null || it == p.rawArguments })
         ?.takeUnless { unsafeDiagnostic.containsMatchIn(it) }
     val fallback = getString(card.failed)
-    val reason = known ?: message ?: code?.replace('_', ' ') ?: fallback
+    val stateReason = if (code != "stale_target") null else when (error.field("reason")) {
+        "state_expired" -> getString(R.string.remote_history_state_expired)
+        "state_unavailable" -> getString(R.string.remote_history_state_unavailable)
+        else -> null
+    }
+    val reason = stateReason ?: known ?: message ?: code?.replace('_', ' ') ?: fallback
     if (!detail) return toolFailureReasonSummary(listOfNotNull(reason, recovery).joinToString(" · ")) ?: fallback
     val diagnostic = message?.takeUnless { known != null && it == "Remote: " + code?.replace('_', ' ') + "." }
-    return listOfNotNull(known, diagnostic, code, recovery).distinct().joinToString("\n").ifBlank { fallback }
+    return listOfNotNull(stateReason, known, diagnostic, code, recovery).distinct().joinToString("\n").ifBlank { fallback }
 }
 
 internal fun Resources.remoteCardSummary(p: ToolPresentation, detail: Boolean = false): String? {
@@ -177,6 +182,18 @@ internal fun Resources.remoteCardSummary(p: ToolPresentation, detail: Boolean = 
         else -> Unit
     }
     val data = (p.result as? JsonObject)?.get("data") as? JsonObject
+    val rows = data?.get("items") as? JsonArray
+    if (p.operation == "get_conversation" && rows != null) return getString(R.string.remote_history_batch)
+    if (p.operation == "read_messages" || p.operation == "list_conversations") {
+        if (data?.get("scan_limited") == JsonPrimitive(true)) return getString(R.string.remote_history_scan_limited)
+        when (data.field("update_status")) {
+            "no_update" -> return getString(R.string.remote_history_no_update)
+            "anchor_invalid" -> return getString(R.string.remote_history_anchor_invalid)
+        }
+        if (data?.get("search") == JsonPrimitive(true) && rows != null) {
+            return getString(if (rows.isEmpty()) R.string.remote_history_no_matches else R.string.remote_history_matches)
+        }
+    }
     if (card.count != 0) {
         val items = data?.get(if (p.operation == "search") "tools" else "items") as? JsonArray
         return when {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">新しいメッセージはありません</string>
+    <string name="remote_history_scan_limited">検索上限に達しました。履歴はまだあります。</string>
+    <string name="remote_history_anchor_invalid">メッセージの基準点が無効になりました</string>
+    <string name="remote_history_state_expired">送信状態の有効期限が切れました</string>
+    <string name="remote_history_state_unavailable">送信状態を取得できません</string>
+    <string name="remote_history_batch">会話の状態を確認しました</string>
+    <string name="remote_history_matches">一致するメッセージが見つかりました</string>
+    <string name="remote_history_no_matches">一致するメッセージはありません</string>
+</resources>

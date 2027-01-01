@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">Không có tin nhắn mới</string>
+    <string name="remote_history_scan_limited">Đã đạt giới hạn quét. Vẫn còn lịch sử.</string>
+    <string name="remote_history_anchor_invalid">Mốc tin nhắn không còn hợp lệ</string>
+    <string name="remote_history_state_expired">Trạng thái gửi đã hết hạn</string>
+    <string name="remote_history_state_unavailable">Không có trạng thái gửi</string>
+    <string name="remote_history_batch">Đã kiểm tra trạng thái các cuộc trò chuyện</string>
+    <string name="remote_history_matches">Đã tìm thấy tin nhắn phù hợp</string>
+    <string name="remote_history_no_matches">Không có tin nhắn phù hợp</string>
+</resources>

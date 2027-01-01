@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">Нет новых сообщений</string>
+    <string name="remote_history_scan_limited">Достигнут предел поиска. В истории есть ещё записи.</string>
+    <string name="remote_history_anchor_invalid">Ссылка на исходное сообщение устарела</string>
+    <string name="remote_history_state_expired">Срок действия статуса отправки истёк</string>
+    <string name="remote_history_state_unavailable">Статус отправки недоступен</string>
+    <string name="remote_history_batch">Статусы бесед проверены</string>
+    <string name="remote_history_matches">Найдены подходящие сообщения</string>
+    <string name="remote_history_no_matches">Подходящих сообщений нет</string>
+</resources>

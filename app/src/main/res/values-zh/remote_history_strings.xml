@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">没有新消息</string>
+    <string name="remote_history_scan_limited">已达扫描上限，可继续读取</string>
+    <string name="remote_history_anchor_invalid">消息锚点已失效</string>
+    <string name="remote_history_state_expired">发送状态已过期</string>
+    <string name="remote_history_state_unavailable">发送状态不可用</string>
+    <string name="remote_history_batch">已检查会话状态</string>
+    <string name="remote_history_matches">已找到匹配的消息</string>
+    <string name="remote_history_no_matches">没有匹配的消息</string>
+</resources>

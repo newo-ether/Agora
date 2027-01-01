@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">لا رسائل جديدة</string>
+    <string name="remote_history_scan_limited">بلغ الفحص الحد الأقصى. يتوفر المزيد من السجل.</string>
+    <string name="remote_history_anchor_invalid">مرجع الرسالة لم يعد صالحًا</string>
+    <string name="remote_history_state_expired">انتهت صلاحية حالة الإرسال</string>
+    <string name="remote_history_state_unavailable">حالة الإرسال غير متاحة</string>
+    <string name="remote_history_batch">تم التحقق من حالات المحادثات</string>
+    <string name="remote_history_matches">تم العثور على رسائل مطابقة</string>
+    <string name="remote_history_no_matches">لا توجد رسائل مطابقة</string>
+</resources>

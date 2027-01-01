@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">Keine neuen Nachrichten</string>
+    <string name="remote_history_scan_limited">Suchlimit erreicht. Weiterer Verlauf verfügbar.</string>
+    <string name="remote_history_anchor_invalid">Nachrichtenreferenz nicht mehr gültig</string>
+    <string name="remote_history_state_expired">Sendestatus abgelaufen</string>
+    <string name="remote_history_state_unavailable">Sendestatus nicht verfügbar</string>
+    <string name="remote_history_batch">Unterhaltungsstatus geprüft</string>
+    <string name="remote_history_matches">Passende Nachrichten gefunden</string>
+    <string name="remote_history_no_matches">Keine passenden Nachrichten</string>
+</resources>

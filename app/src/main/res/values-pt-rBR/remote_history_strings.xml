@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">Nenhuma mensagem nova</string>
+    <string name="remote_history_scan_limited">Limite de busca atingido. Há mais histórico disponível.</string>
+    <string name="remote_history_anchor_invalid">A referência da mensagem perdeu a validade</string>
+    <string name="remote_history_state_expired">O estado de envio expirou</string>
+    <string name="remote_history_state_unavailable">Estado de envio indisponível</string>
+    <string name="remote_history_batch">Estados das conversas verificados</string>
+    <string name="remote_history_matches">Mensagens correspondentes encontradas</string>
+    <string name="remote_history_no_matches">Nenhuma mensagem correspondente</string>
+</resources>

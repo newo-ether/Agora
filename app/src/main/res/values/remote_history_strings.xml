@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">No new messages</string>
+    <string name="remote_history_scan_limited">Scan limit reached. More history is available.</string>
+    <string name="remote_history_anchor_invalid">Message anchor is no longer valid</string>
+    <string name="remote_history_state_expired">Send state expired</string>
+    <string name="remote_history_state_unavailable">Send state unavailable</string>
+    <string name="remote_history_batch">Conversation statuses checked</string>
+    <string name="remote_history_matches">Message matches found</string>
+    <string name="remote_history_no_matches">No matching messages</string>
+</resources>

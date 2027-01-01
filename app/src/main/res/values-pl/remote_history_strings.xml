@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_history_no_update">Brak nowych wiadomości</string>
+    <string name="remote_history_scan_limited">Osiągnięto limit przeglądania. Dostępna jest dalsza historia.</string>
+    <string name="remote_history_anchor_invalid">Odwołanie do wiadomości straciło ważność</string>
+    <string name="remote_history_state_expired">Stan wysyłania wygasł</string>
+    <string name="remote_history_state_unavailable">Stan wysyłania niedostępny</string>
+    <string name="remote_history_batch">Sprawdzono stany rozmów</string>
+    <string name="remote_history_matches">Znaleziono pasujące wiadomości</string>
+    <string name="remote_history_no_matches">Brak pasujących wiadomości</string>
+</resources>
