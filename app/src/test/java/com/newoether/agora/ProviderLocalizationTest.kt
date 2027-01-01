@@ -42,7 +42,7 @@ class ProviderLocalizationTest {
             if (code == "en") assertEquals(provider, account)
             else {
                 assertNotEquals(provider, account)
-                assertNotEquals("Show Provider name", toggle)
+                assertNotEquals("Show Provider Name", toggle)
             }
             assertEquals("ChatGPT Account ($account)", modelDisplayName(id, aliases, emptyList(), true, template))
             assertEquals(provider, modelDisplayName(id, aliases, emptyList(), false, template))

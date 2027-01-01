@@ -25,20 +25,20 @@ class McpToolPresentationTest {
         val resources = app.appLanguageResources("en")
         val partial = MessageSegment(type = "tool", toolName = "remote_call_tool",
             toolArgs = """{"name":"read_messages""", toolState = ToolExecutionStates.CALLING)
-        assertEquals("Use Remote tools", resources.toolDisplayName(partial))
+        assertEquals("Use Remote Tools", resources.toolDisplayName(partial))
         val named = partial.copy(toolArgs = partial.toolArgs + '"')
-        assertEquals("Read remote messages", resources.toolDisplayName(named))
+        assertEquals("Read Remote Messages", resources.toolDisplayName(named))
         val completed = named.copy(toolDisplayName = "read_messages", toolArgs = null,
             toolState = ToolExecutionStates.SUCCEEDED, toolResult = "done")
         val restored = Json.decodeFromString(MessageSegment.serializer(),
             Json.encodeToString(MessageSegment.serializer(), completed))
-        assertEquals("Read remote messages", resources.toolDisplayName(restored))
+        assertEquals("Read Remote Messages", resources.toolDisplayName(restored))
         assertEquals("remote_call_tool", restored.toolName)
         val lateName = partial.copy(toolArgs = """{"arguments":{"text":"${"x".repeat(5000)}"},"name":"send_message"}""")
-        assertEquals("Use Remote tools", resources.toolDisplayName(lateName))
-        assertEquals("Send remote message", resources.toolDisplayName(lateName.copy(
+        assertEquals("Use Remote Tools", resources.toolDisplayName(lateName))
+        assertEquals("Send Remote Message", resources.toolDisplayName(lateName.copy(
             toolState = ToolExecutionStates.SUCCEEDED, toolResult = "done")))
-        assertEquals("Use Remote tools", resources.toolDisplayName(partial.copy(
+        assertEquals("Use Remote Tools", resources.toolDisplayName(partial.copy(
             toolArgs = """{"arguments":{"name":"send_message"}}""")))
     }
 

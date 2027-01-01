@@ -1,24 +1,24 @@
 <resources>
     <string name="remote_tools_desc">Choose remote conversations and actions available to the model</string>
-    <string name="remote_tools_access">Access scope</string>
+    <string name="remote_tools_access">Access Scope</string>
     <string name="remote_tools_none">No access</string>
     <string name="remote_tools_device_all">All harnesses and conversations on this device</string>
-    <string name="remote_tools_enable">Enable Remote tools</string>
-    <string name="remote_tools_permissions">Action permissions</string>
-    <string name="remote_tools_read">Read messages</string>
+    <string name="remote_tools_enable">Enable Remote Tools</string>
+    <string name="remote_tools_permissions">Action Permissions</string>
+    <string name="remote_tools_read">Read Messages</string>
     <string name="remote_tools_read_desc">Share visible user and assistant text with the current model</string>
-    <string name="remote_tools_send">Send messages</string>
+    <string name="remote_tools_send">Send Messages</string>
     <string name="remote_tools_send_desc">Send text to existing conversations. This may trigger remote actions.</string>
-    <string name="remote_tools_stop">Stop generation</string>
+    <string name="remote_tools_stop">Stop Generation</string>
     <string name="remote_tools_stop_desc">Stop a specific turn, including work started on the computer</string>
     <string name="remote_tools_deny">Off</string>
-    <string name="remote_tools_ask">Ask every time</string>
+    <string name="remote_tools_ask">Ask Every Time</string>
     <string name="remote_tools_allow">Allow</string>
-    <string name="remote_tools_grant">Allow access?</string>
+    <string name="remote_tools_grant">Allow Access?</string>
     <string name="remote_tools_read_prompt">Read up to %1$s messages with the current model?</string>
     <string name="remote_tools_stop_prompt">Stop remote turn %1$s?</string>
     <string name="remote_tools_send_prompt">Send this message? It may trigger actions on the remote device.</string>
     <string name="remote_tools_save_failed">Could not save Remote access. Please try again.</string>
-    <string name="remote_tools_search">Find Remote tools</string>
-    <string name="remote_tools_call">Use Remote tools</string>
+    <string name="remote_tools_search">Find Remote Tools</string>
+    <string name="remote_tools_call">Use Remote Tools</string>
 </resources>

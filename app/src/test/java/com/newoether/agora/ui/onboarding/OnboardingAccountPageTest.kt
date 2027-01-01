@@ -44,7 +44,7 @@ class OnboardingAccountPageTest {
             }
         }
         val header = compose.onNodeWithText(provider).fetchSemanticsNode().boundsInRoot
-        val signIn = compose.onNodeWithText("Sign in")
+        val signIn = compose.onNodeWithText("Sign In")
         val action = signIn.fetchSemanticsNode().boundsInRoot
         assertTrue(action.top > header.bottom)
         assertTrue(action.left < header.left && action.right >= header.right)
@@ -59,7 +59,7 @@ class OnboardingAccountPageTest {
         signIn.assertIsDisplayed()
         compose.runOnIdle { state.value = OAuthAccountState(signedIn = true, account = "Test") }
         compose.onNodeWithText("Test").assertIsDisplayed()
-        compose.onNodeWithText("Sign out").performClick()
+        compose.onNodeWithText("Sign Out").performClick()
         compose.runOnIdle { assertEquals(listOf("in", "cancel", "out"), events) }
     }
 }

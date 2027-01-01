@@ -80,11 +80,11 @@
     <string name="automation_exact_execution_on_desc">Use exact alarms for Tasks and Loops. Android may still apply system limits.</string>
     <string name="automation_exact_execution_off_desc">Use battery-friendly inexact alarms. Enable to request Alarms &amp; reminders access.</string>
     <string name="automation_exact_execution_off_legacy_desc">Use battery-friendly inexact alarms. You can enable exact execution without additional access on this Android version.</string>
-    <string name="tool_create_task">Create task</string>
-    <string name="tool_list_tasks">List tasks</string>
-    <string name="tool_delete_task">Delete task</string>
-    <string name="tool_start_loop">Start loop</string>
-    <string name="tool_stop_loop">Stop loop</string>
+    <string name="tool_create_task">Create Task</string>
+    <string name="tool_list_tasks">List Tasks</string>
+    <string name="tool_delete_task">Delete Task</string>
+    <string name="tool_start_loop">Start Loop</string>
+    <string name="tool_stop_loop">Stop Loop</string>
     <string name="tool_automation_failed">Automation action failed</string>
     <string name="tool_creating_task">Creating task…</string>
     <string name="tool_created_task">Created task</string>

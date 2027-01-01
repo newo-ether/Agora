@@ -79,8 +79,8 @@ test("browser language changes refresh the existing translation object and docum
     assert.ok(t.globalDefault("my $& %1$s").includes("my $& %1$s"));
     if (locale === "zh-Hant") assert.equal(t.messageDetails, "訊息詳情");
     if (locale === "ja") assert.equal(t.messageDetails, "メッセージの詳細");
-    if (locale === "en") assert.equal(t.messageDetails, "Message details");
-    else assert.notEqual(t.messageDetails, "Message details");
+    if (locale === "en") assert.equal(t.messageDetails, "Message Details");
+    else assert.notEqual(t.messageDetails, "Message Details");
   }
 });
 
