@@ -55,6 +55,25 @@ class ChatComposerLayoutTest {
 
     @Test fun sixLinesScrollWithoutShrinkingSend() = assertConstrainedDraftCanScrollAndSend()
 
+    @Test fun resizingWhileExpandedKeepsTheDraftAndSendAfterTheWindowReturns() {
+        val bounds = mutableStateOf(400.dp to 234.dp)
+        val draft = "draft line\n".repeat(12)
+        var sent: String? = null
+        showComposer(
+            draft,
+            frame = { Modifier.size(bounds.value.first, bounds.value.second) },
+            statusContent = { ComposerStatusColumn(listOf("Queued"), { it }) { QueuedMessageRow(text = it) } },
+        ) { sent = it }
+        compose.onNodeWithContentDescription(text(R.string.expand)).performTouchInput { click() }
+        for (size in listOf(220.dp to 75.dp, 1.dp to 1.dp, 0.dp to 0.dp, 300.dp to 420.dp, 400.dp to 234.dp)) {
+            compose.runOnIdle { bounds.value = size }
+            compose.waitForIdle()
+        }
+        compose.onNode(hasSetTextAction()).assertIsDisplayed().assertTextContains(draft)
+        sendButton().assertIsDisplayed().performTouchInput { click() }
+        compose.runOnIdle { assertEquals(draft, sent) }
+    }
+
     @Test fun attachmentAndSixLinesLeaveSendFullSizeAndClickable() {
         assertConstrainedDraftCanScrollAndSend(
             SelectedAttachment(uri = "note", type = "file", fileName = "note.txt",
@@ -156,13 +175,14 @@ class ChatComposerLayoutTest {
     private fun showComposer(
         draft: String,
         attachment: SelectedAttachment? = null,
+        frame: @Composable () -> Modifier = { Modifier.size(400.dp, 234.dp) },
         statusContent: @Composable () -> Unit = {},
         onSend: (String) -> Unit = {},
     ): ScrollState {
         val scrollState = ScrollState(0)
         compose.setContent {
             AgoraTheme(chatFontScalePercent = 150) {
-                Box(Modifier.size(400.dp, 234.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(frame(), contentAlignment = Alignment.BottomCenter) {
                     var expanded by remember { mutableStateOf(false) }
                     val state = remember { TextFieldState(draft, TextRange.Zero) }
                     ChatComposerLayout(
