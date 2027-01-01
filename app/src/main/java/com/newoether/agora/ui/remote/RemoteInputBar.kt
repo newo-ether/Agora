@@ -140,7 +140,7 @@ internal fun RemoteInputBar(
                         ) {
                             if (send.showStop) {
                                 haptics.interrupt()
-                                vm.stop()
+                                vm.stop(state.runningTurn)
                             } else {
                                 vm.editDraft(owner, field.text.toString())
                                 vm.send()

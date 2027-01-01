@@ -296,6 +296,14 @@ guidance with a safe read/reconnect action; error details remain in Snackbar, wi
 permanent timeline error row. Read retry is bound to the current selection and cannot replay
 sends, settings or other writes.
 
+Backgrounding Android suspends reads and hydration. While the same conversation stays
+open, keep its last stoppable native turn and access owner in memory through repeated
+pauses. Show Stop immediately on return while resubscribing. Require the current Stop
+capability and match the displayed turn and binding again on tap. Never infer a turn
+from queued messages or use it to send, steer or answer a prompt. A fresh page
+(including idle), failed read, explicit refresh, navigation or dismissal drops the
+retained target. An in-flight Stop still needs its original receipt and turn evidence.
+
 Storage and protocol errors stay distinct from connection errors.
 Device health is independent of a native session read: an HTTP/service/protocol error must
 not mark a reachable device offline. A network read failure checks authenticated info before

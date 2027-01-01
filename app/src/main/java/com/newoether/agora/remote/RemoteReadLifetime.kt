@@ -12,14 +12,16 @@ internal class RemoteReadLifetime(private val scope: CoroutineScope) {
         private set
     var visible = false
         private set
+    private var pageOpen = false
     private var polling: Job? = null
 
     fun changeSelection() {
         selection++
     }
 
-    fun changeVisibility(value: Boolean): Boolean {
-        if (visible == value) return false
+    fun changeVisibility(value: Boolean, pageOpen: Boolean = value): Boolean {
+        if (visible == value && this.pageOpen == pageOpen) return false
+        this.pageOpen = pageOpen
         visible = value
         return true
     }

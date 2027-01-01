@@ -13,7 +13,7 @@ internal fun RemoteState.sendAvailability(
         RemoteDelivery.DELIVERED -> shownBusyAttempt != attempt.clientId
         else -> false
     }
-    val running = runtime?.isRunning == true
+    val running = runtime?.isRunning == true || runningTurn != null
     val showStop = (running || queued.isNotEmpty()) && !isStopping && !hasDraft
     val available = active && !isStopping && !controlling && !controlPending && !submitting
     val send = available && (!settingsPending || canQueueBehindSettings) && canSend

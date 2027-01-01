@@ -169,7 +169,7 @@ internal class RemoteViewModel(
     fun editDevice(id: String?) {
         if (state.value.saving || state.value.restoring || (id != null && id !in clients)) return
         lifetime.changeSelection()
-        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null)
         invalidateReads()
         mutableState.value = state.value.copy(deviceId = null, session = null, addingDevice = true,
             editedDeviceId = id, storageError = false, failure = null, presentation = state.value.presentation.copy(model = null))
@@ -184,7 +184,7 @@ internal class RemoteViewModel(
         if (id != null && id !in clients) return
         resetPresentation()
         lifetime.changeSelection()
-        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null)
         invalidateReads()
         catalogs.cancel()
         mutableState.value = state.value.copy(deviceId = id, addingDevice = false, editedDeviceId = null,
@@ -247,7 +247,7 @@ internal class RemoteViewModel(
         if (session?.terminalRoute != null) mutableState.value = state.value.forCatalogRow(session) ?: return
         resetPresentation()
         lifetime.changeSelection()
-        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null)
         invalidateReads()
         catalogs.cancel()
         mutableState.value = state.value.copy(modelsLoading = false)
@@ -261,27 +261,35 @@ internal class RemoteViewModel(
         regenerationTransitions.abortCurrent()
         branchSwitches.abortCurrent()
     }
-    fun setVisible(value: Boolean) {
-        if (!lifetime.changeVisibility(value)) return
+    fun setVisible(value: Boolean, pageOpen: Boolean = value) {
+        if (!lifetime.changeVisibility(value, pageOpen)) return
         diagnostics.trace(if (value) "visible" else "hidden")
-        if (value) refresh() else {
+        if (value) {
+            refresh(preserveRuntime = state.value.resumingTurn != null, refreshInfo = false)
+        } else {
             resetPresentation()
-            invalidateReads()
+            invalidateReads(retainTurn = pageOpen)
             catalogs.cancel()
             mutableState.value = state.value.copy(modelsLoading = false)
         }
     }
-    private fun invalidateReads(preserveRuntime: Boolean = false) {
+    private fun invalidateReads(preserveRuntime: Boolean = false, retainTurn: Boolean = false) {
         hydration.resetStreaming()
         lifetime.invalidate()
         history.cancel()
         catalogObserver.cancel()
         deviceDirectory.observeDesktop(null)
-        // Suspend control readiness, not the last native presentation. Reconnecting is not completion.
-        mutableState.value = state.value.copy(loading = false, loadingMore = false,
-            runtime = state.value.runtime.takeIf { preserveRuntime },
-            hydrationRevision = state.value.hydrationRevision + if (state.value.hydrationEnabled) 1 else 0,
-            hydrationEnabled = preserveRuntime && state.value.hydrationEnabled)
+        // A paused page retains only the original stop target. Other controls await a fresh page.
+        val snapshot = state.value
+        mutableState.value = snapshot.copy(loading = false, loadingMore = false,
+            resumingTurn = when {
+                retainTurn && snapshot.canStop -> snapshot.runningTurn
+                preserveRuntime -> snapshot.resumingTurn
+                else -> null
+            },
+            runtime = snapshot.runtime.takeIf { preserveRuntime },
+            hydrationRevision = snapshot.hydrationRevision + if (snapshot.hydrationEnabled) 1 else 0,
+            hydrationEnabled = preserveRuntime && snapshot.hydrationEnabled)
     }
 
     /**
@@ -424,7 +432,7 @@ internal class RemoteViewModel(
         if (!snapshot.canCreate || snapshot.deviceId !in clients || snapshot.isDraft || snapshot.controlling) return
         resetPresentation()
         lifetime.changeSelection()
-        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+        mutableState.value = state.value.copy(controlling = false, stoppingOwner = null, stoppingTurnId = null)
         invalidateReads()
         val id = UUID.randomUUID().toString()
         // A local composer identity survives promotion to the first native session.
@@ -472,11 +480,11 @@ internal class RemoteViewModel(
     fun removeQueued(owner: String, queueId: String) = controls.removeQueued(owner, queueId) {
         refresh(preserveRuntime = true, refreshInfo = false)
     }
-    fun stop() {
+    fun stop(displayed: RemoteRunningTurn? = state.value.runningTurn) {
         val snapshot = state.value
         val session = snapshot.session ?: return
-        if (!snapshot.canStop || snapshot.runtime?.isRunning != true || settingsMutation.hasConflict(snapshot)) return
-        val turn = snapshot.runtime.activeTurnId ?: return
+        if (!lifetime.visible || !snapshot.canStop || displayed != snapshot.runningTurn || settingsMutation.hasConflict(snapshot)) return
+        val turn = displayed?.id ?: return
         controls.run(stoppingTurnId = turn) { client -> client.stop(session.id, turn) }
     }
     fun renameCurrent(owner: String, name: String) = controls.renameCurrent(owner, name) {

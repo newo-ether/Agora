@@ -138,7 +138,9 @@ internal fun RemoteOverlay(
         }
     }
     DisposableEffect(remote, visible, lifecycle) {
-        fun update() = remote.setVisible(visible && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        fun update() = remote.setVisible(
+            visible && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), pageOpen = visible,
+        )
         val observer = LifecycleEventObserver { _, _ -> update() }
         lifecycle.addObserver(observer)
         update()

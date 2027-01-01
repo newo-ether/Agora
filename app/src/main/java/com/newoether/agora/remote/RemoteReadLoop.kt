@@ -75,7 +75,7 @@ internal class RemoteReadLoop(
                 if (current()) {
                     val readFailure = trace("read_failed", error)
                     val display = mutableState.value.presentation
-                    mutableState.value = mutableState.value.copy(runtime = null, presentation =
+                    mutableState.value = mutableState.value.copy(runtime = null, resumingTurn = null, presentation =
                         if (readFailure == RemoteFailure.NETWORK || readFailure == RemoteFailure.SERVICE) display
                         else RemotePresentation(display.model))
                     if (remoteErrorCode(error) in setOf("desktop_unavailable", "adapter_unavailable"))

@@ -152,6 +152,90 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         vm.setVisible(false)
     }
 
+    @Test fun openConversationKeepsStopAcrossRepeatedPausesUntilTheNextPage() = runTest(dispatcher) {
+        val events = MutableSharedFlow<RemoteConversationPage>()
+        coEvery { client.stop(any(), any()) } returns Unit
+        val vm = open(events)
+        events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("running", "original")))
+        runCurrent()
+        val original = requireNotNull(vm.state.value.runningTurn)
+        repeat(2) {
+            vm.setVisible(false, pageOpen = true)
+            runCurrent()
+            assertEquals(0, events.subscriptionCount.value)
+            assertFalse(vm.state.value.hydrationEnabled)
+            vm.stop()
+            vm.setVisible(true)
+            runCurrent()
+            assertEquals(1, events.subscriptionCount.value)
+            val resumed = vm.state.value
+            assertEquals(original, resumed.runningTurn)
+            assertNull(resumed.runtime)
+            assertFalse(resumed.canSend)
+            val button = resumed.sendAvailability(true, null, null, false)
+            assertTrue(button.showStop && button.actionable)
+        }
+        coVerify(exactly = 0) { client.stop(any(), any()) }
+        vm.stop(original)
+        runCurrent()
+        coVerify(exactly = 1) { client.stop(session.id, "original") }
+        events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("idle", completedTurnId = "original")))
+        runCurrent()
+        assertFalse(vm.state.value.isStopping)
+        assertNull(vm.state.value.runningTurn)
+        assertFalse(vm.state.value.sendAvailability(true, null, null, false).showStop)
+    }
+
+    @Test fun failedResubscriptionDropsTheRetainedTurnEvenIfHistoryIsAvailable() = runTest(dispatcher) {
+        val events = MutableSharedFlow<RemoteConversationPage>()
+        val vm = open(events)
+        events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("running", "original")))
+        runCurrent()
+        vm.setVisible(false, pageOpen = true)
+        assertTrue(vm.state.value.canStop)
+        every { client.events(session.id) } returns flow { throw IOException("Disconnected") }
+        coEvery { client.conversation(session.id) } returns bodyPage(emptyList(), null, emptyList(),
+            RemoteRuntime("running", "original"))
+        vm.setVisible(true)
+        runCurrent()
+        assertNull(vm.state.value.runningTurn)
+        assertFalse(vm.state.value.canStop)
+        vm.stop()
+        runCurrent()
+        coVerify(exactly = 0) { client.stop(any(), any()) }
+    }
+
+    @Test fun replacementTurnOrLeavingConversationDropsTheOldStopTarget() = runTest(dispatcher) {
+        val events = MutableSharedFlow<RemoteConversationPage>()
+        val vm = open(events)
+        suspend fun running(id: String) {
+            events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("active", id)))
+            runCurrent()
+        }
+        running("first")
+        vm.setVisible(false, pageOpen = true)
+        vm.setVisible(true)
+        runCurrent()
+        val displayed = requireNotNull(vm.state.value.runningTurn)
+        running("next")
+        vm.stop(displayed)
+        runCurrent()
+        assertEquals("next", vm.state.value.runningTurn?.id)
+        vm.setVisible(false, pageOpen = true)
+        vm.setVisible(false)
+        vm.setVisible(true)
+        runCurrent()
+        assertNull(vm.state.value.runningTurn)
+        running("last")
+        vm.setVisible(false, pageOpen = true)
+        vm.selectSession(session.copy(id = "other"))
+        vm.setVisible(true)
+        runCurrent()
+        assertFalse(vm.state.value.canStop)
+        assertNull(vm.state.value.runningTurn)
+        coVerify(exactly = 0) { client.stop(any(), any()) }
+    }
+
     @Test fun unknownStatusCannotEndStopButExactTerminalEvidenceCan() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
         coEvery { client.stop(any(), any()) } returns Unit
@@ -182,7 +266,8 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         val vm = open()
         vm.stop(); runCurrent()
         terminal.complete(Unit); runCurrent()
-        assertTrue(vm.state.value.stoppingTurnEnded)
+        assertEquals("turn", vm.state.value.runtime?.completedTurnId)
+        assertTrue(vm.state.value.isStopping)
         disconnect.complete(Unit); runCurrent()
         assertNull(vm.state.value.runtime)
         assertTrue(vm.state.value.isStopping)

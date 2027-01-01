@@ -43,11 +43,11 @@ internal class RemoteControl(
         if (ended && stop.receipt) {
             stops.remove(owner)
             mutableState.value = snapshot.copy(pendingControls = snapshot.pendingControls - owner,
-                stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+                stoppingOwner = null, stoppingTurnId = null)
         } else {
             stops[owner] = stop.copy(ended = ended)
             mutableState.value = snapshot.copy(stoppingOwner = owner, stoppingAccessKey = stop.path,
-                stoppingTurnId = stop.turn, stoppingTurnEnded = ended)
+                stoppingTurnId = stop.turn)
         }
     }
 
@@ -190,7 +190,7 @@ internal class RemoteControl(
                 mutableState.value.pendingControls + (owner to snapshot.confirmationPath),
             stoppingOwner = if (stoppingTurnId != null) owner else mutableState.value.stoppingOwner,
             stoppingAccessKey = if (stoppingTurnId != null) snapshot.confirmationPath else mutableState.value.stoppingAccessKey,
-            stoppingTurnId = stoppingTurnId ?: mutableState.value.stoppingTurnId, stoppingTurnEnded = false)
+            stoppingTurnId = stoppingTurnId ?: mutableState.value.stoppingTurnId)
         scope.launch {
             var succeeded = false
             try {
@@ -218,7 +218,7 @@ internal class RemoteControl(
                     mutableState.value = mutableState.value.copy(controlling = false,
                         settingsRevision = mutableState.value.settingsRevision + 1)
                     if (stoppingTurnId != null && !succeeded) mutableState.value = mutableState.value.copy(
-                        stoppingOwner = null, stoppingTurnId = null, stoppingTurnEnded = false)
+                        stoppingOwner = null, stoppingTurnId = null)
                     settle()
                 }
                 finished(succeeded)

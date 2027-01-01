@@ -18,6 +18,10 @@ selection entry point. Durable execution stays with the selected adapter.
   Increment the read sequence before cancelling the previous poll. Never create
   an independent scope. Keep hydration reset before invalidation, then cancel
   history and catalog work and stop desktop observation in the existing order.
+  Track page openness separately from lifecycle visibility. On a temporary pause
+  RemoteState keeps only the active Stop target keyed by access owner and turn.
+  Dismissal while paused must also clear it. A fresh page or read failure replaces
+  it atomically with the live result. The display cache grants no new controls.
 * RemoteNoticeSink owns a single per-screen buffered channel and diagnostic timer.
   Report the original failure category, detail and HTTP status. Keep secrets out
   of diagnostics. A suppressed notice still records the stage. Preserve the
@@ -34,4 +38,5 @@ adapter replacement, stale polling cancellation and a late response after refres
 Run remote unit tests including connection recovery, retry notices, session
 management, hydration and settings mutations. Compare CLI and Desktop grants with
 the existing fixtures. Revert the owners and their wiring together to roll back.
-No server changes, stored data migration or user-visible changes are expected.
+The resumed Stop button keeps its target during reconnection. No server changes
+or stored data migration are required.

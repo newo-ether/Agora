@@ -425,6 +425,9 @@ Only an outstanding question can submit an answer. An earlier structured reply
 becomes a read-only `MessageSource.askUser` after its fragments are joined.
 
 `RemoteReadLoop` owns a single subscription and its disconnect grace.
+`RemoteReadLifetime` distinguishes a paused open conversation from page exit.
+During resubscription, only the last verified Stop target survives in memory,
+bound to the same access owner and native turn until the next page or failure.
 `RemoteHistoryPager` shares the head mutation lock and hydration cache with the
 selected conversation. Read before acquiring that lock, then revalidate
 generation and cursor. `RemoteInputBar` owns the field and animations.
