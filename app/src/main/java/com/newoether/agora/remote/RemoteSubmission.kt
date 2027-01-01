@@ -3,7 +3,11 @@ package com.newoether.agora.remote
 import com.newoether.agora.viewmodel.ScrollRequestCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -24,12 +28,43 @@ internal class RemoteSubmission(
 ) {
     private val replyWait = RemoteReplyWait(scope, mutableState)
 
-    fun resetPresentation() = replyWait.clear()
+    private var pendingResume: Job? = null
+
+    fun resetPresentation() {
+        pendingResume?.cancel()
+        pendingResume = null
+        replyWait.clear()
+    }
+
+    private suspend fun awaitLiveComposer(snapshot: RemoteState, owner: String, attempt: RemoteAttempt): Boolean {
+        val held = snapshot.resuming ?: return true
+        val job = currentCoroutineContext().job
+        pendingResume = job
+        var admitted = false
+        try {
+            val live = mutableState.first { !visible() || it.resuming == null || it.accessOwner != held.accessOwner ||
+                it.drafts[owner] != snapshot.drafts[owner] || it.attachments[owner] != snapshot.attachments[owner] }
+            admitted = visible() && attempt.scrollSelection == selectionEpoch() && live.owner == owner &&
+                live.runtime != null && live.pauseControls() == held && live.drafts[owner] == snapshot.drafts[owner] &&
+                live.attachments[owner] == snapshot.attachments[owner] && !live.controlling && !live.controlPending &&
+                !live.isStopping && !live.settingsPending && !settingsConflict(live) &&
+                (attempt.attachmentIds.isEmpty() || live.capabilities.uploads)
+            return admitted
+        } finally {
+            if (pendingResume === job) pendingResume = null
+            val latest = mutableState.value
+            if (!admitted && latest.attempts[owner]?.clientId == attempt.clientId) {
+                val previous = snapshot.attempts[owner]
+                mutableState.value = latest.copy(attempts = if (previous == null) latest.attempts - owner
+                    else latest.attempts + (owner to previous))
+            }
+        }
+    }
 
     fun send() {
         val snapshot = mutableState.value
         if (!visible() || snapshot.controlling || snapshot.controlPending || snapshot.isStopping || snapshot.settingsPending ||
-            settingsConflict(snapshot) || !snapshot.canSend) return
+            settingsConflict(snapshot) || !snapshot.canSubmit) return
         val owner = snapshot.owner ?: return
         val client = clientFor(snapshot) ?: return
         val text = snapshot.drafts[owner].orEmpty()
@@ -48,7 +83,7 @@ internal class RemoteSubmission(
             accessKey = snapshot.attemptAccessKey, scrollSelection = selected,
             attachmentIds = attachments.mapTo(mutableSetOf()) { it.localId },
             idleUserTail = snapshot.messageGroups.lastOrNull()?.takeIf {
-                snapshot.runtime?.isRunning != true && it.nodes.lastOrNull()?.role == "user"
+                snapshot.runtime?.isRunning != true && snapshot.resuming?.turn == null && it.nodes.lastOrNull()?.role == "user"
             }?.stub?.id,
             receiptKind = if (snapshot.selectedAdapter.verifiedSource?.usesClaudeMod == true && !snapshot.isDraft) "submitted_observed" else "")
         replyWait.clear()
@@ -61,6 +96,8 @@ internal class RemoteSubmission(
         scope.launch {
             var uploadComplete = false
             try {
+                // Revalidate a resumed tap before any upload or message request.
+                if (!awaitLiveComposer(snapshot, owner, attempt)) return@launch
                 val uploads = attachments.map {
                     if (!stillSubmitting()) return@launch
                     client.upload(it)
@@ -70,7 +107,7 @@ internal class RemoteSubmission(
                 var acceptedTurnId: String?
                 val sendReceipt: RemoteSendReceipt?
                 val startsTurn = snapshot.selectedAdapter.usesDesktopTurnGrant &&
-                    (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true)
+                    (snapshot.isDraft || snapshot.capabilities.idleSend && snapshot.runtime?.isRunning != true && snapshot.resuming?.turn == null)
                 if (snapshot.isDraft) {
                     val settings = requireNotNull(snapshot.settingsModel).let {
                         val fields = snapshot.capabilities.settings

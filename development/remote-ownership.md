@@ -19,7 +19,8 @@ selection entry point. Durable execution stays with the selected adapter.
   an independent scope. Keep hydration reset before invalidation, then cancel
   history and catalog work and stop desktop observation in the existing order.
   Track page openness separately from lifecycle visibility. On a temporary pause
-  RemoteState keeps only the active Stop target keyed by access owner and turn.
+  RemoteState keeps the active Stop target and Send eligibility keyed by access owner
+  and turn. RemoteSubmission defers a resumed Send tap until the same target is live.
   Dismissal while paused must also clear it. A fresh page or read failure replaces
   it atomically with the live result. The display cache grants no new controls.
 * RemoteNoticeSink owns a single per-screen buffered channel and diagnostic timer.

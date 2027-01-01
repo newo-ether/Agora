@@ -297,8 +297,12 @@ permanent timeline error row. Read retry is bound to the current selection and c
 sends, settings or other writes.
 
 Backgrounding Android suspends reads and hydration. While the same conversation stays
-open, keep its last stoppable native turn and access owner in memory through repeated
-pauses. Show Stop immediately on return while resubscribing. Require the current Stop
+open, keep its last native turn, Send eligibility and access owner in memory through
+repeated pauses. With a draft, keep the Send arrow actionable. A tap during resubscription
+waits for the first fresh page before uploading or sending. Require the same owner,
+turn, text, attachments and live permission. If they change or the page closes, discard
+the pending tap and preserve the draft. With an empty composer, show Stop immediately
+on return while resubscribing. Require the current Stop
 capability and match the displayed turn and binding again on tap. Never infer a turn
 from queued messages or use it to send, steer or answer a prompt. A fresh page
 (including idle), failed read, explicit refresh, navigation or dismissal drops the

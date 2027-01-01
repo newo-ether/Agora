@@ -29,6 +29,8 @@ internal data class RemoteAttempt(
 }
 internal data class RemoteRunningTurn(val accessOwner: String, val id: String)
 
+internal data class RemoteResume(val accessOwner: String, val turn: RemoteRunningTurn?, val send: Boolean)
+
 internal data class RemoteState(
     val devices: List<RemoteDevice> = emptyList(), val deviceId: String? = null,
     val adapterSelections: Map<String, String> = emptyMap(),
@@ -44,7 +46,7 @@ internal data class RemoteState(
     val restoring: Boolean = true, val storageError: Boolean = false, val addingDevice: Boolean = false,
     val editedDeviceId: String? = null,
     val runtime: RemoteRuntime? = null, val presentation: RemotePresentation = RemotePresentation(),
-    val resumingTurn: RemoteRunningTurn? = null,
+    val resuming: RemoteResume? = null,
     val models: List<RemoteModel> = emptyList(),
     val cachedModelsOnly: Boolean = false,
     val controlling: Boolean = false, val composerFocusOwner: String? = null,
@@ -210,16 +212,28 @@ internal data class RemoteState(
     val canCompact: Boolean get() = controls.compact && verifiedSessionAccess && !isDraft && runtime?.isRunning != true && capabilities.idleSend && canSend
     val canSend: Boolean get() = when {
         isDraft -> canCreate && settingsModel != null && (chosenDraftPermission?.let(::permits) != false)
-        resumingTurn != null -> false
+        resuming != null -> false
         // A compact turn can advertise native-steer right up to the next binding.
         // Keep the editable draft local until Desktop publishes the next usable grant.
         controls.compact && (runtime?.compacting == true || loading && runtime == null) -> false
         runtime?.isRunning == true -> canAnswer
         else -> capabilities.idleSend
     }
+    fun pauseControls(): RemoteResume? {
+        val target = accessOwner ?: return null
+        if (!verifiedSessionAccess || isDraft || error) return null
+        if (runtime == null) return resuming?.takeIf { it.accessOwner == target }
+        if (runtime.isRunning && runningTurn == null) return null
+        if (!runtime.isRunning && runtime.status !in setOf("idle", "ready", "notLoaded")) return null
+        return RemoteResume(target, runningTurn, canSend).takeIf { canStop || canSend }
+    }
+    val canSubmit: Boolean get() = resuming?.let {
+        it.send && it.accessOwner == accessOwner && verifiedSessionAccess && !error &&
+            (if (it.turn != null) capabilities.activeSend == "native-steer" else capabilities.idleSend)
+    } ?: canSend
     val runningTurn: RemoteRunningTurn? get() {
         val target = accessOwner ?: return null
-        if (runtime == null) return resumingTurn?.takeIf { it.accessOwner == target && verifiedSessionAccess }
+        if (runtime == null) return resuming?.turn?.takeIf { it.accessOwner == target && verifiedSessionAccess }
         return runtime.activeTurnId?.takeIf { runtime.isRunning }?.let { RemoteRunningTurn(target, it) }
     }
     val canStop: Boolean get() = capabilities.stop && runningTurn != null
@@ -253,6 +267,6 @@ internal fun RemoteState.withHistoryPage(
     sessions = sessions.map { current ->
         if (current.id == session?.id && nativeRuntime?.title != null) current.copy(title = nativeRuntime.title) else current
     },
-    runtime = nativeRuntime.takeIf { controlReady }, resumingTurn = null,
+    runtime = nativeRuntime.takeIf { controlReady }, resuming = null,
     presentation = presentation.observe(this, nativeRuntime, page.agents),
 )

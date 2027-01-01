@@ -265,7 +265,7 @@ internal class RemoteViewModel(
         if (!lifetime.changeVisibility(value, pageOpen)) return
         diagnostics.trace(if (value) "visible" else "hidden")
         if (value) {
-            refresh(preserveRuntime = state.value.resumingTurn != null, refreshInfo = false)
+            refresh(preserveRuntime = state.value.resuming != null, refreshInfo = false)
         } else {
             resetPresentation()
             invalidateReads(retainTurn = pageOpen)
@@ -279,12 +279,12 @@ internal class RemoteViewModel(
         history.cancel()
         catalogObserver.cancel()
         deviceDirectory.observeDesktop(null)
-        // A paused page retains only the original stop target. Other controls await a fresh page.
+        // Preserve the composer presentation while a fresh page revalidates Send.
         val snapshot = state.value
         mutableState.value = snapshot.copy(loading = false, loadingMore = false,
-            resumingTurn = when {
-                retainTurn && snapshot.canStop -> snapshot.runningTurn
-                preserveRuntime -> snapshot.resumingTurn
+            resuming = when {
+                retainTurn -> snapshot.pauseControls()
+                preserveRuntime -> snapshot.resuming
                 else -> null
             },
             runtime = snapshot.runtime.takeIf { preserveRuntime },

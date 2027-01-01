@@ -186,6 +186,40 @@ internal class RemoteControllerRecoveryTest : RemoteViewModelFixture() {
         assertFalse(vm.state.value.sendAvailability(true, null, null, false).showStop)
     }
 
+    @Test fun resumedDraftWaitsForMatchingTurnAndNeverFollowsAReplacement() = runTest(dispatcher) {
+        for (sameTurn in listOf(true, false)) {
+            val events = MutableSharedFlow<RemoteConversationPage>()
+            val vm = open(events)
+            suspend fun running(id: String) {
+                events.emit(bodyPage(emptyList(), null, emptyList(), RemoteRuntime("running", id)))
+                runCurrent()
+            }
+            running("original")
+            val owner = requireNotNull(vm.state.value.owner)
+            vm.editDraft(owner, "draft")
+            vm.setVisible(false, pageOpen = true)
+            vm.setVisible(true)
+            runCurrent()
+            val send = vm.state.value.sendAvailability(true, null, null, true)
+            assertTrue(send.actionable && !send.showStop)
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
+                RemoteSendReceipt("original", thirdArg())
+            }
+            vm.send()
+            vm.send()
+            runCurrent()
+            coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
+            running(if (sameTurn) "original" else "replacement")
+            coVerify(exactly = if (sameTurn) 1 else 0) { client.sendReceipt(session.id, "draft", any(), any()) }
+            if (!sameTurn) {
+                assertEquals("draft", vm.state.value.drafts[owner])
+                assertNull(vm.state.value.attempts[owner])
+            }
+            vm.setVisible(false)
+            clearMocks(client, answers = false)
+        }
+    }
+
     @Test fun failedResubscriptionDropsTheRetainedTurnEvenIfHistoryIsAvailable() = runTest(dispatcher) {
         val events = MutableSharedFlow<RemoteConversationPage>()
         val vm = open(events)

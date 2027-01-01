@@ -111,6 +111,17 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.onNodeWithText("Message prompt-12", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    @Test fun nonemptyDraftKeepsSendEnabledWhileResubscribing() {
+        state = state.copy(draftSessionId = null, hydrationEnabled = true, messageGroups = history("earlier"),
+            runtime = RemoteRuntime("active", activeTurnId = "working"))
+        show()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.mainClock.autoAdvance = false
+        change(state.copy(runtime = null, hydrationEnabled = false, resuming = state.pauseControls()), 32)
+        compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
+        io.mockk.verify(exactly = 1) { vm.send() }
+    }
+
     @Test fun stopRemainsActionableWhileWaitingForTheResumedSubscription() {
         state = state.copy(draftSessionId = null, hydrationEnabled = true, messageGroups = history("earlier"),
             runtime = RemoteRuntime("active", activeTurnId = "working"), drafts = emptyMap())
@@ -118,7 +129,7 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         show()
         compose.mainClock.advanceTimeBy(1000)
         compose.mainClock.autoAdvance = false
-        change(state.copy(runtime = null, hydrationEnabled = false, resumingTurn = turn), 500)
+        change(state.copy(runtime = null, hydrationEnabled = false, resuming = state.pauseControls()), 500)
         compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
         io.mockk.verify(exactly = 1) { vm.stop(turn) }
         io.mockk.verify(exactly = 0) { vm.send() }

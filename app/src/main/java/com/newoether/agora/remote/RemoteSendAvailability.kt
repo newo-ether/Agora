@@ -16,7 +16,7 @@ internal fun RemoteState.sendAvailability(
     val running = runtime?.isRunning == true || runningTurn != null
     val showStop = (running || queued.isNotEmpty()) && !isStopping && !hasDraft
     val available = active && !isStopping && !controlling && !controlPending && !submitting
-    val send = available && (!settingsPending || canQueueBehindSettings) && canSend
+    val send = available && (!settingsPending || canQueueBehindSettings) && canSubmit
     val actionable = if (showStop) available && running && canStop else send && hasDraft
     return RemoteSendAvailability(submitting, showStop, actionable, send)
 }
