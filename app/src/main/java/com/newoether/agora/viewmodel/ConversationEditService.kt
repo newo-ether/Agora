@@ -199,6 +199,7 @@ internal class ConversationEditService(
                             ?.let { sourceRunId -> conversations.getRun(sourceRunId) }
                             ?.parentRunId
                     val generationSnapshot = requestBuilder.captureAdmissionSnapshot(
+                        fromPhone = request.origin is PhoneChatClient,
                         conversationId = request.conversationId,
                         runId = runId,
                         modelId = request.modelId,

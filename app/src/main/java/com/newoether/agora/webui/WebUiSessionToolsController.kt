@@ -89,7 +89,7 @@ internal class WebUiSessionToolsController(
             val current = snapshot
             val enabled = command.enabled
             val group = command.toolGroup?.let(SessionToolGroup::fromId)
-            if (isClosed() || current == null || enabled == null || group == null ||
+            if (isClosed() || current == null || enabled == null || group == null || group == SessionToolGroup.REMOTE ||
                 current.opened != target.value || current.revision != command.revision ||
                 current.revision != newestRevision || current.opened.browserSeq != command.seq ||
                 current.opened.conversationId != command.conversationId ||

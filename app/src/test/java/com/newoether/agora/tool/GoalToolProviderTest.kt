@@ -21,7 +21,7 @@ class GoalToolProviderTest {
 
     @Test fun goalsRespectTheOwnerPassAndPlanSwitch() = runTest {
         val raw = """{"objective":"Finish","status":"active"}"""
-        assertTrue(provider.definitions(ToolProjection.goal.select(com.newoether.agora.viewmodel.ToolAdmission(
+        assertTrue(provider.definitions(ToolProjection.plan(goal = true).select(com.newoether.agora.viewmodel.ToolAdmission(
             conversationId = "c", disabledToolGroups = setOf("todo"),
             plans = com.newoether.agora.viewmodel.PlanAccess(goalEnabled = true),
         ), null, null)).isEmpty())

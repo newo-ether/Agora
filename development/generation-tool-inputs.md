@@ -24,7 +24,7 @@ from the run snapshot. The rows describe the values to check when changing a fea
   input. Only Phone, Ask User, Plan and Subagent inputs need the effect identity. Completion
   keeps the original batch and call IDs. Stop and deadline cancellation reach that attempt
   only. Progress and second completions after settlement are ignored.
-* Memory, skills, Ask User, Phone, automation, MCP and Subagent receive their own grants.
+* Memory, skills, Ask User, Phone, automation, MCP, Remote and Subagent receive their own grants.
   History receives search parameters and semantic input. Drawer and WebUI search construct
   the active embedding configuration and threshold. Shell filters devices at dispatch and after
   approval. Image reference reads use this capability privately. Image HTTP requests see
@@ -100,6 +100,7 @@ Compact removes tool grants. Preserve Context retains declarations and refuses e
 | `automationToolsEnabled` | Automation preference | AutomationToolProvider and session group | Session permissions |
 | `foregroundServiceManagedExternally` | Task execution owner | GenerationAdmissionSnapshot.managedExternally and AutomaticCompactConfig | Worker ownership reaches GenerationManager separately from grants |
 | `shellEnabled` | Conversation or default switch | ShellToolDefinitions and image references | Linked switch, live grant checks |
+| `remoteRevision` | Local phone admission and [Remote scope](remote-tools.md) revision | RemoteToolProvider and session group | Current policy, chat switch, discovery, pairing, binding and native capabilities. Never inherited by children or automation |
 | `mcpToolsEnabled` | MCP preference | McpToolProvider and session group | Registry checks the current server and tool after permission |
 | `shellDevices` | Enabled entries captured at admission | ShellGrant | Require an exact unique current match before use |
 | `sandboxEnabled` | Sandbox setting | Shell backends and image reference handling | Require installed local backend |

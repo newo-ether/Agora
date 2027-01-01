@@ -456,11 +456,17 @@ fun MainNavigation(
                 )
             }
 
-            MainSettingsOverlay(
-                viewModel, showSettings, showScreenshotSettings, screenshotDestination, topLevelPresentation,
-                dismissSettings = { showSettings = false },
-                dismissScreenshot = { showScreenshotSettings = false },
-            )
+            CompositionLocalProvider(com.newoether.agora.ui.settings.LocalOpenRemoteDevices provides {
+                showSettings = false
+                topLevelPresentation.present(TopLevelPresentation.REMOTE)
+                showRemote = true
+            }) {
+                MainSettingsOverlay(
+                    viewModel, showSettings, showScreenshotSettings, screenshotDestination, topLevelPresentation,
+                    dismissSettings = { showSettings = false },
+                    dismissScreenshot = { showScreenshotSettings = false },
+                )
+            }
             MainTaskOverlay(
                 viewModel, showTasks, tasksListState, taskEditorSession, taskToOpen,
                 currentConversationId, isNewChatMode, topLevelPresentation,

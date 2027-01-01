@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class GoalToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.goal) {
+class GoalToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.plan(goal = true)) {
     override fun handles(name: String) = name == "goal_read" || name == "goal_update"
 
     override fun definitions(ctx: PlanToolAccess): List<ToolDefinition> {

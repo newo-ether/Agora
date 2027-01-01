@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">Choose remote conversations and actions available to the model</string>
+    <string name="remote_tools_enable">Enable Remote tools</string>
+    <string name="remote_tools_access">Access scope</string>
+    <string name="remote_tools_permissions">Action permissions</string>
+    <string name="remote_tools_read">Read messages</string>
+    <string name="remote_tools_read_desc">Share visible user and assistant text with the current model</string>
+    <string name="remote_tools_send">Send messages</string>
+    <string name="remote_tools_send_desc">Send text to existing conversations. This may trigger remote actions.</string>
+    <string name="remote_tools_stop">Stop generation</string>
+    <string name="remote_tools_stop_desc">Stop a specific turn, including work started on the computer</string>
+    <string name="remote_tools_deny">Off</string>
+    <string name="remote_tools_ask">Ask every time</string>
+    <string name="remote_tools_allow">Allow</string>
+    <string name="remote_tools_chosen">%1$d harnesses selected</string>
+    <string name="remote_tools_count">%1$d conversations</string>
+    <string name="remote_tools_none">No access</string>
+    <string name="remote_tools_all">All conversations</string>
+    <string name="remote_tools_all_desc">Include future conversations on this harness</string>
+    <string name="remote_tools_warning">The model can see authorized devices, harnesses, conversation titles and status. Message text requires separate permission.</string>
+    <string name="remote_tools_unattended">Without asking each time</string>
+    <string name="remote_tools_clear">Clear all access</string>
+    <string name="remote_tools_clear_desc">Keep paired devices, conversations and running tasks</string>
+    <string name="remote_tools_grant">Allow access?</string>
+    <string name="remote_tools_remove">Revoke access</string>
+    <string name="remote_tools_remove_desc">Remove access to this harness without deleting conversations</string>
+    <string name="remote_tools_filter">Filter loaded titles</string>
+    <string name="remote_tools_failed">Could not refresh Remote. Check the connection and try again.</string>
+    <string name="remote_tools_unsupported">Connect and verify this harness to grant access</string>
+    <string name="remote_tools_read_prompt">Read up to %1$s messages with the current model?</string>
+    <string name="remote_tools_stop_prompt">Stop remote turn %1$s?</string>
+    <string name="remote_tools_send_prompt">Send this message? It may trigger actions on the remote device.</string>
+    <string name="remote_tools_browse">Remote conversation</string>
+    <string name="remote_tools_save_failed">Could not save Remote access. Please try again.</string>
+    <string name="remote_tools_search">Find Remote tools</string>
+    <string name="remote_tools_call">Use Remote tools</string>
+</resources>

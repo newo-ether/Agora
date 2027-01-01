@@ -104,6 +104,19 @@ class AppContainer(
         )
     }
 
+    internal val remoteToolStore by lazy {
+        com.newoether.agora.remote.tools.RemoteToolStore(
+            java.io.File(appContext.noBackupFilesDir, "remote-tools.json"), remoteConnections, appScope,
+        )
+    }
+    internal val remoteToolDirectory by lazy { com.newoether.agora.remote.tools.RemoteToolDirectory(remoteConnections) }
+
+    private val remoteToolProvider by lazy {
+        com.newoether.agora.remote.tools.remoteProvider(
+            appContext, remoteToolStore, remoteToolDirectory, settingsRepository, shellConfirmationController,
+        )
+    }
+
     val settingsManager: SettingsManager by lazy { SettingsManager(appContext) }
     val memoryManager: MemoryManager by lazy { MemoryManager(appContext) }
     val skillManager: SkillManager by lazy { SkillManager(appContext) }
@@ -471,6 +484,7 @@ class AppContainer(
                     val automation = automationToolProvider
                     val subagent = subagentToolProvider
                     val mcp = mcpToolProvider
+                    val remote = remoteToolProvider
                     val askUser = askUserController
                     return@run {
                         listOfNotNull(
@@ -478,10 +492,12 @@ class AppContainer(
                             automation,
                             subagent,
                             mcp,
+                            remote,
                             com.newoether.agora.tool.AskUserToolProvider(askUser),
                         )
                     }
                 },
+                remoteRevision = remoteToolStore::revision,
                 phoneReady = { PHONE_USE_SUPPORTED && phoneUse.readiness(it) },
                 onConfirmShellCommand = { server, summary, conversationId, detail, description ->
                     shellConfirmationController.confirm(server, summary, conversationId, detail, description)

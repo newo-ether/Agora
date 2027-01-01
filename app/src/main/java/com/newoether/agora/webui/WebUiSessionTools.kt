@@ -15,7 +15,7 @@ internal fun SessionToolCatalog?.toWebSessionTools(
     enabled: Set<SessionToolGroup>? = null,
     failed: Boolean = false,
 ): WebSyncEvent.SessionTools {
-    val available = if (failed) emptyList() else this?.groups.orEmpty()
+    val available = if (failed) emptyList() else this?.groups.orEmpty().filterNot { it.group == SessionToolGroup.REMOTE }
     return WebSyncEvent.SessionTools(
         connectionId = connectionId,
         conversationId = target.conversationId,
@@ -32,7 +32,7 @@ internal fun SessionToolCatalog?.toWebSessionTools(
                 },
             )
         },
-        enabledGroups = if (failed) emptyList() else (enabled ?: this?.enabledGroups.orEmpty()).map(SessionToolGroup::id),
+        enabledGroups = if (failed) emptyList() else (enabled ?: this?.enabledGroups.orEmpty()).filterNot { it == SessionToolGroup.REMOTE }.map(SessionToolGroup::id),
         toolSetTokens = if (failed) 0 else this?.toolSetTokens ?: 0,
     )
 }

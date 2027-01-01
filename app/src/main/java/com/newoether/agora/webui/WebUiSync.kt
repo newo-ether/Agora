@@ -207,7 +207,7 @@ internal class WebUiSync(
                 launch {
                     combine(session.openTarget, askUser.requests, shellConfirmation.pendingShellCommand, interactionActionId) {
                         target, questions, shell, actionId ->
-                        val visible = com.newoether.agora.ui.chat.interaction.userInteractions(target.conversationId, questions, shell)
+                        val visible = com.newoether.agora.ui.chat.interaction.userInteractions(target.conversationId, questions, shell?.takeUnless { it.singleUse })
                         WebSyncEvent.Interactions(target.conversationId, target.browserSeq, actionId,
                             visible.flatMap { request -> when (request) {
                                 is com.newoether.agora.ui.chat.interaction.UserInteraction.Question -> request.requests.map { question ->
@@ -450,7 +450,7 @@ internal class WebUiSync(
                                 }
                                 "shell_decision" -> {
                                     val pending = shellConfirmation.pendingShellCommand.value ?: continue
-                                    if (pending.id.toString() != command.requestId ||
+                                    if (pending.singleUse || pending.id.toString() != command.requestId ||
                                         (pending.conversationId != null && pending.conversationId != target.conversationId)) continue
                                     shellConfirmation.resolve(pending.id, command.enabled ?: continue, command.alwaysAllow == true)
                                 }

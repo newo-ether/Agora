@@ -32,6 +32,8 @@ internal fun rememberContextProjectionInvalidationKey(
     val phoneUse by settings.phoneUse.collectAsState()
     val sandboxEnabled by settings.tools.sandboxEnabled.state.collectAsState()
     val sandboxSharedStorageEnabled by settings.tools.sharedStorage.state.collectAsState()
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.newoether.agora.AgoraApplication
+    val remote = app?.requireContainer()?.remoteToolStore?.state?.collectAsState()?.value
     val mcpToolsEnabled by settings.mcp.enabled.state.collectAsState()
     return requestConfiguration + listOf(
         activePromptId,
@@ -57,5 +59,6 @@ internal fun rememberContextProjectionInvalidationKey(
         sandboxEnabled,
         sandboxSharedStorageEnabled,
         mcpToolsEnabled,
+        remote?.revision,
     )
 }

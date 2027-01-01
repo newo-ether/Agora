@@ -1,0 +1,245 @@
+package com.newoether.agora.remote.tools
+
+import com.newoether.agora.model.RunEffectIdentity
+import com.newoether.agora.remote.*
+import com.newoether.agora.tool.SessionToolGroup
+import com.newoether.agora.viewmodel.InteractiveToolGrants
+import com.newoether.agora.viewmodel.ToolAdmission
+import io.mockk.*
+import java.io.IOException
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class RemoteToolProviderTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val paired = RemoteConnection("Desk", "https://host.invalid/", "a".repeat(64), cacheId = "pair")
+    private val revision = MutableStateFlow(0L)
+    private val connections = mockk<RemoteConnectionStore> {
+        every { this@mockk.revision } returns this@RemoteToolProviderTest.revision
+        coEvery { load() } returns listOf(paired)
+    }
+    private val caps = RemoteCapabilities(history = true, live = true, idleSend = true, activeSend = "native-steer", stop = true)
+    private val source = RemoteAdapter("claude-code", "claude", "cli", "connected", nativeScopeId = "scope", capabilities = caps)
+    private val access = RemoteSessionAccess("scope", "canonical", "binding", caps)
+    private val row = RemoteSession("native", "Title", "/private", 1L, access = access)
+    private val grant = HarnessGrant("pair", source.id, remoteKey("scope"), AllowedChats("selected", setOf(remoteKey("canonical"))))
+    private val settings = RemoteToolSettings(enabled = true, grants = listOf(grant), read = RemotePolicy.ASK)
+    private var page = RemoteConversationPage(
+        listOf(RemoteMessage("u", "one", null, "user", "hello", null),
+            RemoteMessage("s", "one", null, "system", "hidden", null),
+            RemoteMessage("a", "one", null, "assistant", "reply", null)),
+        null, emptyList(), runtime = RemoteRuntime("idle"), access = access,
+    )
+    private var clientId = ""
+    private var enabled = true
+    private val client = mockk<FiloClient>()
+    private val prompts = mutableListOf<RemoteConsent>()
+    private var answer: suspend () -> Boolean = { true }
+    private lateinit var store: RemoteToolStore
+    private lateinit var provider: RemoteToolProvider
+    private lateinit var ctx: RemoteToolAccess
+    private lateinit var conversation: String
+    private val effect = RunEffectIdentity("phone", 1L, "run", 0, "batch")
+
+    private suspend fun start(scope: CoroutineScope, config: RemoteToolSettings = settings) {
+        coEvery { client.connect() } returns RemoteDeviceStatus.CONNECTED
+        every { client.adapters } returns listOf(source)
+        every { client.scoped(any()) } returns client
+        coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(
+            row, row.copy(id = "other", title = "other", access = access.copy(canonicalSessionRef = "other"))), null)
+        coEvery { client.conversation(any(), any()) } answers { page }
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } answers {
+            clientId = thirdArg()
+            RemoteSendReceipt(clientId = clientId, kind = "submitted_observed", state = "submitted")
+        }
+        coEvery { client.stop(any(), any()) } returns Unit
+        store = RemoteToolStore(temp.root.resolve("preferences"), connections, scope)
+        store.awaitReady()
+        assertTrue(store.save(store.state.value, config))
+        ctx = RemoteToolAccess(store.revision(), effect)
+        provider = RemoteToolProvider(store, RemoteToolDirectory(connections) { _, _ -> client },
+            RemoteToolReceipts(temp.root.resolve("receipts"), { it }, { it }),
+            { prompts += it; answer() }, { enabled }, { it })
+    }
+
+    private suspend fun invoke(name: String, text: String, error: String? = null): JsonObject {
+        val result = provider.executeOneShotResult(name, text, ctx)
+        val json = Json.parseToJsonElement(result.text).jsonObject
+        assertEquals(result.text, error != null, result.isError)
+        if (error == null) return json.getValue("data").jsonObject
+        assertEquals(result.text, error, json.getValue("error").jsonObject.string("code"))
+        return json
+    }
+
+    private suspend fun call(action: String, fields: String = "", error: String? = null) =
+        invoke(RemoteToolCatalog.CALL, """{"name":"$action","arguments":{$fields}}""", error)
+    private suspend fun search() = invoke(RemoteToolCatalog.SEARCH, """{"query":""}""").getValue("tools").jsonArray
+    private fun JsonObject.singleRow() = getValue("items").jsonArray.single().jsonObject
+    private suspend fun browse() {
+        assertEquals(8, search().size)
+        val device = call("list_devices").singleRow().string("device_id")
+        val harness = call("list_harnesses", """"device_id":"$device"""").singleRow().string("harness_id")
+        assertEquals(source.id, harness)
+        val rows = call("list_conversations", """"device_id":"$device","harness_id":"$harness"""")
+        listOf("canonical", "/private", "native", "other", "binding").forEach { assertFalse(it in rows.toString()) }
+        conversation = """"conversation_id":"${rows.singleRow().string("conversation_id")}""""
+    }
+    private suspend fun inspect() = call("get_conversation", conversation)
+    private suspend fun sendArgs() = """$conversation,"mode":"idle","text":"private text","state_id":"${inspect().string("state_id")}""""
+    private suspend fun lookup(op: JsonObject) = call("get_operation", """"operation_id":"${op.string("operation_id")}"""")
+
+    @Test fun endToEndSelectionReadSendReceiptStop() = runTest {
+        start(backgroundScope)
+        browse()
+        val first = call("read_messages", """$conversation,"limit":1""")
+        assertEquals("reply", first.singleRow().string("text"))
+        val next = call("read_messages", """$conversation,"cursor":"${first.string("next_cursor")}"""")
+        assertEquals("hello", next.singleRow().string("text"))
+        val args = sendArgs()
+        val op = call("send_message", args)
+        assertEquals("submitted", lookup(op).string("status"))
+        call("send_message", args, "stale_target")
+        assertFalse("private text" in temp.root.resolve("receipts").readText())
+        page = page.copy(runtime = RemoteRuntime("active", "two"),
+            inputReceipts = listOf(RemoteInputReceipt(clientId, "two", "u", "submitted_observed", "submitted")))
+        assertEquals("submitted", lookup(op).string("status"))
+        page = page.copy(inputReceipts = listOf(page.inputReceipts.single().copy(state = "observed", turnId = "one")))
+        assertEquals("delivered", lookup(op).string("status"))
+        val turn = inspect().string("active_turn_id")
+        val stopped = call("stop_turn", """$conversation,"turn_id":"$turn"""")
+        assertEquals("stop_requested", stopped.string("status"))
+        page = page.copy(runtime = RemoteRuntime("interrupted", completedTurnId = "two"))
+        assertEquals("stopped", lookup(stopped).string("status"))
+        assertEquals(listOf("read_messages", "read_messages", "send_message", "stop_turn"), prompts.map { it.action })
+        assertTrue(prompts[2].detail.endsWith("private text"))
+        coVerify(exactly = 1) { client.sendReceipt("native", "private text", clientId, emptyList()) }
+        coVerify(exactly = 1) { client.stop("native", "two") }
+    }
+
+    @Test fun revocationAndReplacementPreventWrites() = runTest {
+        start(backgroundScope)
+        browse()
+        page = page.copy(runtime = RemoteRuntime("running", "a"))
+        val turn = inspect().string("active_turn_id")
+        answer = { page = page.copy(runtime = RemoteRuntime("running", "b")); true }
+        call("stop_turn", """$conversation,"turn_id":"$turn"""", "stale_turn")
+        page = page.copy(runtime = RemoteRuntime("idle"))
+        answer = { false }
+        call("send_message", sendArgs(), "confirmation_denied")
+        answer = { store.save(store.state.value, settings.copy(enabled = false)) }
+        call("send_message", sendArgs(), "not_authorized")
+        assertTrue(provider.definitions(ctx).isEmpty())
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()); client.stop(any(), any()) }
+    }
+
+    @Test fun noImplicitGrantsOrCrossRunDiscovery() = runTest {
+        start(backgroundScope)
+        assertEquals(2, provider.definitions(ctx).size)
+        assertEquals(SessionToolGroup.REMOTE, SessionToolGroup.of(provider))
+        val tools = ToolAdmission(conversationId = "phone", actions = InteractiveToolGrants(remoteRevision = ctx.revision))
+        assertTrue(provider.definitionsFor(tools.forConversation(null, true)).isEmpty())
+        call("list_devices", error = "not_authorized")
+        browse()
+        ctx = ctx.copy(effect = effect.copy(runId = "next"))
+        call("get_conversation", conversation, "not_authorized")
+        search()
+        page = page.copy(access = access.copy(canonicalSessionRef = "changed"))
+        call("get_conversation", conversation, "stale_target")
+        ctx = ctx.copy(effect = effect.copy(conversationId = "foreign"))
+        search()
+        call("get_conversation", conversation, "not_authorized")
+        enabled = false
+        call("list_devices", error = "not_authorized")
+        enabled = true
+        revision.value++
+        call("list_devices", error = "not_authorized")
+    }
+
+    @Test fun unknownReplyIsRecordedAndNeverResent() = runTest {
+        start(backgroundScope, settings.copy(send = RemotePolicy.ALLOW))
+        browse()
+        coEvery { client.sendReceipt(any(), any(), any(), any()) } throws IOException("private transport info")
+        val op = call("send_message", sendArgs())
+        assertEquals("unknown", lookup(op).string("status"))
+        call("send_message", sendArgs(), "duplicate_pending")
+        assertTrue(prompts.isEmpty())
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+    }
+
+    @Test fun streamingSteerAllowsMoreAssistantTextInSameTurn() = runTest {
+        start(backgroundScope)
+        browse()
+        page = page.copy(runtime = RemoteRuntime("running", "a"))
+        val status = inspect()
+        val turn = status.string("active_turn_id")
+        val state = status.string("state_id")
+        answer = { page = page.copy(messages = page.messages + page.messages.last().copy(id = "continued")); true }
+        val args = """$conversation,"mode":"steer","text":"continue","turn_id":"$turn","state_id":"$state""""
+        assertEquals("submitted", call("send_message", args).string("status"))
+    }
+
+    @Test fun receiptsKeepTheirOriginalTimestampAcrossRestartAndExpire() = runTest {
+        val file = temp.root.resolve("journal")
+        val target = RemoteTarget("pair", source.id, "scope", "id", "canonical")
+        fun journal() = RemoteToolReceipts(file, { it }, { it })
+        val now = System.currentTimeMillis()
+        val item = RemoteOperation("owner", target, "conv_a", "send_message", "request", null, "digest", created = now)
+        journal().record(item)
+        assertEquals(now, Json.parseToJsonElement(file.readText()).jsonArray.single().jsonObject.string("created").toLong())
+        assertEquals(item, journal().lookup("owner", item.id))
+        file.writeText(file.readText().replace(now.toString(), (now - 86_400_000L).toString()))
+        val error = runCatching { journal().lookup("owner", item.id) }.exceptionOrNull()
+        assertEquals("operation_expired", (error as RemoteToolFailure).code)
+        assertEquals("[]", file.readText())
+    }
+
+    @Test fun revocationCancelsUnansweredPrompt() = runTest {
+        start(backgroundScope)
+        browse()
+        val entered = CompletableDeferred<Unit>()
+        val ended = CompletableDeferred<Unit>()
+        answer = {
+            entered.complete(Unit)
+            try { awaitCancellation() } finally { ended.complete(Unit) }
+        }
+        val args = sendArgs()
+        val job = launch { call("send_message", args, "not_authorized") }
+        entered.await()
+        assertTrue(store.save(store.state.value, settings.copy(grants = emptyList())))
+        job.join()
+        assertTrue(ended.isCompleted)
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
+    }
+
+    @Test fun strictSchemaAndPermissions() {
+        val defaults = RemoteToolSettings()
+        assertFalse(defaults.enabled)
+        assertEquals(7, RemoteToolCatalog.search("", defaults).size)
+        assertEquals(4, RemoteToolCatalog.search("", defaults.copy(send = RemotePolicy.DENY, stop = RemotePolicy.DENY)).size)
+        assertEquals(setOf("send_message"), RemoteToolCatalog.search("send_message", defaults).keys)
+        assertTrue("stop_turn" in RemoteToolCatalog.search("停止", defaults))
+        RemoteSource.entries.forEach { item ->
+            val adapter = source.copy(id = item.id, family = item.family, origin = item.origin)
+            assertTrue(grant.copy(adapter = item.id).matches(adapter))
+            assertFalse(grant.copy(adapter = item.id).matches(adapter.copy(nativeScopeId = "different")))
+        }
+        val idle = """"conversation_id":"conv_a","mode":"idle","text":"x","state_id":"state_a""""
+        listOf("""{"limit":"1"}""", """{"limit":0}""", """{"refresh":true,"cursor":"cur_a"}""",
+            """{"key":null}""").forEach {
+            assertThrows(RemoteToolFailure::class.java) {
+                RemoteToolCatalog.parse(RemoteToolCatalog.CALL, """{"name":"list_devices","arguments":$it}""")
+            }
+        }
+        listOf("""$idle,"turn_id":"turn_a"""", idle.replace("idle", "steer"), idle.replace("x\"", " \"")).forEach {
+            assertThrows(RemoteToolFailure::class.java) {
+                RemoteToolCatalog.parse(RemoteToolCatalog.CALL, """{"name":"send_message","arguments":{$it}}""")
+            }
+        }
+    }
+}

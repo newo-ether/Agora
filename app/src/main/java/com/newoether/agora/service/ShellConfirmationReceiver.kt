@@ -41,7 +41,8 @@ class ShellConfirmationReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 val controller = container.shellConfirmationController
-                if (controller.notificationSessionId == sessionId) controller.resolve(promptId, allow)
+                if (controller.notificationSessionId == sessionId && controller.pendingShellCommand.value?.singleUse != true)
+                    controller.resolve(promptId, allow)
             } catch (e: Exception) {
                 DebugLog.e(TAG, "Failed to apply notification decision", e)
             } finally {

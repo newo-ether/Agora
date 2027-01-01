@@ -57,7 +57,7 @@ object ShellConfirmationNotifier {
                 // the foreground on any other screen is as invisible as being backgrounded.
                 // A command of another conversation is not on screen even while the chat is.
                 pending?.takeIf {
-                    enabled[it.notificationCategory] && !AppForegroundTracker.isShownInChat(
+                    !it.singleUse && enabled[it.notificationCategory] && !AppForegroundTracker.isShownInChat(
                         it.conversationId, foreground, chatPresented, presented,
                     )
                 }

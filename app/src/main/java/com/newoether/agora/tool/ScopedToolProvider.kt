@@ -9,6 +9,9 @@ internal class ToolProjection<C> private constructor(
     val select: (ToolAdmission, RunEffectIdentity?, ChildAdmission?) -> C,
 ) {
     companion object {
+        val remote = ToolProjection { tools, effect, _ ->
+            com.newoether.agora.remote.tools.RemoteToolAccess(tools.actions.remoteRevision, effect)
+        }
         val memory = ToolProjection { tools, _, _ -> tools.memory }
         val skills = ToolProjection { tools, _, _ -> tools.skills }
         val web = ToolProjection { tools, _, _ -> tools.web }
@@ -20,11 +23,10 @@ internal class ToolProjection<C> private constructor(
                 tools.image ?: ImageGenerationSettings(), tools.shellAccess,
             )
         }
-        val todo = ToolProjection { tools, identity, _ ->
-            PlanToolAccess(tools.conversationId, tools.plans.todoEnabled, identity)
-        }
-        val goal = ToolProjection { tools, identity, _ ->
-            PlanToolAccess(tools.conversationId, tools.plans.goalEnabled && "todo" !in tools.disabledToolGroups, identity)
+        fun plan(goal: Boolean) = ToolProjection { tools, identity, _ ->
+            val enabled = if (goal) tools.plans.goalEnabled && "todo" !in tools.disabledToolGroups
+                else tools.plans.todoEnabled
+            PlanToolAccess(tools.conversationId, enabled, identity)
         }
         val phone = ToolProjection { tools, identity, _ -> PhoneAccess(tools.actions.phone, identity) }
         val ask = ToolProjection { tools, identity, _ -> AskUserAccess(tools.actions.ask, tools.conversationId, identity) }

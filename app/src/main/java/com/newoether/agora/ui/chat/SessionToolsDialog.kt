@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Language
@@ -384,6 +385,7 @@ private fun groupIcon(group: SessionToolGroup): ImageVector = when (group) {
     SessionToolGroup.AUTOMATION -> Icons.Rounded.Repeat
     SessionToolGroup.ASK_USER -> Icons.Rounded.QuestionAnswer
     SessionToolGroup.MCP -> Icons.Rounded.Extension
+    SessionToolGroup.REMOTE -> Icons.Rounded.Devices
 }
 
 /** The title of the group's settings page. */
@@ -402,6 +404,7 @@ private fun groupLabel(group: SessionToolGroup): String = stringResource(
         SessionToolGroup.AUTOMATION -> R.string.settings_automation
         SessionToolGroup.ASK_USER -> R.string.settings_interaction
         SessionToolGroup.MCP -> R.string.mcp_title
+        SessionToolGroup.REMOTE -> R.string.remote_title
     },
 )
 

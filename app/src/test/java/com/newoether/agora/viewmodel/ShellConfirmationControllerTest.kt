@@ -138,6 +138,22 @@ class ShellConfirmationControllerTest {
     }
 
 
+    @Test
+    fun remoteIgnoresDisabledShellPromptsAndRefusesTrust() = runTest {
+        val controller = controller(enabled = false)
+        for (trust in listOf(true, false)) {
+            var allowed: Boolean? = null
+            val job = launch { allowed = controller.confirmRemote("Remote", "send", "phone") }
+            runCurrent()
+            val prompt = requireNotNull(controller.pendingShellCommand.value)
+            assertTrue(prompt.singleUse)
+            controller.resolve(prompt.id, allow = true, alwaysAllowServer = trust)
+            job.join()
+            assertEquals(!trust, allowed)
+            assertNull(controller.pendingShellCommand.value)
+        }
+    }
+
     private fun controller(enabled: Boolean = true) = ShellConfirmationController(
         confirmEnabled = MutableStateFlow(enabled),
         persistEnabled = {},

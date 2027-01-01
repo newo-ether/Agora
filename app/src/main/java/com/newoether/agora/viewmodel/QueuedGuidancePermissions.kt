@@ -12,7 +12,9 @@ internal fun narrowQueuedGuidancePermissions(
         com.newoether.agora.model.MessageSource.Kind.TASK, com.newoether.agora.model.MessageSource.Kind.LOOP,
     ) }
     val snapshots = batch.mapNotNull { it.generationSnapshot } + chosen
-    val restrictions = snapshots.map { it.context }
+    val restrictions = snapshots.map { it.context } + if (batch.any { it.generationSnapshot == null }) {
+        listOf(chosen.context.copy(actions = chosen.context.actions.copy(remoteRevision = null)))
+    } else emptyList()
     val tools = chosen.context.narrowPermissions(restrictions, automaticSource)
     val compact = chosen.automaticCompact
     val compactTools = compact.generationContext.narrowPermissions(restrictions, automaticSource)
@@ -58,6 +60,9 @@ private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, a
             ask = actions.ask.copy(askUserEnabled = allowed { it.actions.ask.askUserEnabled }),
             automationToolsEnabled = allowed { it.actions.automationToolsEnabled },
             mcpToolsEnabled = allowed { it.actions.mcpToolsEnabled },
+            remoteRevision = actions.remoteRevision?.takeIf { revision ->
+                !automaticSource && restrictions.all { it.actions.remoteRevision == revision }
+            },
         ),
         plans = plans.copy(
             todoEnabled = allowed { it.plans.todoEnabled },

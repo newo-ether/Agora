@@ -1,0 +1,110 @@
+package com.newoether.agora.remote.tools
+
+import com.newoether.agora.remote.*
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.Serializable
+
+internal data class ToolDevice(
+    val pairing: String,
+    val name: String,
+    val sources: List<RemoteAdapter> = emptyList(),
+    val online: Boolean = false,
+    val checkedAt: String? = null,
+)
+
+@Serializable
+internal data class RemoteTarget(
+    val pairing: String, val adapter: String, val scope: String,
+    val id: String, val canonical: String,
+) {
+    fun allowed(settings: RemoteToolSettings) = settings.grants.any {
+        it.pairing == pairing && it.adapter == adapter && it.scope == scope &&
+            it.conversations.includes(canonical)
+    }
+}
+
+internal data class ToolSessionRow(val target: RemoteTarget, val title: String, val updated: Long, val status: String?)
+internal data class SessionSlice(val rows: List<ToolSessionRow>, val next: String?)
+internal data class VerifiedRemote(
+    val device: ToolDevice,
+    val adapter: RemoteAdapter,
+    val client: FiloClient,
+    val page: RemoteConversationPage,
+    val grant: RemoteCapabilities,
+)
+
+/** Independent of screen selection and viewed markers. A cached descriptor is display-only. */
+internal class RemoteToolDirectory(
+    private val connections: RemoteConnectionStore,
+    private val createClient: (String, String) -> FiloClient = { address, token -> FiloClient(address, token) },
+) {
+    private val checks = Semaphore(3)
+    private val cache = ConcurrentHashMap<String, ToolDevice>()
+
+    private fun RemoteConnection.device() = ToolDevice(
+        cacheId, remoteDeviceName(name).take(80).ifBlank { "Remote device" },
+    )
+
+    private suspend fun connect(saved: RemoteConnection): Pair<ToolDevice, FiloClient> = checks.withPermit {
+        val base = createClient(saved.address, saved.token)
+        withTimeoutOrNull(8_000) { base.connect() } ?: offline()
+        val device = saved.device().copy(sources = base.adapters.orEmpty(), online = true, checkedAt = Instant.now().toString())
+        cache[saved.cacheId] = device
+        device to base
+    }
+
+    suspend fun devices(allowed: Set<String>? = null, refresh: Boolean = true): List<ToolDevice> = coroutineScope {
+        val saved = connections.load().filter { it.cacheId.isNotBlank() }
+        cache.keys.retainAll(saved.map { it.cacheId }.toSet())
+        saved.filter { allowed == null || it.cacheId in allowed }.map { connection ->
+            async {
+                val prior = cache[connection.cacheId]
+                if (!refresh && prior != null) return@async prior
+                try {
+                    connect(connection).first
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    connection.device().copy(sources = prior?.sources.orEmpty(), checkedAt = Instant.now().toString())
+                        .also { cache[connection.cacheId] = it }
+                }
+            }
+        }.awaitAll()
+    }
+
+    private suspend fun route(pairing: String, adapterId: String, scope: String): Triple<ToolDevice, RemoteAdapter, FiloClient> {
+        val saved = connections.load().singleOrNull { it.cacheId == pairing && pairing.isNotBlank() } ?: stale()
+        val (device, client) = connect(saved)
+        val adapter = device.sources.singleOrNull { it.id == adapterId && it.verifiedSource != null } ?: stale()
+        if (adapter.nativeScopeId.isBlank() || remoteKey(adapter.nativeScopeId) != scope) stale()
+        if (adapter.status != RemoteDeviceStatus.CONNECTED) offline()
+        if (!adapter.capabilities.history) throw RemoteToolFailure("unsupported")
+        return Triple(device, adapter, client)
+    }
+
+    suspend fun sessions(pairing: String, adapter: String, scope: String, cursor: String?): SessionSlice {
+        val (_, source, base) = route(pairing, adapter, scope)
+        val page = base.scoped(RemoteAccessPath(adapter, null, source.nativeScopeId)).sessions(cursor)
+        val rows = page.sessions.mapNotNull { row ->
+            val access = row.access?.takeIf { it.matchesScope(source.nativeScopeId) } ?: return@mapNotNull null
+            val target = RemoteTarget(pairing, adapter, scope, row.id, access.canonicalSessionRef)
+            ToolSessionRow(target, row.title.take(160), row.updatedAt,
+                page.statuses.firstOrNull { it.id == row.id }?.status ?: row.status)
+        }
+        return SessionSlice(rows.distinctBy { it.target.canonical }, page.nextCursor)
+    }
+
+    suspend fun inspect(target: RemoteTarget, cursor: String? = null): VerifiedRemote {
+        val (device, source, base) = route(target.pairing, target.adapter, target.scope)
+        val path = RemoteAccessPath(source.id, null, source.nativeScopeId)
+        val page = base.scoped(path).conversation(target.id, cursor)
+        val access = page.access?.takeIf {
+            it.matchesScope(path.nativeScopeId) && it.canonicalSessionRef == target.canonical
+        } ?: stale()
+        val grant = access.capabilities.intersect(source.capabilities)
+        return VerifiedRemote(device, source, base.scoped(path.copy(binding = access.binding)), page, grant)
+    }
+}

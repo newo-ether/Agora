@@ -26,6 +26,7 @@ public class ChatToolBindings(
     val sandboxFactory: SandboxManagerFactory?,
     val additionalToolProviders: () -> List<ScopedToolProvider<*>>,
     val phoneReady: suspend (String) -> Boolean,
+    val remoteRevision: () -> String?,
     val onConfirmShellCommand: suspend (String, String, String?, ShellActionDetail?, String) -> Boolean,
 )
 
@@ -114,6 +115,7 @@ class ChatRuntime(
     /** Stateless request assembly shared by every command; context previews read it too. */
     internal val requestBuilder = GenerationRequestBuilder(
         phoneReady = tools.phoneReady,
+        remoteRevision = tools.remoteRevision,
         settings = settings,
         convRepo = conversations,
         memoryManager = tools.memoryManager,

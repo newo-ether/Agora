@@ -119,7 +119,13 @@ class ShellConfirmationController internal constructor(
     suspend fun confirmPhone(label: String, summary: String, conversationId: String?): ConfirmationOutcome =
         prompt(PendingShellCommand(0, label, summary, CompletableDeferred(), conversationId, phone = true))
 
+    /** Remote policy is independent of shell preferences and never accepts session trust. */
+    internal suspend fun confirmRemote(label: String, detail: String, conversationId: String): Boolean =
+        prompt(PendingShellCommand(0, label, detail, CompletableDeferred(), conversationId, singleUse = true)) ==
+            ConfirmationOutcome.ALLOWED
+
     private fun PendingShellCommand.trustKey(): String? {
+        if (singleUse) return "\u0000remote"
         if (phone) return PHONE_TRUST_KEY
         if (devices == null || server == "Local Sandbox") return "server:$server"
         // The UI and notifications receive a label only. A replacement with the same label,
@@ -162,6 +168,7 @@ class ShellConfirmationController internal constructor(
                     Answer.DENY -> ConfirmationOutcome.DENIED
                     Answer.ALLOW -> ConfirmationOutcome.ALLOWED
                     Answer.TRUST -> {
+                        if (request.singleUse) return@withLock ConfirmationOutcome.DENIED
                         sessionAllowedServers.add(key)
                         ConfirmationOutcome.ALLOWED
                     }

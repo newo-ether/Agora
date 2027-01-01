@@ -16,6 +16,7 @@ internal data class InteractiveToolGrants(
     val ask: AskUserGrant = AskUserGrant(),
     val automationToolsEnabled: Boolean = false,
     val mcpToolsEnabled: Boolean = false,
+    val remoteRevision: String? = null,
 )
 
 /** Plan replay is frozen at admission and can be suppressed independently from tool dispatch. */
@@ -46,7 +47,7 @@ internal data class ToolAdmission(
 
     fun forConversation(plan: ConversationPlan?, isSubagent: Boolean) = copy(
         plans = plans.copy(plan = plan),
-        actions = actions.copy(subagents = if (isSubagent) SubagentGrant() else actions.subagents),
+        actions = if (isSubagent) actions.copy(subagents = SubagentGrant(), remoteRevision = null) else actions,
         history = if (isSubagent) HistorySearchAccess(conversationId, accessPastConversations = false) else history,
     )
 
@@ -76,7 +77,7 @@ internal class ChildAdmission(
                 goalEnabled = parent.plans.goalEnabled && child.plans.goalEnabled,
                 planAfterCompact = parent.plans.planAfterCompact && child.plans.planAfterCompact,
             ),
-            actions = parent.actions.copy(subagents = SubagentGrant()),
+            actions = parent.actions.copy(subagents = SubagentGrant(), remoteRevision = null),
             history = HistorySearchAccess(child.conversationId, accessPastConversations = false),
         )
         return captured.withExecutionInputs(tools, transcription, managedExternally)

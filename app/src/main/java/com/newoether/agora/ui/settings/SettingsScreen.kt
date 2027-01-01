@@ -307,6 +307,7 @@ internal val baseSettingsGroups = listOf(
         SettingsCategory("webui", R.string.settings_webui, R.string.settings_webui_desc, Icons.Rounded.Web),
     )),
     SettingsGroupData(titleRes = R.string.remote_devices, items = listOf(
+        SettingsCategory("remote", R.string.remote_title, R.string.remote_tools_desc, Icons.Rounded.Devices),
         SettingsCategory("sync", R.string.peer_title, R.string.peer_desc, SyncDesktopIcon),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_memory_data, items = listOf(
@@ -491,6 +492,7 @@ private fun SettingsDestination(
             appearance = settings.appearance,
             onBack = onBack,
         )
+        "remote" -> SettingsRemotePage(onBack)
         "mcp" -> SettingsMcpPage(
             mcp = settings.mcp,
             mcpServerSnapshots = viewModel.mcpServerSnapshots,

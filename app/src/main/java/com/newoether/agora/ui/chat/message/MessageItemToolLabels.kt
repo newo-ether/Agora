@@ -180,10 +180,11 @@ private fun Resources.toolBaseDisplayName(
     ToolKind.MCP_LIST -> getString(R.string.tool_list_mcp_servers)
     ToolKind.MCP_SEARCH -> getString(R.string.tool_search_mcp_tools)
     ToolKind.MCP -> "MCP"
-    ToolKind.UNKNOWN -> if (toolName == "code_execution") {
-        getString(R.string.code_execution)
-    } else {
-        fallbackToolDisplayName(toolName.ifBlank { getString(R.string.tool_context) })
+    ToolKind.UNKNOWN -> when (toolName) {
+        "code_execution" -> getString(R.string.code_execution)
+        "remote_search_tools" -> getString(R.string.remote_tools_search)
+        "remote_call_tool" -> getString(R.string.remote_tools_call)
+        else -> fallbackToolDisplayName(toolName.ifBlank { getString(R.string.tool_context) })
     }
 }
 

@@ -1,0 +1,302 @@
+package com.newoether.agora.remote.tools
+
+import com.newoether.agora.model.RunEffectIdentity
+import com.newoether.agora.remote.*
+import java.time.Instant
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.*
+
+internal class RemoteToolSession(
+    private val effect: RunEffectIdentity,
+    revision: String,
+    private val settings: RemoteToolSettings,
+    private val directory: RemoteToolDirectory,
+    private val refs: RemoteToolHandles,
+    private val receipts: RemoteToolReceipts,
+    private val confirm: suspend (RemoteConsent) -> Boolean,
+    private val checkAccess: () -> Unit,
+    private val sourceName: (String) -> String,
+) {
+    private val owner = remoteKey(effect.conversationId, revision)
+    private fun deviceRef(id: String) = "dev_" + remoteKey(owner, id)
+    private fun turnRef(id: String, turn: String) = "turn_" + remoteKey(owner, id, turn)
+    private fun ref(target: RemoteTarget) = "conv_" +
+        remoteKey(owner, target.pairing, target.adapter, target.scope, target.id, target.canonical)
+
+    suspend fun call(action: String, args: JsonObject): JsonObject {
+        if (action == "get_operation") return operation(args.string("operation_id"))
+        if (action.startsWith("list_")) return list(action, args)
+        val conversation = args.string("conversation_id")
+        val row = refs.conversations.get(conversation) ?: stale()
+        if (ref(row.target) != conversation || !row.target.allowed(settings)) denied()
+        return when (action) {
+            "get_conversation" -> describe(row, directory.inspect(row.target))
+            "read_messages" -> messages(row, args)
+            "send_message", "stop_turn" -> mutate(row, action, args)
+            else -> invalid()
+        }
+    }
+
+    private fun bookmark(key: String, args: JsonObject): RemotePageRef {
+        val cursor = args.optional("cursor") ?: return RemotePageRef(key, null, 0, null)
+        return refs.pages.get(cursor)?.takeIf { it.query == key }
+            ?: throw RemoteToolFailure("stale_cursor", "refresh")
+    }
+
+    private fun page(items: List<JsonObject>, more: RemotePageRef?, bounded: Boolean? = null) = buildJsonObject {
+        put("items", JsonArray(items))
+        put("next_cursor", more?.let { newRemoteRef("cur").also { key -> refs.pages.put(key, it, 300) } })
+        bounded?.let { put("bounded", it) }
+    }
+
+    private suspend fun list(action: String, args: JsonObject): JsonObject {
+        val size = args.optional("limit")?.toInt() ?: 20
+        val refresh = args.optional("refresh") == "true"
+        val device = args.optional("device_id").orEmpty()
+        val source = args.optional("harness_id").orEmpty()
+        val filter = args.optional("query").orEmpty()
+        val pos = bookmark(remoteKey(owner, action, device, source, filter), args)
+        val grants = settings.grants.filter { device.isEmpty() || deviceRef(it.pairing) == device }
+        if (grants.isEmpty()) denied()
+        if (action == "list_conversations") {
+            val grant = grants.singleOrNull { it.adapter == source } ?: denied()
+            val batch = directory.sessions(grant.pairing, source, grant.scope, pos.nativeCursor)
+            val rows = batch.rows.filter { it.target.allowed(settings) && it.title.contains(filter, true) }
+            return slice(pos, size, rows.map { ref(it.target) }, batch.next) { i ->
+                val row = rows[i]
+                val id = ref(row.target)
+                refs.conversations.put(id, row)
+                buildJsonObject {
+                    put("conversation_id", id)
+                    put("title", row.title.ifBlank { null })
+                    put("updated_at", row.updated.takeIf { it in 1..253402300799L }?.let { Instant.ofEpochSecond(it).toString() })
+                    put("status", remoteState(row.status))
+                }
+            }
+        }
+        val devices = directory.devices(grants.map { it.pairing }.toSet(), refresh)
+        if (action == "list_devices") {
+            return slice(pos, size, devices.map { it.pairing }, null) { i ->
+                val item = devices[i]
+                buildJsonObject {
+                    put("device_id", deviceRef(item.pairing)); put("name", item.name)
+                    put("status", if (item.online) "online" else "offline")
+                    put("checked_at", item.checkedAt)
+                }
+            }
+        }
+        val item = devices.singleOrNull() ?: stale()
+        val sources = grants.sortedBy { RemoteSource.find(it.adapter)?.ordinal }
+        return slice(pos, size, sources.map { it.adapter }, null) { i ->
+            val grant = sources[i]
+            val adapter = item.sources.singleOrNull(grant::matches)
+            val status = when {
+                !item.online -> "offline"
+                adapter == null -> "unknown"
+                adapter.status == RemoteDeviceStatus.CONNECTED -> "online"
+                adapter.status == RemoteDeviceStatus.CONNECTING -> "connecting"
+                else -> "offline"
+            }
+            buildJsonObject {
+                put("harness_id", grant.adapter); put("name", sourceName(grant.adapter).take(80))
+                put("origin", requireNotNull(RemoteSource.find(grant.adapter)).origin)
+                put("status", status); put("checked_at", item.checkedAt)
+                put("catalog_access", status == "online" && adapter?.capabilities?.history == true)
+            }
+        }
+    }
+
+    private fun slice(
+        pos: RemotePageRef, size: Int, keys: List<String>, next: String?, item: (Int) -> JsonObject,
+    ): JsonObject {
+        val signature = pos.checkPage(keys)
+        val end = minOf(pos.offset + size, keys.size)
+        return page((pos.offset until end).map(item), pos.advance(end, keys.size, signature, next))
+    }
+
+    private fun RemotePageRef.checkPage(keys: List<String>): String {
+        val actual = remoteKey(*keys.toTypedArray())
+        if (offset > keys.size || signature != null && signature != actual)
+            throw RemoteToolFailure("stale_cursor", "refresh")
+        return actual
+    }
+
+    private fun RemotePageRef.advance(end: Int, count: Int, sig: String, next: String?) = when {
+        end < count -> copy(offset = end, signature = sig)
+        next != null && next != nativeCursor -> RemotePageRef(query, next, 0, null)
+        next != null -> throw RemoteToolFailure("stale_cursor", "refresh")
+        else -> null
+    }
+
+    private fun describe(row: ToolSessionRow, live: VerifiedRemote) = buildJsonObject {
+        val target = row.target
+        val id = ref(target)
+        val turn = live.turn
+        val mode = live.mode?.takeIf { settings.send != RemotePolicy.DENY }
+        put("conversation_id", id); put("device_id", deviceRef(target.pairing)); put("harness_id", target.adapter)
+        put("title", (live.page.runtime?.title ?: row.title).take(160).ifBlank { null })
+        put("status", live.status)
+        put("read_messages", if (live.grant.history) settings.read.name.lowercase() else "deny")
+        put("send_message", if (mode != null) settings.send.name.lowercase() else "deny")
+        put("stop_turn", if (turn != null && live.grant.stop) settings.stop.name.lowercase() else "deny")
+        put("send_modes", JsonArray(listOfNotNull(mode?.let(::JsonPrimitive))))
+        put("active_turn_id", turn?.let { turnRef(id, it) })
+        put("state_id", mode?.let {
+            newRemoteRef("state").also { key -> refs.states.put(key, RemoteInputState(id, live.signature), 120) }
+        })
+    }
+
+    private suspend fun ask(row: ToolSessionRow, live: VerifiedRemote, action: String, detail: String) {
+        checkAccess()
+        when (settings.policy(action)) {
+            RemotePolicy.DENY -> denied()
+            RemotePolicy.ALLOW -> return
+            RemotePolicy.ASK -> {
+                val title = live.page.runtime?.title?.takeIf { it.isNotBlank() } ?: row.title
+                val consent = RemoteConsent(action, effect.conversationId, live.device.name,
+                    sourceName(row.target.adapter), title.take(160) + " · " + ref(row.target).takeLast(8), detail)
+                val allowed = withTimeoutOrNull(90_000) { confirm(consent) }
+                    ?: throw RemoteToolFailure("confirmation_expired")
+                if (!allowed) throw RemoteToolFailure("confirmation_denied")
+                checkAccess()
+            }
+        }
+    }
+
+    private suspend fun messages(row: ToolSessionRow, args: JsonObject): JsonObject {
+        val count = args.optional("limit")?.toInt() ?: 8
+        val pos = bookmark(remoteKey(owner, "read", ref(row.target)), args)
+        val first = directory.inspect(row.target, pos.nativeCursor)
+        if (!first.grant.history) denied()
+        ask(row, first, "read_messages", count.toString())
+        val live = if (settings.read == RemotePolicy.ASK) directory.inspect(row.target, pos.nativeCursor) else first
+        if (!live.grant.history || live.signature != first.signature) stale()
+        val batch = live.page
+        val visible = batch.nodes.filter { it.visibleInTimeline() && it.activity == null && it.compaction == null }
+            .associateBy { it.id }
+        val rows = batch.messages.asReversed().filter {
+            it.role in setOf("user", "assistant") && it.activity == null && it.phase != "commentary" && it.text.isNotBlank() &&
+                !it.error && (batch.nodes.isEmpty() || it.id in visible)
+        }
+        val sig = pos.checkPage(rows.map { remoteKey(it.id, visible[it.id]?.revision ?: it.text) })
+        val result = mutableListOf<JsonObject>()
+        var budget = 32 * 1024
+        for (message in rows.drop(pos.offset).take(count)) {
+            val end = message.text.offsetByCodePoints(0, minOf(4000, message.text.codePointCount(0, message.text.length)))
+            val item = buildJsonObject {
+                put("message_id", "msg_" + remoteKey(owner, ref(row.target), message.id))
+                put("role", message.role); put("text", message.text.substring(0, end))
+                put("truncated", end < message.text.length || message.textContinues || message.textOffset > 0)
+            }
+            budget -= item.toString().toByteArray().size
+            if (budget < 0) break
+            result += item
+        }
+        val next = pos.advance(pos.offset + result.size, rows.size, sig, batch.nextCursor)
+        return page(result.asReversed(), next, live.grant.historyMode != "complete")
+    }
+
+    private fun verifyMutation(target: RemoteTarget, live: VerifiedRemote, action: String, args: JsonObject, consume: Boolean) {
+        val id = ref(target)
+        if (action == "stop_turn" || args.optional("mode") == "steer") {
+            if (live.turn?.let { turnRef(id, it) } != args.string("turn_id"))
+                throw RemoteToolFailure("stale_turn", "refresh")
+        }
+        if (action == "stop_turn") {
+            if (!live.grant.stop) throw RemoteToolFailure("unsupported")
+        } else {
+            if (args.string("text").isBlank()) invalid()
+            if (live.mode != args.string("mode")) throw RemoteToolFailure("busy", "refresh")
+            if (refs.states.get(args.string("state_id"), consume) != RemoteInputState(id, live.signature)) stale()
+        }
+    }
+
+    private suspend fun mutate(row: ToolSessionRow, action: String, args: JsonObject): JsonObject {
+        val target = row.target
+        val first = directory.inspect(target)
+        verifyMutation(target, first, action, args, false)
+        val detail = if (action == "stop_turn") args.string("turn_id").takeLast(8)
+            else args.string("mode") + "\n" + args.string("text")
+        ask(row, first, action, detail)
+        return refs.mutations.withLock {
+            checkAccess()
+            val live = directory.inspect(target)
+            verifyMutation(target, live, action, args, true)
+            if (action == "stop_turn" && first.turn != live.turn) stale()
+            val op = RemoteOperation(owner, target, ref(target), action,
+                remoteKey(effect.runId, effect.effectId, action, ref(target), args.toString()),
+                live.turn, remoteKey(detail, live.turn.orEmpty()), created = System.currentTimeMillis())
+            checkAccess()
+            val admitted = receipts.record(op)
+            if (admitted.id != op.id) return@withLock receipt(admitted)
+            checkAccess()
+            currentCoroutineContext().ensureActive()
+            val response = submit(live, op, args)
+            val recorded = try { receipts.update(response) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { op }
+            receipt(recorded)
+        }
+    }
+
+    private suspend fun submit(live: VerifiedRemote, op: RemoteOperation, args: JsonObject): RemoteOperation = try {
+        withTimeoutOrNull(15_000) {
+            if (op.action == "stop_turn") {
+                live.client.stop(op.target.id, requireNotNull(op.turn))
+                op.copy(status = "stop_requested")
+            } else {
+                val result = live.client.sendReceipt(op.target.id, args.string("text"), op.clientId)
+                op.copy(status = if (result.state == "unconfirmed") "unknown" else "submitted",
+                    turn = result.turnId.takeIf { it.isNotBlank() && result.state != "submitted" } ?: op.turn)
+            }
+        } ?: op
+    } catch (e: CancellationException) { throw e }
+    catch (_: FiloInputException) { op.copy(status = "rejected") }
+    catch (e: FiloHttpException) {
+        if (e.status in setOf(400, 401, 403, 404, 409, 413, 415, 429)) op.copy(status = "rejected") else op
+    } catch (_: Exception) { op }
+
+    private suspend fun operation(id: String): JsonObject {
+        val saved = receipts.lookup(owner, id)
+        if (!saved.target.allowed(settings) || settings.policy(saved.action) == RemotePolicy.DENY) denied()
+        if (saved.status in setOf("rejected", "delivered", "finished", "stopped")) return receipt(saved)
+        val live = try { directory.inspect(saved.target) }
+        catch (e: CancellationException) { throw e }
+        catch (e: RemoteToolFailure) { if (e.code == "offline") return receipt(saved) else throw e }
+        catch (_: java.io.IOException) { return receipt(saved) }
+        return receipt(receipts.update(saved.observe(live.page)))
+    }
+
+    private fun receipt(operation: RemoteOperation) = buildJsonObject {
+        put("operation_id", operation.id); put("conversation_id", operation.conversation)
+        put("action", operation.action); put("status", operation.status)
+        put("turn_id", operation.turn?.let { turnRef(operation.conversation, it) })
+    }
+}
+
+private fun remoteState(status: String?) = when (status) {
+    "active", "running" -> "running"
+    "idle", "ready", "completed", "stopped", "failed", "interrupted" -> "idle"
+    "waiting_input", "compacting" -> status
+    else -> "unknown"
+}
+
+private val VerifiedRemote.turn get() = page.runtime?.takeIf { it.isRunning }?.activeTurnId?.takeIf(String::isNotBlank)
+private val VerifiedRemote.status get() = when {
+    page.runtime?.compacting == true -> "compacting"
+    page.runtime?.question != null -> "waiting_input"
+    page.runtime?.status == "notLoaded" && adapter.source?.usesCodexMessages == true && grant.idleSend -> "idle"
+    else -> remoteState(page.runtime?.status)
+}
+private val VerifiedRemote.mode get() = when {
+    status == "idle" && grant.idleSend && page.runtime?.activeTurnId == null -> "idle"
+    status == "running" && turn != null && grant.activeSend == "native-steer" -> "steer"
+    else -> null
+}
+
+private val VerifiedRemote.signature get() = remoteKey(
+    page.access?.binding.orEmpty(), status, turn.orEmpty(), page.runtime?.completedTurnId.orEmpty(),
+    page.nodes.lastOrNull { turn == null || it.role == "user" }?.let { remoteKey(it.id, it.revision) }.orEmpty(),
+    page.messages.lastOrNull { turn == null || it.role == "user" }?.id.orEmpty(),
+)

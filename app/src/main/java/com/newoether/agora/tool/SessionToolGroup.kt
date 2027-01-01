@@ -26,6 +26,7 @@ internal enum class SessionToolGroup(val id: String, val linked: Boolean = false
     AUTOMATION("automation"),
     ASK_USER("ask_user"),
     MCP("mcp"),
+    REMOTE("remote"),
     ;
 
     companion object {
@@ -53,6 +54,7 @@ internal enum class SessionToolGroup(val id: String, val linked: Boolean = false
             is AutomationToolProvider -> AUTOMATION
             is AskUserToolProvider -> ASK_USER
             is McpToolProvider -> MCP
+            is com.newoether.agora.remote.tools.RemoteToolProvider -> REMOTE
             else -> null
         }
     }
@@ -74,4 +76,5 @@ internal fun SessionToolGroup.featureEnabled(
     SessionToolGroup.AUTOMATION -> context.actions.automationToolsEnabled
     SessionToolGroup.ASK_USER -> context.actions.ask.askUserEnabled
     SessionToolGroup.MCP -> context.actions.mcpToolsEnabled
+    SessionToolGroup.REMOTE -> context.actions.remoteRevision != null
 }

@@ -399,7 +399,7 @@ internal class MessageGenerationController(
         composer: ConversationComposerSnapshot,
         origin: ChatClient,
     ): ForegroundSendAdmission? =
-        requestBuilder.prepareForegroundSend(target, composer, application, origin::showSnackbar)
+        requestBuilder.prepareForegroundSend(target, composer, application, origin::showSnackbar, origin is PhoneChatClient)
 
     internal suspend fun sendMessage(
         admission: ForegroundSendAdmission,

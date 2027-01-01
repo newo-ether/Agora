@@ -1,0 +1,37 @@
+<resources>
+    <string name="remote_tools_desc">选择模型能访问的远程对话和操作</string>
+    <string name="remote_tools_enable">启用 Remote 工具</string>
+    <string name="remote_tools_access">访问范围</string>
+    <string name="remote_tools_permissions">操作权限</string>
+    <string name="remote_tools_read">读取消息</string>
+    <string name="remote_tools_read_desc">将可见的用户和助手正文提供给当前模型</string>
+    <string name="remote_tools_send">发送消息</string>
+    <string name="remote_tools_send_desc">向已有对话发送文本，可能触发远端操作</string>
+    <string name="remote_tools_stop">停止生成</string>
+    <string name="remote_tools_stop_desc">停止指定轮次，包括从电脑上发起的任务</string>
+    <string name="remote_tools_deny">关闭</string>
+    <string name="remote_tools_ask">每次询问</string>
+    <string name="remote_tools_allow">允许</string>
+    <string name="remote_tools_chosen">已选择 %1$d 个 Harness</string>
+    <string name="remote_tools_count">%1$d 个对话</string>
+    <string name="remote_tools_none">未授权</string>
+    <string name="remote_tools_all">所有对话</string>
+    <string name="remote_tools_all_desc">包含此 Harness 以后新建的对话</string>
+    <string name="remote_tools_warning">模型可查看授权的设备、Harness、对话标题和状态。读取正文需要单独授权。</string>
+    <string name="remote_tools_unattended">以下权限无需逐次确认</string>
+    <string name="remote_tools_clear">清除全部授权</string>
+    <string name="remote_tools_clear_desc">保留配对设备、对话和正在运行的任务</string>
+    <string name="remote_tools_grant">允许访问吗？</string>
+    <string name="remote_tools_remove">撤销授权</string>
+    <string name="remote_tools_remove_desc">移除此 Harness 的访问权限，保留对话</string>
+    <string name="remote_tools_filter">筛选已加载的标题</string>
+    <string name="remote_tools_failed">无法刷新 Remote，请检查连接后重试。</string>
+    <string name="remote_tools_unsupported">连接并验证此 Harness 后才能授权</string>
+    <string name="remote_tools_read_prompt">允许当前模型读取最多 %1$s 条消息吗？</string>
+    <string name="remote_tools_stop_prompt">停止远端轮次 %1$s 吗？</string>
+    <string name="remote_tools_send_prompt">发送这条消息吗？这可能触发远端设备执行操作。</string>
+    <string name="remote_tools_browse">远程对话</string>
+    <string name="remote_tools_save_failed">无法保存 Remote 授权，请重试。</string>
+    <string name="remote_tools_search">查找 Remote 工具</string>
+    <string name="remote_tools_call">使用 Remote 工具</string>
+</resources>

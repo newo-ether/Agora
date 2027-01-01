@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 
 /** Uses the ordinary tool executor; Room fences mutations to the authorized live Run/pass. */
-class TodoToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.todo) {
+class TodoToolProvider(private val conversations: ConversationRepository) : ScopedToolProvider<PlanToolAccess>(ToolProjection.plan(goal = false)) {
     override fun handles(name: String) = BuiltInToolNames.canonical(name) in setOf("todo_read", "todo_update")
 
     override fun definitions(ctx: PlanToolAccess): List<ToolDefinition> {
