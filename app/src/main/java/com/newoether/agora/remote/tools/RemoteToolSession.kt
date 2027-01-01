@@ -62,22 +62,21 @@ internal class RemoteToolSession(
         val selected = settings.deviceKeys.filterTo(mutableSetOf()) { device.isEmpty() || deviceRef(it) == device }
         if (selected.isEmpty()) denied()
         if (action == "list_conversations") {
-            val batch = directory.sessions(selected.singleOrNull() ?: denied(), source, pos.nativeCursor)
-            val rows = batch.rows.filter {
-                it.title.contains(filter, true) || it.agentName?.contains(filter, true) == true
+            val pairing = selected.singleOrNull() ?: denied()
+            if (filter.isNotEmpty()) {
+                val result = pos.collectFiltered(size, 16, load = { cursor ->
+                    checkAccess()
+                    val batch = directory.sessions(pairing, source, cursor)
+                    checkAccess()
+                    val rows = batch.rows.filter {
+                        it.title.contains(filter, true) || it.agentName?.contains(filter, true) == true
+                    }
+                    FilteredBatch(rows, batch.next, batch.scope)
+                }, identity = { ref(it.target) }, project = ::conversationItem)
+                return page(result.items, result.next, scanLimited = result.limited)
             }
-            return slice(pos, size, rows.map { ref(it.target) }, batch.next) { i ->
-                val row = rows[i]
-                val id = ref(row.target)
-                refs.conversations.put(id, row)
-                buildJsonObject {
-                    put("conversation_id", id)
-                    put("title", row.displayTitle().ifBlank { null })
-                    row.agentName?.let { put("agent_name", it) }
-                    put("updated_at", row.updated.takeIf { it in 1..253402300799L }?.let { Instant.ofEpochSecond(it).toString() })
-                    put("status", remoteState(row.status))
-                }
-            }
+            val batch = directory.sessions(pairing, source, pos.nativeCursor)
+            return slice(pos, size, batch.rows.map { ref(it.target) }, batch.next) { conversationItem(batch.rows[it]) }
         }
         val devices = directory.devices(selected, refresh)
         if (action == "list_devices") {
@@ -107,6 +106,18 @@ internal class RemoteToolSession(
                 put("status", status); put("checked_at", item.checkedAt)
                 put("catalog_access", status == "online" && adapter.capabilities.history)
             }
+        }
+    }
+
+    private fun conversationItem(row: ToolSessionRow): JsonObject {
+        val id = ref(row.target)
+        refs.conversations.put(id, row)
+        return buildJsonObject {
+            put("conversation_id", id)
+            put("title", row.displayTitle().ifBlank { null })
+            row.agentName?.let { put("agent_name", it) }
+            put("updated_at", row.updated.takeIf { it in 1..253402300799L }?.let { Instant.ofEpochSecond(it).toString() })
+            put("status", remoteState(row.status))
         }
     }
 

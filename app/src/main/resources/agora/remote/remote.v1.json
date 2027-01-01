@@ -376,7 +376,7 @@
     },
     {
       "name": "list_conversations",
-      "description": "List conversations on one verified harness. Search titles and subagent names. Follow next_cursor even if a page is empty.",
+      "description": "List conversations on one verified harness. Filter titles and subagent names across up to 16 pages. Follow next_cursor until null, including when scan_limited is true.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -506,6 +506,10 @@
               }
             ],
             "description": "Pass this cursor to request the next page. Null ends this listing."
+          },
+          "scan_limited": {
+            "type": "boolean",
+            "description": "The scan budget was reached with more history to inspect. Resume using next_cursor."
           }
         },
         "required": [

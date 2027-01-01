@@ -32,7 +32,7 @@ internal data class ToolSessionRow(
     fun displayTitle(runtime: RemoteRuntime? = null): String =
         agentName ?: runtime?.title?.takeUnless { it.isBlank() || it == target.id }?.take(160) ?: title
 }
-internal data class SessionSlice(val rows: List<ToolSessionRow>, val next: String?)
+internal data class SessionSlice(val rows: List<ToolSessionRow>, val next: String?, val scope: String)
 internal data class VerifiedRemote(
     val device: ToolDevice,
     val adapter: RemoteAdapter,
@@ -100,7 +100,7 @@ internal class RemoteToolDirectory(
                 page.statuses.firstOrNull { it.id == row.id }?.status ?: row.status,
                 row.agentName?.takeIf { row.parentId != null && it.isNotBlank() }?.take(160))
         }
-        return SessionSlice(rows.distinctBy { it.target.canonical }, page.nextCursor)
+        return SessionSlice(rows.distinctBy { it.target.canonical }, page.nextCursor, scope)
     }
 
     suspend fun inspect(

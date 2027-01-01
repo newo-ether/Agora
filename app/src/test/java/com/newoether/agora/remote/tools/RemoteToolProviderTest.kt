@@ -143,6 +143,25 @@ class RemoteToolProviderTest {
         assertTrue(prompts.all { it.title.startsWith("Hubble · ") })
     }
 
+    @Test fun titleQueryFillsAcrossSparseCatalogPagesAndBindsTheFilter() = runTest {
+        start(backgroundScope)
+        search()
+        val device = call("list_devices").singleRow().string("device_id")
+        val route = """"device_id":"$device","harness_id":"${source.id}""""
+        coEvery { client.sessions(any()) } answers {
+            val n = firstArg<String?>()?.toInt() ?: 0
+            RemoteSessionPage(listOf(row.copy(title = if (n in setOf(7, 9)) "Match$n" else "other",
+                id = "row$n", access = access.copy(canonicalSessionRef = "c$n"))), if (n < 9) (n+1).toString() else null)
+        }
+        val first = call("list_conversations", """$route,"query":"match","limit":1""")
+        assertEquals("Match7", first.singleRow().string("title"))
+        val more = """$route,"cursor":"${first.string("next_cursor")}""""
+        call("list_conversations", """$more,"query":"other"""", "stale_cursor")
+        val last = call("list_conversations", """$more,"query":"match"""")
+        assertEquals("Match9", last.singleRow().string("title"))
+        assertEquals(JsonNull, last["next_cursor"])
+    }
+
     @Test fun blankRuntimeTitleRetainsOrdinaryListingWithoutExposingNativeId() = runTest {
         start(backgroundScope)
         browse()

@@ -79,7 +79,7 @@ the verified reference is available. Do not persist names in receipts, fetch
 unverified children or expose native IDs. Only opaque handles select a target.
 
 Directory limits default to 20, maximum 50. Bind cursors to caller, parents, filter,
-scope and operation. An empty filtered page may have a next_cursor. Null ends that
+scope and operation. Title and agent queries fill across up to 16 catalog pages, using the same scan_limited and opaque resume rules as body reads. An empty filtered page may have a next_cursor. Null ends that
 window. Preserve bounded history indications. Unknown status is never idle.
 
 For example search with `{"query":""}`, call `{"name":"list_devices","arguments":{}}`,
