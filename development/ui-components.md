@@ -54,6 +54,7 @@ Private examples illustrate a reference layout and stay in their original page.
 | `interaction` | `SettingsInteractionPage` | Ask User switch and independent `InteractionTimeoutSlider` |
 | `proxy` | `SettingsProxyPage` | `PillTabSwitcher`, `ProxyLabeledField`, masked credentials |
 | `webui` | `SettingsWebUiPage` | Native server settings, port field, HTTPS group and password dialog |
+| `remote` | `SettingsRemotePage` | [Remote tools](remote-tools.md) use the grouped switch, per-device scope picker, policy choices and single-use confirmations. |
 | `sync` | `PeerSyncPage` | `PairedDesktopRow`, pairing scanner and `LibrarySettings` |
 | `memory` | `SettingsMemoryPage` | Collection rows with add, overflow and progress states |
 | `skills` | `SettingsSkillsPage` | Document picker, add sheet and item menus |

@@ -75,6 +75,10 @@ layout, states, density, or interaction design has been approved.
   relay-owned caching, negotiate relay policy, add block-level breakpoints, or retry with altered
   cache parameters. Provider settings must reach every applicable request caller.
 
+## Remote tool settings
+
+Follow [Remote tools](remote-tools.md) for device scope, confirmation and defaults.
+
 ## Notifications
 
 Notifications follows Title Generation in the Responses group. It uses the common collapsing scaffold and grouped switch rows on

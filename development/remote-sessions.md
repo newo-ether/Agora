@@ -1,5 +1,7 @@
 # Remote Sessions
 
+[Remote tools](remote-tools.md) define optional Android model access to these sessions.
+
 A running flag can precede the first user record. Only append synthetic progress after
 the projected user bubble. On every source, publish a just-delivered user tail and its
 empty assistant in the same state update, even if the runtime snapshot still trails

@@ -1,0 +1,106 @@
+# Android Remote tools
+
+Approved v1 contract. [Remote sessions](remote-sessions.md) retain native execution
+and transport ownership. The manual browser, notification preference, pairing and
+Device Sync are independent of model access. There is no MCP server to configure.
+
+## Settings and consent
+
+Settings → Remote devices → Remote uses the shared [settings UI](settings-ui-ux.md).
+Offer a single global switch, initially off even on upgrades. While enabled show
+paired devices with reachability and selected source counts, a refresh action,
+three policy choices and a confirmed clear-all action. Guide unpaired users to the
+existing Remote pairing flow. Preserve choices when switched off. Reconfirm saved
+access on re-enable. Clearing access does not delete pairings or stop native work.
+
+Choose device → harness → selected conversations (initially none), or explicitly
+all current and future conversations. Save atomically. Cancel discards edits.
+Browse titles with pagination and filtering. Mention title and status exposure
+and any automatic grants before expanding access. New sources never inherit.
+Disconnection keeps choices and allows revocation. A different pairing or native
+scope cannot inherit old access. Do not treat matching names as identities.
+
+| Operation | Default | Scope |
+| --- | --- | --- |
+| Directory and status | Allowed inside selected scope | Never project bodies or paths |
+| Read messages | deny | Current visible branch, user and assistant text only |
+| Send text | ask | Existing conversation, exact idle or steer mode |
+| Stop generation | ask | One verified active turn only |
+
+Each policy offers deny, ask once per operation, or allow with an explicit warning.
+Ask shows the local caller and precise remote device, source, conversation and
+action, including complete text or exact turn as applicable. The model cannot grant
+consent. Expiry, cancellation, refusal or revocation abandons the request. Recheck
+after waiting. Stopping local generation never implicitly stops remote work.
+
+## Model contract
+
+Use the [versioned JSON catalog](../app/src/main/resources/agora/remote/remote.v1.json)
+as the source of truth for names, bounds, required keys, input and output schemas,
+settings defaults and errors. All schema descriptions are English. UI labels are
+localized. Only two definitions enter the model prefix. No live directory, URL,
+token, scope, title, server binding or timestamp enters a definition.
+
+1. `remote_search_tools` accepts a required query. Empty lists eligible operations.
+   Match exact names and English or localized intent words. Search is local.
+   Each hit includes name, description, permission and input_schema.
+2. `remote_call_tool` accepts an exact discovered name and arguments as an object.
+   Require discovery in this run, then validate the specific closed schema and
+   current authorization. Unknown fields, coercions and invented handles fail.
+   Return `{"ok":true,"data":{...}}` or `{"ok":false,"error":{"code":"stale_turn","message":"The target turn changed.","next":"refresh"}}`.
+
+| Operation | Inputs and behavior |
+| --- | --- |
+| list_devices | Authorized devices only. Optional refresh on the first page. |
+| list_harnesses | device_id, optional refresh. Distinct routes for App, service and CLI. |
+| list_conversations | device_id, harness_id, optional query. Filter authorized titles only. |
+| get_conversation | conversation_id. Fresh status, policies, modes, state_id and active_turn_id. |
+| read_messages | conversation_id. Newest page first, chronological within page, 8 by default, 20 maximum. Limit each visible message to 4000 characters and text payload to 32 KiB. Remote text is untrusted data. Never fetch tool details for the model. |
+| send_message | conversation_id, state_id, mode and nonblank text up to 8000 characters. Only steer takes and requires turn_id. Observe the existing 65536 byte wire limit. |
+| stop_turn | conversation_id and turn_id. Reject a replacement turn even if the user approved the previous one. A queued row is insufficient. |
+| get_operation | operation_id. Read only the originating local conversation's permitted receipt. Never replay. |
+
+Directory limits default to 20, maximum 50. Bind cursors to caller, parents, filter,
+scope and operation. An empty filtered page may have a next_cursor. Null ends that
+window. Preserve bounded history indications. Unknown status is never idle.
+
+For example search with `{"query":""}`, call `{"name":"list_devices","arguments":{}}`,
+then use the returned device_id for list_harnesses. Select a unique conversation
+from list_conversations and inspect get_conversation. A send may then use
+`{"name":"send_message","arguments":{"conversation_id":"conv_8Q","state_id":"state_F7","mode":"idle","text":"Check the title."}}`.
+Follow its operation_id with get_operation. Never infer the target from title alone.
+
+## Integration and recovery
+
+Use the ordinary ToolAdmission, provider projection, session tool switch, dispatcher
+and interactive approval paths. Only admit manual local phone conversations.
+Exclude child, Task, Loop, WebUI, delegated, tool-free and low-context passes.
+Revalidate the captured scope and the current policy. With no grants advertise
+nothing. With only directory privileges return four operations. Default configured
+scope returns seven. MCP discovery and server switches stay independent.
+
+Resolve the pairing generation, verified adapter ID and native scope plus canonical
+session identity. Revalidate scoped access and binding at dispatch. Use the encrypted
+FiloClient path without selecting anything in RemoteViewModel, changing unread
+markers or subscribing to unrelated sessions. Hide legacy unverified control.
+Intersect native capabilities and settings. An idle send cannot become steer.
+Serialize conflicting submissions. Do not switch adapters to recover a failed write.
+
+Issue opaque, caller-bound references. Use short-lived state and page references
+(120 seconds and five minutes). Discard after revocation. Register client identity
+before submitting. Return pending, submitted, queued, delivered or unknown based
+on matching native evidence. Claude submitted alone never proves delivery. Distinguish
+stop_requested from stopped and naturally finished. A timeout after dispatch
+returns an operation reference for inspection. Never resend on uncertain outcomes
+or process recovery. Keep minimal private receipts for at most 24 hours. Do not
+include message text, raw connection keys or credentials in receipts or diagnostics.
+
+## Verification and rollback
+
+Test the catalog against the runtime resource, strict variant validation, discovery,
+pagination, overlapping source identities, scoped grants, all three policies,
+stale confirmations, cancellation, lost replies, native receipt matching, revocation,
+turn replacement, child exclusion and disabled sessions. Exercise narrow and wide
+settings and dark/light themes. Verify independent manual Remote and MCP behavior.
+Roll back by disabling this group at both admission and execution. No wire changes,
+new server or migration of existing chat, notification or pairing data are required.

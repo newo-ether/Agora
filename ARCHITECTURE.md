@@ -473,6 +473,8 @@ a cloud engine explicitly reports that a fragment cannot be synthesized.
 
 GenerationRequestBuilder assembles input from the captured admission snapshot.
 ToolAdmission scopes capabilities for a conversation, child or tool-free pass.
+[Remote tools](development/remote-tools.md) add scoped discovery and dispatch for
+manual Android chats. Filo owns the remote turn. Tool access never drives the browser.
 Keep configuration, tool access and live execution resources separate. A new
 tool receives only its named inputs. See [tool inputs](development/generation-tool-inputs.md).
 
