@@ -22,9 +22,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.newoether.agora.R
@@ -34,6 +36,19 @@ import com.newoether.agora.ui.theme.WithChatFontSize
 import com.newoether.agora.ui.theme.currentChatFontDensity
 import com.newoether.agora.util.noOpBringIntoView
 import kotlin.math.ceil
+
+internal fun composerViewportConstraints(parent: Constraints, draftHeight: Int, windowHeight: Int): Constraints {
+    // Infinity is a sentinel. Subtracting the reserved line from it produces
+    // a finite height too large to pack, and a scrollable needs a finite viewport.
+    val height = if (parent.hasBoundedHeight) parent.maxHeight else windowHeight.coerceAtLeast(0)
+    val available = (height - draftHeight.coerceAtLeast(0)).coerceAtLeast(0)
+    return Constraints.fitPrioritizingWidth(
+        minWidth = parent.minWidth,
+        maxWidth = parent.maxWidth,
+        minHeight = parent.minHeight.coerceAtMost(available),
+        maxHeight = available,
+    )
+}
 
 /** Shared composer drawing; callers own drafts, attachment work and submission. */
 @Composable
@@ -61,6 +76,7 @@ internal fun ChatComposerLayout(
     val composerOcclusionColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
     val composerOcclusionShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     val chatDensity = currentChatFontDensity()
+    val window = LocalWindowInfo.current
     val inputStyle = ChatType.input
     val draftTopPadding = COMPOSER_TEXT_TOP_INSET - COMPOSER_HOST_TOP_PADDING
     val draftBottomPadding = COMPOSER_TEXT_CONTROLS_GAP - CONTROLS_ROW_TOP_PADDING
@@ -95,9 +111,9 @@ internal fun ChatComposerLayout(
                                 lineHeight + draftTopPadding.roundToPx() + draftBottomPadding.roundToPx(),
                                 COMPOSER_EXPAND_BUTTON_SIZE.roundToPx(),
                             )
-                            val viewport = measurable.measure(constraints.copy(
-                                maxHeight = (constraints.maxHeight - draftHeight).coerceAtLeast(0),
-                            ))
+                            val viewport = measurable.measure(
+                                composerViewportConstraints(constraints, draftHeight, window.containerSize.height),
+                            )
                             layout(viewport.width, viewport.height) { viewport.placeRelative(0, 0) }
                         }
                         .verticalScroll(rememberScrollState()),
