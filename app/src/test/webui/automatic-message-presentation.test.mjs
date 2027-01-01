@@ -1,3 +1,4 @@
+import { browserStringsSource } from "./browser-strings.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -61,7 +62,7 @@ function harness(name = "UserBubble", language = "en-US") {
     sync: { rowCommand(...args) { commands.push(args); return true; }, notify() {} },
   });
   for (const file of ["icons.js", "i18n.js", "message-actions.js", "message-collapse.js", "message-user.js"]) {
-    vm.runInContext(prepare(source(file)), context, { filename: file });
+    vm.runInContext(prepare(file === "i18n.js" ? browserStringsSource() : source(file)), context, { filename: file });
   }
   function render(nextProps = props) {
     props = nextProps;

@@ -1,312 +1,52 @@
-// Chrome strings. They follow the browser; message cards use the phone's strings from the sync.
-const TEXT = {
-  en: {
-    deliveryHint: "Long-press or right-click for Send As",
-    delivery: "Send As", linkMode: "Sandbox Link", reviewMode: "Review",
-    embed: { image: "Embed Image", pdf: "Embed Pages", video: "Embed Frames", file: "Embed Text" },
-    linkScope: {
-      original: "The model receives a file path and can open the original in the sandbox.",
-      pdf: "Tools can read the entire PDF, including pages you did not select.",
-      video: "Tools can access the full video, including its audio.",
-    },
-    embedScope: {
-      image: n => `The model sees the image directly (about ${n} tokens).`,
-      pdf: n => `The model sees only the selected pages as images (about ${n} tokens).`,
-      video: n => `The model sees still frames without audio (about ${n} tokens).`,
-      file: "The model receives the extracted text directly.",
-    },
-    linkBlocked: "Link unavailable. Restore sandbox access, change how the attachment is sent or remove it.",
-    visionRequired: "This model needs vision support. Add a vision projector or switch models.",
-    resolveMode: "Check the attachment mode, model and sandbox access, or remove the attachment.",
-    silentFrames: "Frames do not include audio.", applyMode: "Apply",
-    title: "Agora",
-    signInTitle: "Sign In",
-    signInHint: "Enter the WebUI password set in the Agora app.",
-    show: "Show",
-    hide: "Hide",
-    password: "Password",
-    signIn: "Sign In",
-    signingIn: "Signing in…",
-    signOut: "Sign Out",
-    // The app's own strings (values/strings.xml), so the chat frame reads like the app.
-    menu: "Menu",
-    options: "Options",
-    conversations: "Conversations",
-    pinned: "Pinned", pin: "Pin", unpin: "Unpin", loading: "Loading",
-    rename: "Rename", renameChat: "Rename Chat", generateTitle: "Generate Title",
-    deleteChat: "Delete Chat?", toolStateFailed: "Failed",
-    deleteChatConfirm: "Permanently delete this conversation on this device only? This action cannot be undone.",
-    trashChat: "Move to Shared Trash?", moveToTrash: "Move to Trash",
-    trashChatConfirm: "Move this conversation to Shared Trash on both devices ({devices})? You can restore it for 30 days.",
-    searchHint: "Search conversations...", clearSearch: "Clear search",
-    searchNoResults: "No results", searchFailed: "Search failed", searchRoleUser: "User", searchRoleModel: "Model",
-    remote: "Remote",
-    newChat: "New Chat", syncChat: "Sync Chat", localChat: "On this device", reviewSync: "Review sync",
-    stopSync: "Stop Syncing", syncDetails: "Sync Details", syncConfirmed: value => `Last confirmed: ${value}`,
-    chatSyncFailed: "Could not update sharing. Check that the chat has finished and all files are available.",
-    syncStatus: { offline: "Offline", synced: "Synced", syncing: "Syncing", paused: "Sync paused", blocked: "Sync blocked", pending: "Sync pending" },
-    // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
-    welcome: "Agora WebUI",
-    settings: "Settings",
-    conversationSearch: "Search",
-    conversationSearchHint: "Search…",
-    systemPrompt: "System Prompt",
-    context: "Context",
-    contextUsage: (used, budget) => `~${used} / ${budget} tokens`,
-    contextPartSystem: "System prompt", contextPartTools: "Tools", contextPartMessages: "Messages",
-    contextPartFree: "Free", contextPartReserved: "Reserved",
-    noSystemPrompt: "No system prompt", globalDefault: title => `Global Default (${title})`,
-    askAgora: "Ask Agora anything...",
-    readFullMessage: "Read Full Message",
-    expand: "Expand",
-    collapse: "Collapse",
-    addAttachment: "Add Attachment",
-    selectModel: "Select Model",
-    noModel: "No model selected",
-    noModels: "No models added",
-    remove: "Remove",
-    attachments: "Attachments", attachmentUnavailable: "Attachment unavailable",
-    camera: "Camera", photos: "Photos", videos: "Videos", files: "Files", retry: "Retry",
-    close: "Close", previous: "Previous image", next: "Next image",
-    previousBranch: "Previous Branch", nextBranch: "Next Branch",
-    scrollToBottom: "Scroll to Bottom",
-    searchPrevious: "Previous match", searchNext: "Next match",
-    fileTooLarge: "File too large (max 100 MiB)", fileLoadFailed: "Failed to load file",
-    pdfTitle: "Select PDF Pages", pdfSubtitle: n => `${n} pages - select pages to include`,
-    pagesSelected: n => `${n} selected`, selectAll: "Select All", deselectAll: "Deselect All",
-    renderingPages: (done, total) => `Rendering page ${done} of ${total}...`, page: n => `Page ${n}`, sendPages: n => `Send ${n} pages`,
-    videoTitle: "Video Frame Extraction", duration: value => `Duration: ${value}`,
-    byFrameCount: "By Frame Count", byInterval: "By Interval", frames: n => `Frames: ${n}`,
-    interval: n => `Interval: ${n}s`, betweenFrames: value => `~${value} between frames`, extractFrames: n => `Extract ${n} frames`,
-    tools: "Tools",
-    sessionToolsHeader: (enabled, total, tokens) => `${enabled} / ${total} (${tokens} tokens)`,
-    sessionToolsGroupMeta: (tools, tokens) => `${tools} tools (${tokens} tokens)`,
-    sessionToolsTokens: n => `${n} tokens`,
-    sessionToolsOffSwitch: "Off for this session",
-    sessionToolsOffLowContext: "Not sent in Low Context Mode",
-    sessionToolsOffEmpty: "No tools available",
-    sessionToolsFailed: "Could not read the tool list",
-    sessionToolsGroups: {
-      memory: "Memory", skills: "Skills", past_conversations: "Conversation Search",
-      web: "Web Search", terminal: "Shell", image: "Image Generation", todo: "Plan",
-      phone: "Phone Use", subagent: "Subagents", automation: "Automation",
-      ask_user: "Interaction", mcp: "MCP",
-    },
-    advancedTitle: "Advanced Settings", reset: "Reset", save: "Save", unspecified: "Not specified",
-    htmlLoading: "Loading HTML preview…",
-    htmlPreview: "Preview", htmlSource: "Source", htmlRun: "Run", htmlSave: "Save HTML",
-    htmlReload: "Reload", htmlFullscreen: "Full Screen",
-    htmlUnsupported: "HTML preview failed to load. Use Source / Save HTML.",
-    parameters: { contextWindow: "Context Window", temperature: "Temperature", maxTokens: "Max Output Tokens", topP: "Top P", frequencyPenalty: "Frequency Penalty", presencePenalty: "Presence Penalty" },
-    compactTitle: "Compact context", compactModel: "Compact Model", compactPrompt: "Compact Prompt", compactRetain: "Recent Messages to Keep",
-  compactModelPreserved: "Uses the conversation model while Preserve Context is on",
-    compactModelError: "Select an available model", compactPromptError: "Prompt cannot be empty", compactRetainError: "Enter a valid retained message count",
-    thinking: "Thinking", on: "On", off: "Off", lowContext: "Low Context Mode", codeExecution: "Code Execution", googleSearch: "Google Search",
-    deepSeekSearch: "DeepSeek Search", openAiSearch: "OpenAI Search", webSearch: "Web Search", shell: "Shell", compact: "Context Compact", advanced: "Advanced",
-    thinkingEffort: "Thinking Effort", effortDescription: "Controls how thoroughly the model reasons before answering",
-    useBudget: "Use Thinking Budget", budget: "Budget (tokens)", hideAdvanced: "Hide advanced", tokens: n => `${n} tokens`,
-    budgetNote: "Thinking budget uses hidden output tokens before the visible answer. Higher values can improve hard tasks but may be slower and more expensive.",
-    efforts: { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "xHigh", max: "Max", persistent: "Persistent (24h)" },
-    serviceTier: "Service Tier", tierDescription: "Controls latency and processing priority for OpenAI-protocol requests.",
-    tiers: { auto: "Auto", default: "Default", flex: "Flex", fast: "Fast", ultrafast: "Ultra Fast" },
-    send: "Send",
-    subagentStatuses: { running: "Running", completed: "Completed", failed: "Failed", stopped: "Stopped", idle: "Idle" },
-    sourceSubagent: "Subagent", subagentsCount: count => `${count} Subagents`,
-    subagentsRunningCount: count => `${count} Running`, backToParent: "Back to parent conversation",
-    goalTitle: "Goal", goalStatuses: { active: "In progress", complete: "Completed", paused: "Paused", blocked: "Blocked" },
-    todoTitle: "Todo", todoProgress: (done, total) => `${done} / ${total}`,
-    todoStatuses: { pending: "Pending", in_progress: "In progress", completed: "Completed" },
-    interactionTitle: "Ask User", interactionApproval: "Approval", answerHint: "Your answer...", customAnswer: "Answer in your own words", skip: "Skip", questionBack: "Back", questionNext: "Next",
-    shellTrust: "Always allow this server", allow: "Allow once", deny: "Deny",
-    stop: "Stop",
-    cancel: "Cancel",
-    sendUnconfirmed: "Connection lost. Check the conversation before sending again.",
-    forkConversation: "Fork Conversation", forkConversationTitle: "Fork Conversation?",
-    fork: "Fork", forkConfirm: "Create a copy of this conversation. The current conversation stays unchanged.",
-    download: "Download", copied: "Copied", copyFailed: "Could not copy. Select the text to copy it.",
-    share: "Share",
-    unreadGeneration: "Unread generated response",
-    copy: "Copy",
-    replaceAll: "Replace all",
-    // Message row actions, message info, the source label and the compact pill. Each value is the
-    // app's own string (values/*.xml); the phone keeps its formatting, including "—" for no figure.
-    edit: "Edit", selectText: "Select Text", info: "Info", messageInfo: "Message Info",
-    delete: "Delete", deleteMessageTitle: "Delete Message?",
-    deleteMessageConfirm: "This message and all follow-up replies will be permanently removed.",
-    deleteSharedBranchConfirm: "Delete this message and its replies on both devices ({devices})? This branch will not go to Shared Trash.",
-    deleteConversationTitle: "Delete Conversation?",
-    deleteConversationFromMessageConfirm: "Deleting this message will remove the entire conversation. This action cannot be undone.",
-    sourceTask: "Task", sourceLoop: "Loop", sourceAskUser: "Ask User", sourceUnanswered: "Unanswered",
-    compactRunning: "Compacting context…", compactDone: "Context Compact", compactStreaming: "Context compacting…",
-    compactError: "Compact error", compactStopped: "Compact stopped", generationStopped: "Generation stopped",
-  recompact: "Recompact",
-  deleteCompactTitle: "Delete compact message?",
-  deleteCompactConfirm: "Only this compact message will be deleted.",
-    forkFromHere: "Fork from here?", noFigure: "—",
-    // The phone leaves this icon unnamed; a browser control still needs a name, so this one is the
-    // browser's own and the only string here that has no entry in values/strings.xml.
-    regenerate: "Regenerate",
-    timeWithLabel: value => `Time: ${value}`, modelWithLabel: value => `Model: ${value}`,
-    inputWithLabel: value => `Input: ${value}`, outputWithLabel: value => `Output: ${value}`,
-    tokenCount: n => `${n} tokens`, tokenCountWithCached: (n, cached) => `${n} tokens (${cached} cached)`,
-    speedWithLabel: value => `Average generation speed: ${value}`, unknown: "Unknown",
-    wrongPassword: (left) => `Wrong password. ${left} attempts left before a 5-minute lock.`,
-    locked: (seconds) => `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`,
-    notConfigured: "No WebUI password is set in the app.",
-    failed: "Could not reach Agora. Check that the phone is on the same network.",
-  },
-  zh: {
-    deliveryHint: "长按或右键修改发送方式",
-    delivery: "发送方式", linkMode: "沙箱链接", reviewMode: "待处理",
-    embed: { image: "内嵌图片", pdf: "内嵌页面", video: "内嵌视频帧", file: "内嵌文本" },
-    linkScope: {
-      original: "模型收到文件路径，可通过沙箱打开原文件。",
-      pdf: "工具可读取整份 PDF，包括未选中的页面。",
-      video: "工具可读取完整视频，包括音频。",
-    },
-    embedScope: {
-      image: n => `模型直接看到这张图片，预计占用 ${n} 个 token。`,
-      pdf: n => `模型只会看到所选页面的图片，预计占用 ${n} 个 token。`,
-      video: n => `模型只会看到抽取的画面，不含音频，预计占用 ${n} 个 token。`,
-      file: "模型直接收到从文件中提取的文本。",
-    },
-    linkBlocked: "链接不可用。请恢复沙箱访问、更改发送方式或移除附件。",
-    visionRequired: "当前模型需要视觉支持。请添加视觉组件或切换模型。",
-    resolveMode: "请检查发送方式、模型和沙箱访问权限，或移除附件。",
-    silentFrames: "视频帧不包含声音。", applyMode: "应用",
-    title: "Agora",
-    pinned: "置顶", pin: "置顶", unpin: "取消置顶", loading: "加载中",
-    rename: "重命名", renameChat: "重命名对话", generateTitle: "生成标题",
-    deleteChat: "删除对话", toolStateFailed: "调用失败",
-    deleteChatConfirm: "仅在本机永久删除此对话？此操作无法撤销。",
-    trashChat: "移至共享回收站？", moveToTrash: "移至回收站",
-    trashChatConfirm: "将两台设备（{devices}）上的此对话移至共享回收站？30 天内可以恢复。",
-    signInTitle: "登录",
-    signInHint: "输入在 Agora App 里设置的 WebUI 密码。",
-    show: "显示",
-    hide: "隐藏",
-    password: "密码",
-    signIn: "登录",
-    signingIn: "正在登录…",
-    signOut: "退出登录",
-    menu: "菜单",
-    options: "选项",
-    conversations: "对话",
-    searchHint: "搜索对话...", clearSearch: "清除搜索",
-    searchNoResults: "无搜索结果", searchFailed: "搜索失败", searchRoleUser: "用户", searchRoleModel: "模型",
-    remote: "远程",
-    newChat: "新对话", syncChat: "同步对话", localChat: "仅在本机", reviewSync: "检查同步范围",
-    stopSync: "停止同步", syncDetails: "同步详情", syncConfirmed: value => `上次确认：${value}`,
-    chatSyncFailed: "无法更新共享设置。请确认生成已结束，所有文件均可用。",
-    syncStatus: { offline: "离线", synced: "已同步", syncing: "同步中", paused: "同步已暂停", blocked: "同步受阻", pending: "待同步" },
-    // Product name, never translated. ChatWelcomeContent reads welcome_to_agora on the phone.
-    welcome: "Agora WebUI",
-    settings: "设置",
-    conversationSearch: "搜索",
-    conversationSearchHint: "搜索…",
-    systemPrompt: "系统指令",
-    context: "上下文",
-    contextUsage: (used, budget) => `约 ${used} / ${budget} tokens`,
-    contextPartSystem: "系统提示", contextPartTools: "工具", contextPartMessages: "消息",
-    contextPartFree: "空闲", contextPartReserved: "预留",
-    noSystemPrompt: "无系统指令", globalDefault: title => `全局默认 (${title})`,
-    askAgora: "向 Agora 提问...",
-    readFullMessage: "阅读全文",
-    expand: "展开",
-    collapse: "收起",
-    addAttachment: "添加附件",
-    selectModel: "选择模型",
-    noModel: "未选择模型",
-    noModels: "未添加模型",
-    remove: "移除",
-    attachments: "附件", attachmentUnavailable: "附件不可用",
-    camera: "相机", photos: "照片", videos: "视频", files: "文件", retry: "重试",
-    close: "关闭", previous: "上一张图片", next: "下一张图片",
-    previousBranch: "上一个分支", nextBranch: "下一个分支",
-    scrollToBottom: "滚动到底部",
-    searchPrevious: "上一个匹配", searchNext: "下一个匹配",
-    fileTooLarge: "文件过大（最大 100 MiB）", fileLoadFailed: "文件加载失败",
-    pdfTitle: "选择 PDF 页面", pdfSubtitle: n => `共 ${n} 页，选择要包含的页面`,
-    pagesSelected: n => `已选 ${n} 页`, selectAll: "全选", deselectAll: "取消全选",
-    renderingPages: (done, total) => `正在渲染第 ${done} / ${total} 页…`, page: n => `第 ${n} 页`, sendPages: n => `发送 ${n} 页`,
-    videoTitle: "视频帧提取", duration: value => `时长: ${value}`,
-    byFrameCount: "按帧数", byInterval: "按间隔", frames: n => `帧数: ${n}`,
-    interval: n => `间隔: ${n}s`, betweenFrames: value => `每帧间隔约 ${value}`, extractFrames: n => `提取 ${n} 帧`,
-    tools: "工具",
-    sessionToolsHeader: (enabled, total, tokens) => `${enabled} / ${total}（${tokens} tokens）`,
-    sessionToolsGroupMeta: (tools, tokens) => `${tools} 个工具（${tokens} tokens）`,
-    sessionToolsTokens: n => `${n} tokens`,
-    sessionToolsOffSwitch: "本会话未开启",
-    sessionToolsOffLowContext: "低上下文模式不发送",
-    sessionToolsOffEmpty: "没有可用工具",
-    sessionToolsFailed: "无法读取工具列表",
-    sessionToolsGroups: {
-      memory: "记忆", skills: "技能", past_conversations: "对话搜索",
-      web: "网页搜索", terminal: "终端", image: "图像生成", todo: "计划",
-      phone: "手机操作", subagent: "子代理", automation: "自动化",
-      ask_user: "交互", mcp: "MCP",
-    },
-    advancedTitle: "高级设置", reset: "重置", save: "保存", unspecified: "未指定",
-    htmlLoading: "正在加载 HTML 预览…",
-    htmlPreview: "预览", htmlSource: "源码", htmlRun: "运行", htmlSave: "保存 HTML",
-    htmlReload: "重新加载", htmlFullscreen: "全屏",
-    htmlUnsupported: "HTML 预览加载失败。可以查看源码或保存 HTML。",
-    parameters: { contextWindow: "上下文窗口", temperature: "温度", maxTokens: "最大输出 Token", topP: "Top P", frequencyPenalty: "频率惩罚", presencePenalty: "存在惩罚" },
-    compactTitle: "压缩上下文", compactModel: "压缩模型", compactPrompt: "压缩提示词", compactRetain: "要保留的最近消息",
-  compactModelPreserved: "开启「保留上下文」时跟随对话模型",
-    compactModelError: "请选择可用模型", compactPromptError: "压缩提示词不能为空", compactRetainError: "请输入有效的保留消息数",
-    thinking: "思考", on: "开启", off: "关闭", lowContext: "低上下文模式", codeExecution: "代码执行", googleSearch: "Google 搜索",
-    deepSeekSearch: "DeepSeek 搜索", openAiSearch: "OpenAI 搜索", webSearch: "网页搜索", shell: "Shell", compact: "上下文压缩", advanced: "高级",
-    thinkingEffort: "思考深度", effortDescription: "控制模型回答前推理的彻底程度",
-    useBudget: "使用思考预算", budget: "预算 (tokens)", hideAdvanced: "收起高级", tokens: n => `${n} tokens`,
-    budgetNote: "思考预算会先占用隐藏输出 token。数值越高，复杂任务可能更稳，但也可能更慢、更贵。",
-    efforts: { minimal: "极低", low: "低", medium: "中", high: "高", xhigh: "超高", max: "最大", persistent: "持续思考（24 小时）" },
-    serviceTier: "服务层级", tierDescription: "控制 OpenAI 协议请求的延迟和处理优先级。",
-    tiers: { auto: "自动", default: "默认", flex: "弹性", fast: "快速", ultrafast: "超高速" },
-    send: "发送",
-    goalTitle: "目标", goalStatuses: { active: "进行中", complete: "已完成", paused: "暂停", blocked: "受阻" },
-    todoTitle: "待办清单", todoProgress: (done, total) => `${done} / ${total}`,
-    todoStatuses: { pending: "待处理", in_progress: "进行中", completed: "已完成" },
-    interactionTitle: "询问", interactionApproval: "审批", answerHint: "你的回答…", customAnswer: "用自己的话回答", skip: "跳过", questionBack: "上一题", questionNext: "下一题",
-    shellTrust: "总是允许此服务器", allow: "允许一次", deny: "拒绝",
-    stop: "停止",
-    cancel: "取消",
-    sendUnconfirmed: "连接中断。再次发送前请确认对话内容。",
-    forkConversation: "分支整个对话", forkConversationTitle: "分支整个对话？",
-    fork: "分支", forkConfirm: "创建此对话的副本，当前对话保持不变。",
-    download: "下载", copied: "已复制", copyFailed: "无法复制，请选择文本后复制。",
-    share: "分享",
-    unreadGeneration: "未读的新回复",
-    copy: "复制",
-    replaceAll: "全部替换",
-    edit: "编辑", selectText: "选择文本", info: "信息", messageInfo: "详细信息",
-    delete: "删除", deleteMessageTitle: "删除消息？",
-    deleteMessageConfirm: "此消息及其后的所有回复都将被永久删除。",
-    deleteSharedBranchConfirm: "删除两台设备（{devices}）上的此消息和后续回复？此分支不会进入共享回收站。",
-    deleteConversationTitle: "删除对话？",
-    deleteConversationFromMessageConfirm: "删除此消息将移除整个对话。此操作无法撤销。",
-    sourceTask: "任务", sourceSubagent: "子代理", subagentsCount: count => `${count} 个子代理`,
-    subagentsRunningCount: count => `${count} 个运行中`, backToParent: "返回父会话",
-    subagentStatuses: { running: "运行中", completed: "已完成", failed: "失败", stopped: "已停止", idle: "空闲" },
-    sourceLoop: "循环", sourceAskUser: "询问", sourceUnanswered: "未回答",
-    compactRunning: "正在压缩上下文…", compactDone: "上下文压缩", compactStreaming: "正在压缩上下文…",
-    compactError: "压缩出错", compactStopped: "压缩已停止", generationStopped: "生成已停止",
-  recompact: "重新压缩",
-  deleteCompactTitle: "删除压缩消息？",
-  deleteCompactConfirm: "只会删除此压缩消息。",
-    forkFromHere: "从这里创建分支？", noFigure: "—",
-    regenerate: "重新生成",
-    timeWithLabel: value => `时间：${value}`, modelWithLabel: value => `模型：${value}`,
-    inputWithLabel: value => `输入：${value}`, outputWithLabel: value => `输出：${value}`,
-    tokenCount: n => `${n} Tokens`, tokenCountWithCached: (n, cached) => `${n} Tokens（${cached} 已缓存）`,
-    speedWithLabel: value => `平均生成速度：${value}`, unknown: "未知",
-    wrongPassword: (left) => `密码错误。再错 ${left} 次将锁定 5 分钟。`,
-    locked: (seconds) => `尝试次数过多，请 ${Math.ceil(seconds / 60)} 分钟后再试。`,
-    notConfigured: "App 里还没有设置 WebUI 密码。",
-    failed: "连不上 Agora。请确认手机和这台设备在同一网络。",
-  },
-};
+import en from "./i18n/en.js";
+import zh from "./i18n/zh.js";
+import zhHant from "./i18n/zh-Hant.js";
+import es from "./i18n/es.js";
+import fr from "./i18n/fr.js";
+import de from "./i18n/de.js";
+import ru from "./i18n/ru.js";
+import ptBR from "./i18n/pt-BR.js";
+import ja from "./i18n/ja.js";
+import ko from "./i18n/ko.js";
+import ar from "./i18n/ar.js";
+import vi from "./i18n/vi.js";
+import pl from "./i18n/pl.js";
 
-const lang = navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
-export const t = TEXT[lang];
-document.documentElement.lang = lang;
+const TEXT = { en, zh, "zh-Hant": zhHant, es, fr, de, ru, "pt-BR": ptBR, ja, ko, ar, vi, pl };
+
+// Resolve the browser separately from host-generated cards. Never evaluate translated text as code.
+function browserLocale(tag) {
+  const parts = (tag || "").toLowerCase().split("-");
+  if (parts[0] === "zh") {
+    if (parts[1] === "hans") return "zh";
+    return ["hant", "tw", "hk", "mo"].includes(parts[1]) ? "zh-Hant" : "zh";
+  }
+  if (parts[0] === "pt") return "pt-BR";
+  return Object.hasOwn(TEXT, parts[0]) ? parts[0] : "en";
+}
+
+function browserStrings(source, plurals) {
+  const result = {};
+  for (const [key, text] of Object.entries(source)) {
+    const counted = typeof text === "object" && Object.hasOwn(text, "other");
+    if (!counted && typeof text === "object") result[key] = browserStrings(text, plurals);
+    else if (counted || /%\d+\$s/.test(text)) {
+      result[key] = (...args) => {
+        if (key === "locked") args[0] = Math.ceil(args[0] / 60);
+        const format = counted ? text[plurals.select(args[0])] ?? text.other : text;
+        return format.replace(/%(\d+)\$s/g, (_, index) => args[Number(index) - 1]);
+      };
+    } else result[key] = text;
+  }
+  return result;
+}
+
+export const t = {};
+function updateBrowserLanguage() {
+  const locale = browserLocale(navigator.language);
+  Object.assign(t, browserStrings(TEXT[locale], new Intl.PluralRules(locale)));
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+}
+updateBrowserLanguage();
+globalThis.addEventListener?.("languagechange", updateBrowserLanguage);

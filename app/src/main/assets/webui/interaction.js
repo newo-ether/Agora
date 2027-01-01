@@ -246,7 +246,7 @@ export function InteractionBar({ state, enter = true }) {
                 <${ToolPath} path=${current.detail.path} />
                 <${ToolOutput} text=${current.detail.content} />
               </div>`
-              : html`<div class="code-block"><div class="code-header"><span class="code-language">CODE</span>
+              : html`<div class="code-block"><div class="code-header"><span class="code-language">${t.code}</span>
               <button type="button" class="code-copy" aria-label=${t.copy} title=${t.copy}
                 onClick=${event => {
                   const code = event.currentTarget.closest(".code-block")?.querySelector("code")?.textContent ?? "";

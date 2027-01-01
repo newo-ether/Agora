@@ -404,7 +404,7 @@ function GenerationActivity({ activity, terminal, stopping, reduceMotion, preced
       aria-hidden=${!active ? "true" : null}>
       ${drawn?.kind === "retry"
         ? html`<${RetryActivity} label=${`${drawn.retryText || ""}...`} reduceMotion=${reduceMotion} />`
-        : html`<div class="generation-activity"><span class="generation-dot" role=${active ? "status" : null} aria-label="Generating"></span></div>`}
+        : html`<div class="generation-activity"><span class="generation-dot" role=${active ? "status" : null} aria-label=${t.generating}></span></div>`}
     </div>
     ${terminalText != null && html`<div class="generation-activity generation-inline-terminal" data-failed=${failed}>${terminalText}</div>`}
   </div>`;
@@ -492,7 +492,7 @@ export function ModelMessage({ message, wrap, display, expansion, expansionContr
     ${presentation?.stoppedBar && html`<div class=${`generation-activity generation-terminal terminal-bar stopped-bar${presentation.terminalFollowsCard ? " after-card" : ""}`}>${t.generationStopped}</div>`}
     ${!error && html`<div class="message-action-slot">
       ${streaming && presentation?.answerTailVisible && !stopping &&
-        html`<div class="message-actions answer-tail"><span class="generation-dot" role="status" aria-label="Generating"></span></div>`}
+        html`<div class="message-actions answer-tail"><span class="generation-dot" role="status" aria-label=${t.generating}></span></div>`}
       <${AssistantActions} message=${message} visible=${actionsVisible} generating=${generating}
         reduceMotion=${reduceMotion} branchControl=${branchControl} onInfo=${() => setInfo(true)}
         onSources=${() => setSources(presentation.sources)}

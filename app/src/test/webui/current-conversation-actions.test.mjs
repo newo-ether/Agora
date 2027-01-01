@@ -1,3 +1,4 @@
+import { browserStringsSource } from "./browser-strings.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -101,7 +102,7 @@ function harness(name, { state = chatState(), effects = false } = {}) {
   });
   for (const file of ["icons.js", "i18n.js", "conversation-commands.js", "menu.js", "shell-drawer.js", "shell-topbar.js",
     "shell-dialogs.js", "message-actions.js", "shell.js"]) {
-    vm.runInContext(prepare(source(file)), context, { filename: file });
+    vm.runInContext(prepare(file === "i18n.js" ? browserStringsSource() : source(file)), context, { filename: file });
   }
   const render = (nextProps = props) => {
     props = nextProps;

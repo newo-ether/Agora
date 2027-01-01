@@ -1,3 +1,4 @@
+import { browserStringsSource } from "./browser-strings.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -142,7 +143,7 @@ test("drag and cancellation suppress editing while right click and keyboard open
 for (const [language, folder] of [["en", "values"], ["zh", "values-zh"]]) {
   test(`Send As matches Android ${language} explanations, warnings and changing image counts`, () => {
     const context = vm.createContext({ navigator: { language }, document: { documentElement: {} } });
-    vm.runInContext(source("i18n.js").replace("export const t", "const t"), context);
+    vm.runInContext(browserStringsSource().replace("export const t", "const t"), context);
     vm.runInContext(source("attachments.js").replace(/^import\b[\s\S]*?;\r?\n/gm, "").replace(/\bexport /g, ""), context);
     const resources = fs.readFileSync(new URL(`../../res/${folder}/settings_strings.xml`, root), "utf8");
     const native = (name, tokens) => resources.split(`<string name="delivery_${name}">`)[1]

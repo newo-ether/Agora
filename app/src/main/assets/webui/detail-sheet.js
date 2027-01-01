@@ -1,4 +1,5 @@
 // Shared message-detail and Composer settings sheet presentation.
+import { t } from "./i18n.js";
 import { TraceRows } from "./trace-rows.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-hooks.mjs";
 import { html, runSpring } from "./html.js";
@@ -306,7 +307,7 @@ export function InfoItem({ item, compact = false, onClick, reduceMotion = false 
   const flat = item.type === "tool" ? "" : item.content?.markdown?.replace(/\n/g, " ") ?? "";
   const points = item.type === "thought" && item.streaming ? [...flat] : null;
   const text = item.type === "thought" ? item.streaming && points.length > 60 ? `\u2026${points.slice(-60).join("")}` : flat
-    : item.type === "transcription" ? flat || "Image transcription is empty." : item.summary;
+    : item.type === "transcription" ? flat || t.emptyTranscription : item.summary;
   const summaryNode = useRef(null);
   const summaryMotion = useRef({ state: item.toolState, animation: null, outgoing: null });
   const births = useRef(new Map());
@@ -517,9 +518,9 @@ export function DetailSheet({ group, items, page, detailIndex, selectedItem, con
       onPointerDown=${event => event.stopPropagation()}>
       <div class="detail-sheet-backdrop" ref=${backdrop} aria-hidden="true" onClick=${close}></div>
       <section class=${`detail-sheet ${expanded ? "expanded" : ""}${settings ? " settings-sheet" : ""}`} role="dialog" aria-modal="true"
-        aria-label=${title || "Message details"} ref=${sheet} inert=${closing}>
+        aria-label=${title || t.messageDetails} ref=${sheet} inert=${closing}>
         <button class="detail-sheet-handle" type="button"
-          aria-label=${expanded ? "Collapse details" : "Expand details"}
+          aria-label=${expanded ? t.collapseDetails : t.expandDetails}
           onPointerDown=${beginDrag} onPointerMove=${moveDrag} onPointerUp=${endDrag}
           onPointerCancel=${() => { dragStart.current = null; setAnchor({ fraction: anchor.fraction }); }}
           onClick=${() => {
@@ -530,12 +531,12 @@ export function DetailSheet({ group, items, page, detailIndex, selectedItem, con
           <span></span>
         </button>
         ${!settings && html`<header class="detail-sheet-header">
-          ${page === "detail" && onBack && html`<button class="detail-sheet-icon detail-sheet-back" type="button" aria-label="Back" onClick=${onBack}>
+          ${page === "detail" && onBack && html`<button class="detail-sheet-icon detail-sheet-back" type="button" aria-label=${t.back} onClick=${onBack}>
             ${icon(SHEET_BACK_PATH)}
           </button>`}
-          <h2>${title || "Message details"}</h2>
+          <h2>${title || t.messageDetails}</h2>
           ${headerTrailing != null && html`<span class="detail-sheet-header-trailing">${headerTrailing}</span>`}
-          <button class="detail-sheet-icon" type="button" aria-label="Close" ref=${closeButton} onClick=${close}>
+          <button class="detail-sheet-icon" type="button" aria-label=${t.close} ref=${closeButton} onClick=${close}>
             ${icon(SHEET_CLOSE_PATH)}
           </button>
         </header>`}
@@ -554,7 +555,7 @@ export function DetailSheet({ group, items, page, detailIndex, selectedItem, con
               : selectedItem && html`
               <div class=${`detail-sheet-markdown ${selectedItem.streaming ? "streaming" : ""}`}>
                 ${selectedItem.type === "transcription" && !selectedItem.content?.markdown
-                  ? html`<p class="detail-sheet-empty">Image transcription is empty.</p>`
+                  ? html`<p class="detail-sheet-empty">${t.emptyTranscription}</p>`
                   : html`<${Markdown} text=${selectedItem.content} variant="thought" wrap=${wrap}
                       conversationId=${conversationId} messageId=${messageId} imageDocument=${`segment:${detailIndex}`}
                       streaming=${selectedItem.streaming} reduceMotion=${reduceMotion} />`}

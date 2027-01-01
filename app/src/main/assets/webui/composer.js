@@ -31,10 +31,10 @@ export function splitPaste(data, sandboxAttachments = false) {
   const attachments = sandboxAttachments ? files : images;
   return { images, attachments, pastedText, toPlatform: !pastedText && (attachments.length === 0 || Boolean(text)) };
 }
-const CONTEXT_PART_LABEL = {
+const contextPartLabel = key => ({
   system: t.contextPartSystem, tools: t.contextPartTools, messages: t.contextPartMessages,
   free: t.contextPartFree, reserved: t.contextPartReserved,
-};
+})[key];
 /**
  * `TextFieldLineLimits.MultiLine(1, 6)` in ChatComposerLayout.kt, in the units the stylesheet uses:
  * six 23 px lines over the textarea's own 8 px + 16 px vertical padding. style.css caps the field at
@@ -715,7 +715,7 @@ export function Composer({ state, MoreMenu, expanded = false, onExpandedChange }
             ${context.parts.map(part => html`<div key=${part.key} class="context-legend-row">
               <span class=${`context-dot context-dot-${part.key}${
                 part.key === "messages" && context.overCompactThreshold ? " context-over" : ""}`}></span>
-              <span>${CONTEXT_PART_LABEL[part.key] || part.key}</span><span>${part.label}</span>
+              <span>${contextPartLabel(part.key) || part.key}</span><span>${part.label}</span>
             </div>`)}
           </div>
         </div>

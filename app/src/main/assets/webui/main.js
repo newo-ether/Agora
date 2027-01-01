@@ -11,6 +11,13 @@ import { installTouchFeedback } from "./material/ripple.js";
 
 function App() {
   // null while the session check is in flight, so neither screen flashes.
+  // Re-render in place so switching language preserves the socket, drafts and open sheets.
+  const [, setLocale] = useState(document.documentElement.lang);
+  useEffect(() => {
+    const changed = () => setLocale(document.documentElement.lang);
+    globalThis.addEventListener("languagechange", changed);
+    return () => globalThis.removeEventListener("languagechange", changed);
+  }, []);
   const [signedIn, setSignedIn] = useState(null);
   useEffect(() => {
     sessionSignedIn().then(setSignedIn).catch(() => setSignedIn(false));
