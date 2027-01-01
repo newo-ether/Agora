@@ -44,7 +44,8 @@ internal class RemoteToolSession(
             ?: throw RemoteToolFailure("stale_cursor", "refresh")
     }
 
-    private fun page(items: List<JsonObject>, more: RemotePageRef?, bounded: Boolean? = null) = buildJsonObject {
+    private fun page(items: List<JsonObject>, more: RemotePageRef?, bounded: Boolean? = null, agentName: String? = null) = buildJsonObject {
+        agentName?.let { put("agent_name", it) }
         put("items", JsonArray(items))
         put("next_cursor", more?.let { newRemoteRef("cur").also { key -> refs.pages.put(key, it, 300) } })
         bounded?.let { put("bounded", it) }
@@ -61,14 +62,17 @@ internal class RemoteToolSession(
         if (selected.isEmpty()) denied()
         if (action == "list_conversations") {
             val batch = directory.sessions(selected.singleOrNull() ?: denied(), source, pos.nativeCursor)
-            val rows = batch.rows.filter { it.title.contains(filter, true) }
+            val rows = batch.rows.filter {
+                it.title.contains(filter, true) || it.agentName?.contains(filter, true) == true
+            }
             return slice(pos, size, rows.map { ref(it.target) }, batch.next) { i ->
                 val row = rows[i]
                 val id = ref(row.target)
                 refs.conversations.put(id, row)
                 buildJsonObject {
                     put("conversation_id", id)
-                    put("title", row.title.ifBlank { null })
+                    put("title", row.displayTitle().ifBlank { null })
+                    row.agentName?.let { put("agent_name", it) }
                     put("updated_at", row.updated.takeIf { it in 1..253402300799L }?.let { Instant.ofEpochSecond(it).toString() })
                     put("status", remoteState(row.status))
                 }
@@ -133,7 +137,8 @@ internal class RemoteToolSession(
         val turn = live.turn
         val mode = live.mode?.takeIf { settings.send != RemotePolicy.DENY }
         put("conversation_id", id); put("device_id", deviceRef(target.pairing)); put("harness_id", target.adapter)
-        put("title", (live.page.runtime?.title ?: row.title).take(160).ifBlank { null })
+        put("title", row.displayTitle(live.page.runtime).ifBlank { null })
+        row.agentName?.let { put("agent_name", it) }
         put("status", live.status)
         put("read_messages", if (live.grant.history) settings.read.name.lowercase() else "deny")
         put("send_message", if (mode != null) settings.send.name.lowercase() else "deny")
@@ -151,9 +156,9 @@ internal class RemoteToolSession(
             RemotePolicy.DENY -> denied()
             RemotePolicy.ALLOW -> return
             RemotePolicy.ASK -> {
-                val title = live.page.runtime?.title?.takeIf { it.isNotBlank() } ?: row.title
+                val title = row.displayTitle(live.page.runtime)
                 val consent = RemoteConsent(action, effect.conversationId, live.device.name,
-                    sourceName(row.target.adapter), title.take(160) + " · " + ref(row.target).takeLast(8), detail)
+                    sourceName(row.target.adapter), title + " · " + ref(row.target).takeLast(8), detail)
                 val allowed = withTimeoutOrNull(90_000) { confirm(consent) }
                     ?: throw RemoteToolFailure("confirmation_expired")
                 if (!allowed) throw RemoteToolFailure("confirmation_denied")
@@ -192,7 +197,7 @@ internal class RemoteToolSession(
             result += item
         }
         val next = pos.advance(pos.offset + result.size, rows.size, sig, batch.nextCursor)
-        return page(result.asReversed(), next, live.grant.historyMode != "complete")
+        return page(result.asReversed(), next, live.grant.historyMode != "complete", row.agentName)
     }
 
     private fun verifyMutation(target: RemoteTarget, live: VerifiedRemote, action: String, args: JsonObject, consume: Boolean) {
@@ -268,6 +273,8 @@ internal class RemoteToolSession(
 
     private fun receipt(operation: RemoteOperation) = buildJsonObject {
         put("operation_id", operation.id); put("conversation_id", operation.conversation)
+        refs.conversations.get(operation.conversation)?.takeIf { it.target == operation.target }
+            ?.agentName?.let { put("agent_name", it) }
         put("action", operation.action); put("status", operation.status)
         put("turn_id", operation.turn?.let { turnRef(operation.conversation, it) })
     }

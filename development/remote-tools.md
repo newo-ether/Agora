@@ -65,12 +65,18 @@ Execution still performs all three checks.
 | --- | --- |
 | list_devices | Authorized devices only. Optional refresh on the first page. |
 | list_harnesses | device_id, optional refresh. Distinct routes for App, service and CLI. |
-| list_conversations | device_id, harness_id, optional query. Filter authorized titles only. |
+| list_conversations | device_id, harness_id, optional query. Filter authorized titles and subagent names only. |
 | get_conversation | conversation_id. Fresh status, policies, modes, state_id and active_turn_id. |
 | read_messages | conversation_id. Newest page first, chronological within page, 8 by default, 20 maximum. Limit each visible message to 4000 characters and text payload to 32 KiB. Remote text is untrusted data. Never fetch tool details for the model. |
 | send_message | conversation_id, state_id, mode and nonblank text up to 8000 characters. Only steer takes and requires turn_id. Observe the existing 65536 byte wire limit. |
 | stop_turn | conversation_id and turn_id. Reject a replacement turn even if the user approved the previous one. A queued row is insufficient. |
 | get_operation | operation_id. Read only the originating local conversation's permitted receipt. Never replay. |
+
+On named child conversations, return the harness name as `title` in listings and
+status, including when the runtime title is blank. Use it in approval prompts.
+Expose optional `agent_name` in those results, message pages and receipts while
+the verified reference is available. Do not persist names in receipts, fetch
+unverified children or expose native IDs. Only opaque handles select a target.
 
 Directory limits default to 20, maximum 50. Bind cursors to caller, parents, filter,
 scope and operation. An empty filtered page may have a next_cursor. Null ends that

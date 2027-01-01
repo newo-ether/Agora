@@ -51,7 +51,7 @@ class RemoteToolProviderTest {
         every { client.adapters } returns listOf(source)
         every { client.scoped(any()) } returns client
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(
-            row, row.copy(id = "other", title = "other", access = access.copy(canonicalSessionRef = "other"))), null)
+            row, row.copy(id = "second-native", title = "other", access = access.copy(canonicalSessionRef = "other"))), null)
         coEvery { client.conversation(any(), any()) } answers { page }
         coEvery { client.sendReceipt(any(), any(), any(), any()) } answers {
             clientId = thirdArg()
@@ -110,6 +110,46 @@ class RemoteToolProviderTest {
         assertNull(provider.presentationMetadata("remote_search_tools", """{"name":"list_devices"}"""))
         assertTrue(prompts.isEmpty())
         coVerify(exactly = 0) { client.connect() }
+    }
+
+    @Test fun namedChildUsesHarnessNameAcrossDirectoryActionsAndConsent() = runTest {
+        start(backgroundScope)
+        coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(
+            row.copy(title = "", parentId = "private-parent", agentName = "Hubble"),
+            row.copy(id = "other", title = "Main", agentName = "Hubble",
+                access = access.copy(canonicalSessionRef = "other")),
+        ), null)
+        search()
+        val device = call("list_devices").singleRow().string("device_id")
+        val route = """"device_id":"$device","harness_id":"${source.id}""""
+        val item = call("list_conversations", """$route,"query":"hUBBle"""").singleRow()
+        assertEquals("Hubble", item.string("title"))
+        assertFalse("private-parent" in item.toString())
+        conversation = """"conversation_id":"${item.string("conversation_id")}""""
+        page = page.copy(runtime = RemoteRuntime("idle", title = "  "))
+        val status = inspect()
+        assertEquals("Hubble", status.string("title"))
+        page = page.copy(runtime = RemoteRuntime("idle", title = "Internal label"))
+        val history = call("read_messages", conversation)
+        val sent = call("send_message", sendArgs())
+        page = page.copy(runtime = RemoteRuntime("active", "two"))
+        val turn = inspect().string("active_turn_id")
+        val stopped = call("stop_turn", """$conversation,"turn_id":"$turn"""")
+        listOf(item, status, history, sent, stopped, lookup(stopped)).forEach {
+            assertEquals("Hubble", it.string("agent_name"))
+        }
+        assertEquals(3, prompts.size)
+        assertTrue(prompts.all { it.title.startsWith("Hubble · ") })
+    }
+
+    @Test fun blankRuntimeTitleRetainsOrdinaryListingWithoutExposingNativeId() = runTest {
+        start(backgroundScope)
+        browse()
+        page = page.copy(runtime = RemoteRuntime("idle", title = " "))
+        assertEquals("Title", inspect().string("title"))
+        page = page.copy(runtime = RemoteRuntime("idle", title = row.id))
+        assertEquals("Title", inspect().string("title"))
+        assertFalse("agent_name" in inspect())
     }
 
     @Test fun endToEndSelectionReadSendReceiptStop() = runTest {

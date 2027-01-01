@@ -376,7 +376,7 @@
     },
     {
       "name": "list_conversations",
-      "description": "List conversations on one verified harness. Filter titles only. Follow next_cursor even if a page is empty.",
+      "description": "List conversations on one verified harness. Search titles and subagent names. Follow next_cursor even if a page is empty.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -399,7 +399,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "Case-insensitive title substring. Omit to browse."
+            "description": "Case-insensitive title or subagent name substring. Omit to browse."
           },
           "limit": {
             "type": "integer",
@@ -448,7 +448,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Display title, if available."
+                  "description": "Conversation display title. A named subagent uses its harness name."
                 },
                 "updated_at": {
                   "anyOf": [
@@ -474,6 +474,12 @@
                     "unknown"
                   ],
                   "description": "Current status based on available evidence."
+                },
+                "agent_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
                 }
               },
               "required": [
@@ -564,7 +570,7 @@
                 "type": "null"
               }
             ],
-            "description": "Display title, if available."
+            "description": "Conversation display title. A named subagent uses its harness name."
           },
           "status": {
             "type": "string",
@@ -643,6 +649,12 @@
               }
             ],
             "description": "Short-lived send reference from the latest get_conversation result."
+          },
+          "agent_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
           }
         },
         "required": [
@@ -757,6 +769,12 @@
           "bounded": {
             "type": "boolean",
             "description": "True if the source may omit older history."
+          },
+          "agent_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
           }
         },
         "required": [
@@ -912,6 +930,12 @@
               }
             ],
             "description": "Opaque reference for the exact target turn. Never use a guessed or newer turn."
+          },
+          "agent_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
           }
         },
         "required": [
@@ -1001,6 +1025,12 @@
               }
             ],
             "description": "Opaque reference for the exact target turn. Never use a guessed or newer turn."
+          },
+          "agent_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
           }
         },
         "required": [
@@ -1084,6 +1114,12 @@
                   }
                 ],
                 "description": "Opaque reference for the exact target turn. Never use a guessed or newer turn."
+              },
+              "agent_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
               }
             },
             "required": [
@@ -1144,6 +1180,12 @@
                   }
                 ],
                 "description": "Opaque reference for the exact target turn. Never use a guessed or newer turn."
+              },
+              "agent_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
               }
             },
             "required": [

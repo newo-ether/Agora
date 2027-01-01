@@ -22,7 +22,16 @@ internal data class RemoteTarget(
     val id: String, val canonical: String,
 )
 
-internal data class ToolSessionRow(val target: RemoteTarget, val title: String, val updated: Long, val status: String?)
+internal data class ToolSessionRow(
+    val target: RemoteTarget,
+    val title: String,
+    val updated: Long,
+    val status: String?,
+    val agentName: String?,
+) {
+    fun displayTitle(runtime: RemoteRuntime? = null): String =
+        agentName ?: runtime?.title?.takeUnless { it.isBlank() || it == target.id }?.take(160) ?: title
+}
 internal data class SessionSlice(val rows: List<ToolSessionRow>, val next: String?)
 internal data class VerifiedRemote(
     val device: ToolDevice,
@@ -87,8 +96,9 @@ internal class RemoteToolDirectory(
         val rows = page.sessions.mapNotNull { row ->
             val access = row.access?.takeIf { it.matchesScope(source.nativeScopeId) } ?: return@mapNotNull null
             val target = RemoteTarget(pairing, adapter, scope, row.id, access.canonicalSessionRef)
-            ToolSessionRow(target, row.title.take(160), row.updatedAt,
-                page.statuses.firstOrNull { it.id == row.id }?.status ?: row.status)
+            ToolSessionRow(target, row.title.takeUnless { it == row.id }.orEmpty().take(160), row.updatedAt,
+                page.statuses.firstOrNull { it.id == row.id }?.status ?: row.status,
+                row.agentName?.takeIf { row.parentId != null && it.isNotBlank() }?.take(160))
         }
         return SessionSlice(rows.distinctBy { it.target.canonical }, page.nextCursor)
     }
