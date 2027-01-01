@@ -40,6 +40,7 @@ import kotlin.math.min
 
 private const val LONG_DOCUMENT_THRESHOLD_CHARS = 8_000
 private const val LONG_DOCUMENT_RENDER_INTERVAL_MS = 120L
+private const val CLOSED_BLOCKS_PER_COLUMN = 64
 
 /**
  * A parsed block whose source range is closed and can therefore keep the same identity for the
@@ -419,13 +420,20 @@ internal class IncrementalMarkdownDocument(
         }
     }
 
+    private fun parseBlock(content: String): ASTNode? = try {
+        MarkdownParser(flavour).buildMarkdownTreeFromString(content)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // Keep the previous live rendering for a malformed fragment. VM errors must propagate.
+        null
+    }
+
     private fun commit(start: Int, end: Int): Boolean {
         if (end <= start) return true
         val blockText = source.substring(start, end)
         if (blockText.isBlank()) return true
-        val root = runCatching {
-            MarkdownParser(flavour).buildMarkdownTreeFromString(blockText)
-        }.getOrNull() ?: return false
+        val root = parseBlock(blockText) ?: return false
         val block = StableMarkdownBlock(
             startOffset = start,
             endOffset = end,
@@ -447,9 +455,7 @@ internal class IncrementalMarkdownDocument(
             return
         }
         if (liveBlock?.startOffset == blockStart && liveBlock?.sourceContent == tail) return
-        val root = runCatching {
-            MarkdownParser(flavour).buildMarkdownTreeFromString(tail)
-        }.getOrNull() ?: return
+        val root = parseBlock(tail) ?: return
         liveReferences = markdownReferenceDefinitions(root, tail)
         liveBlock = LiveMarkdownBlock(
             startOffset = blockStart,
@@ -640,47 +646,49 @@ internal fun IncrementalStreamingMarkdownContent(
     val imageOffset = LocalMarkdownImageOrdinalOffset.current
     androidx.compose.runtime.CompositionLocalProvider(
         LocalStreamingMarkdownInteractionController provides state,
-        LocalHtmlPreviewStreaming provides isStreaming,
+        LocalCodeBlockAutoWrap provides renderContext.autoWrapCodeBlocks,
     ) {
         MarkdownSelectionHost(selectionEnabled && snapshot.readyForSelection(content)) {
-            Column(modifier = modifier) {
-                var nextOrdinal = imageOffset
-                snapshot.stableBlocks.forEachIndexed { index, block ->
-                    key(block.startOffset, block.identity) {
-                        val ordinal = nextOrdinal
-                        val occurrences = remember(block, referenceHandler, imageDocument, ordinal) {
-                            markdownImageOccurrences(block.sourceContent, block.root, referenceHandler, imageDocument, ordinal)
-                        }
-                        nextOrdinal += occurrences.size
-                        // A stable block inside the document fade window (the just-promoted
-                        // block) keeps aging its tail instead of snapping to solid.
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            LocalStreamingGlyphFadeSpec provides blockFadeSpecs.getOrNull(index),
-                            LocalMarkdownImageOrdinalOffset provides ordinal,
-                            LocalHtmlPreviewStreaming provides false,
-                        ) {
-                            ParsedMarkdownBlockContent(
-                                block.sourceContent, block.root, renderContext, referenceHandler,
-                                stableOccurrences = occurrences,
-                                preserveTrailingSpacing = index < lastVisibleBlockIndex,
-                            )
+            Column(modifier = modifier.fillMaxWidth()) {
+                StreamingMarkdownHost(snapshot, renderContext, referenceHandler) {
+                    var nextOrdinal = imageOffset
+                    // Group closed blocks into fixed ranges. This bounds remeasurement of a
+                    // growing column without keeping a separate layout node for each paragraph.
+                    for (start in snapshot.stableBlocks.indices step CLOSED_BLOCKS_PER_COLUMN) {
+                        val end = min(start + CLOSED_BLOCKS_PER_COLUMN, snapshot.stableBlocks.size)
+                        Column(Modifier.fillMaxWidth()) {
+                            for (index in start until end) {
+                                val block = snapshot.stableBlocks[index]
+                                key(block.startOffset, block.identity) {
+                                    val ordinal = nextOrdinal
+                                    val occurrences = remember(block, referenceHandler, imageDocument, ordinal) {
+                                        markdownImageOccurrences(block.sourceContent, block.root, referenceHandler, imageDocument, ordinal)
+                                    }
+                                    nextOrdinal += occurrences.size
+                                    // A stable block inside the document fade window (the just-promoted
+                                    // block) keeps aging its tail instead of snapping to solid.
+                                    ParsedMarkdownBlockContent(
+                                        block.sourceContent, block.root, renderContext, referenceHandler,
+                                        ordinalOffset = ordinal,
+                                        fade = blockFadeSpecs.getOrNull(index),
+                                        previewStreaming = false,
+                                        stableOccurrences = occurrences,
+                                        preserveTrailingSpacing = index < lastVisibleBlockIndex,
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                snapshot.liveBlock?.let { block ->
-                    // The key is the tail's document start, not its changing content. Appending
-                    // text and terminalization retain the Markdown subtree, fade clocks, and the
-                    // code block's horizontal ScrollState.
-                    key("live-tail", block.startOffset) {
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            LocalStreamingGlyphFadeSpec provides blockFadeSpecs.lastOrNull(),
-                            LocalMarkdownImageOrdinalOffset provides nextOrdinal,
-                        ) {
+                    snapshot.liveBlock?.let { block ->
+                        // The key is the tail's document start, not its changing content. Appending
+                        // text and terminalization retain the Markdown subtree, fade clocks, and the
+                        // code block's horizontal ScrollState.
+                        key("live-tail", block.startOffset) {
                             ParsedMarkdownBlockContent(
-                                sourceContent = block.sourceContent,
-                                root = block.root,
-                                renderContext = renderContext,
-                                referenceHandler = referenceHandler,
+                                block.sourceContent, block.root, renderContext, referenceHandler,
+                                ordinalOffset = nextOrdinal,
+                                fade = blockFadeSpecs.lastOrNull(),
+                                previewStreaming = isStreaming,
                             )
                         }
                     }
@@ -710,23 +718,16 @@ private fun ParsedMarkdownBlockContent(
     root: ASTNode,
     renderContext: ChatMarkdownRenderContext,
     referenceHandler: ReferenceLinkHandler,
+    ordinalOffset: Int,
+    fade: StreamingGlyphFadeSpec?,
+    previewStreaming: Boolean,
     preserveTrailingSpacing: Boolean = false,
     stableOccurrences: Map<ASTNode, String>? = null,
 ) {
-    val inlineContent = LocalMarkdownInlineContent.current
-    val state = remember(sourceContent, root, referenceHandler) {
-        State.Success(
-            node = root,
-            content = sourceContent,
-            linksLookedUp = true,
-            referenceLinkHandler = referenceHandler,
-        )
-    }
     val visibleNodes = remember(root, preserveTrailingSpacing) {
         markdownVisibleBlocks(root, preserveTrailingSpacing)
     }
     val document = LocalMarkdownImageDocument.current
-    val ordinalOffset = LocalMarkdownImageOrdinalOffset.current
     val occurrences = stableOccurrences ?: remember(root, sourceContent, referenceHandler, document, ordinalOffset) {
         markdownImageOccurrences(sourceContent, root, referenceHandler, document, ordinalOffset)
     }
@@ -736,11 +737,48 @@ private fun ParsedMarkdownBlockContent(
     }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalMarkdownImageOccurrences provides occurrences,
-        LocalCodeBlockAutoWrap provides renderContext.autoWrapCodeBlocks,
+        LocalMarkdownImageOrdinalOffset provides ordinalOffset,
+        LocalStreamingGlyphFadeSpec provides fade,
+        LocalHtmlPreviewStreaming provides previewStreaming,
     ) {
+        visibleNodes.forEach { node ->
+            MarkdownElement(
+                node = node,
+                components = renderContext.components,
+                content = sourceContent,
+                // Match the first-node spacing of the full-document renderer.
+                includeSpacer = true,
+            )
+        }
+    }
+}
+
+/**
+ * The renderer installs its theme, components and reference lookup for a successful document.
+ * Use the first available parsed block to enter that scope once. Each child still renders its
+ * own source/tree and retains its own image ordinals, fade state and scrolling identity.
+ */
+@Composable
+private fun StreamingMarkdownHost(
+    snapshot: StreamingMarkdownSnapshot,
+    renderContext: ChatMarkdownRenderContext,
+    referenceHandler: ReferenceLinkHandler,
+    content: @Composable () -> Unit,
+) {
+    val first = snapshot.stableBlocks.firstOrNull()
+    val root = first?.root ?: snapshot.liveBlock?.root ?: return
+    val sourceContent = first?.sourceContent ?: snapshot.liveBlock?.sourceContent ?: return
+    val inlineContent = LocalMarkdownInlineContent.current
+    val state = remember(sourceContent, root, referenceHandler) {
+        State.Success(
+            node = root,
+            content = sourceContent,
+            linksLookedUp = true,
+            referenceLinkHandler = referenceHandler,
+        )
+    }
     com.mikepenz.markdown.compose.Markdown(
         state = state,
-        modifier = Modifier.fillMaxWidth(),
         colors = renderContext.colors,
         typography = renderContext.typography,
         padding = renderContext.padding,
@@ -749,20 +787,6 @@ private fun ParsedMarkdownBlockContent(
         imageTransformer = renderContext.imageTransformer,
         inlineContent = inlineContent,
         animations = markdownAnimations { this },
-        success = { successState, components, successModifier ->
-            Column(successModifier) {
-                visibleNodes.forEach { node ->
-                    MarkdownElement(
-                        node = node,
-                        components = components,
-                        content = successState.content,
-                        // The normal full-document renderer includes the block spacer for its
-                        // first node too. Matching that contract removes live/final padding drift.
-                        includeSpacer = true,
-                    )
-                }
-            }
-        },
+        success = { _, _, _ -> content() },
     )
-    }
 }

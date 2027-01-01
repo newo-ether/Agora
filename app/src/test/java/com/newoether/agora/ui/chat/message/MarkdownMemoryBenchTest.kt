@@ -12,6 +12,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.dp
 import java.lang.management.ManagementFactory
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -37,9 +40,14 @@ class MarkdownMemoryBenchTest {
         val list = LazyListState()
         val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
         val runtime = Runtime.getRuntime()
+        val paragraphs = System.getenv("AGORA_MARKDOWN_PARAGRAPHS")?.toInt()?.coerceIn(1, 2000) ?: 240
+        val previousLayouts = mutableListOf<WeakReference<Any>>()
         fun await(text: String) {
             compose.waitUntil(30_000) {
-                compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                val node = compose.onAllNodesWithText(text, useUnmergedTree = true)
+                    .fetchSemanticsNodes().firstOrNull() ?: return@waitUntil false
+                if (text.startsWith("Append")) previousLayouts += WeakReference<Any>(node.layoutInfo)
+                true
             }
             compose.waitForIdle()
         }
@@ -71,45 +79,66 @@ class MarkdownMemoryBenchTest {
         compose.runOnIdle { list.requestScrollToItem(0) }
         await("Warmup")
         heap()
-        var allocated = threads.totalThreadAllocatedBytes
-        fun sample(label: String) {
-            val current = threads.totalThreadAllocatedBytes
-            val retained = heap()
-            println("MARKDOWN_BENCH stage=$label heap=$retained allocated=${current - allocated}")
-            allocated = threads.totalThreadAllocatedBytes
+        fun used() = runtime.totalMemory() - runtime.freeMemory()
+        val peak = AtomicLong(used())
+        val sampler = thread(isDaemon = true, name = "markdown-heap-sampler") {
+            while (!Thread.currentThread().isInterrupted) {
+                peak.accumulateAndGet(used(), ::maxOf)
+                java.util.concurrent.locks.LockSupport.parkNanos(2_000_000)
+            }
         }
-        val long = (1..240).joinToString("\n\n") {
-            "Paragraph $it. **Synthetic** 中文内容 with `inline code` and text. " +
-                "Measurements use isolated synthetic data. ".repeat(3)
-        }
-        println("MARKDOWN_BENCH paragraphs=240 chars=${long.length} rows=${rows.size + 1}")
-        compose.runOnIdle { answer.value = "$long\n\nFirst checkpoint" }
-        await("First checkpoint")
-        sample("initial")
-        repeat(6) { i ->
-            compose.runOnIdle { answer.value += "\n\nAppend $i" }
-            await("Append $i")
-        }
-        sample("stream")
-        compose.runOnIdle { streaming.value = false }
-        await("Append 5")
-        sample("terminal")
-        repeat(2) { i ->
-            compose.runOnIdle { list.requestScrollToItem(1800) }
-            await("Synthetic answer 1799")
-            assertEquals(1800, list.firstVisibleItemIndex)
-            compose.runOnIdle { list.requestScrollToItem(0) }
+        try {
+            var allocated = threads.totalThreadAllocatedBytes
+            fun sample(label: String) {
+                val current = threads.totalThreadAllocatedBytes
+                val observed = maxOf(peak.get(), used())
+                val retained = heap()
+                println("MARKDOWN_BENCH stage=$label heap=$retained allocated=${current - allocated} peak=$observed")
+                peak.set(retained)
+                allocated = threads.totalThreadAllocatedBytes
+            }
+            val long = (1..paragraphs).joinToString("\n\n") {
+                "Paragraph $it. **Synthetic** 中文内容 with `inline code` and text. " +
+                    "Measurements use isolated synthetic data. ".repeat(if (paragraphs <= 480) 3 else 0)
+            }
+            println("MARKDOWN_BENCH paragraphs=$paragraphs chars=${long.length} rows=${rows.size + 1} limit=${runtime.maxMemory()}")
+            compose.runOnIdle { answer.value = "$long\n\nFirst checkpoint" }
+            await("First checkpoint")
+            sample("initial")
+            val oldInputs = mutableListOf<WeakReference<String>>()
+            repeat(6) { i ->
+                oldInputs += WeakReference(answer.value)
+                compose.runOnIdle { answer.value += "\n\nAppend $i" }
+                await("Append $i")
+            }
+            sample("stream")
+            println("MARKDOWN_BENCH oldInputsAfterAppend=${oldInputs.count { it.get() != null }}")
+            oldInputs += WeakReference(answer.value)
+            compose.runOnIdle { streaming.value = false }
             await("Append 5")
-            sample("scroll$i")
-            compose.runOnIdle { owner.value++ }
-            await("Append 5")
-            sample("switch$i")
+            sample("terminal")
+            repeat(2) { i ->
+                compose.runOnIdle { list.requestScrollToItem(1800) }
+                await("Synthetic answer 1799")
+                assertEquals(1800, list.firstVisibleItemIndex)
+                compose.runOnIdle { list.requestScrollToItem(0) }
+                await("Append 5")
+                sample("scroll$i")
+                compose.runOnIdle { owner.value++ }
+                await("Append 5")
+                sample("switch$i")
+            }
+            compose.runOnIdle {
+                owner.value++
+                answer.value = "Short answer"
+            }
+            await("Short answer")
+            sample("released")
+            println("MARKDOWN_BENCH oldInputsAfterRelease=${oldInputs.count { it.get() != null }}")
+            println("MARKDOWN_BENCH oldLayoutSamplesAfterRelease=${previousLayouts.count { it.get() != null }}/${previousLayouts.size}")
+        } finally {
+            sampler.interrupt()
+            sampler.join(1_000)
         }
-        compose.runOnIdle {
-            owner.value++
-            answer.value = "Short answer"
-        }
-        await("Short answer")
-        sample("released")
     }
 }

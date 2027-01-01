@@ -89,3 +89,58 @@ identify a particular field crash or guarantee immunity to memory exhaustion.
 | First owner switch | 22.09 | 17.94 | 17.93 |
 | First long answer minus short answer | 12.19 | 11.27 | 11.51 |
 | Maximum sampled absolute heap | 120.46 | 119.55 | 120.75 |
+
+### Dense Markdown and low-heap pressure
+
+The streaming renderer installs the theme and reference handler once for the
+document. Keep the live tail separate and group closed blocks into columns of
+64. Each closed block retains its own AST, offset, key, image ordinals, preview
+mode and fade scope. Grouping changes layout ownership only. It never splits
+Markdown input, reparses existing blocks or changes selection ownership.
+
+Use the fixture above with `AGORA_MARKDOWN_PARAGRAPHS=1200`. For more than
+480 paragraphs the fixture omits filler sentences. This run used 78,091 UTF-16
+units before appends. To constrain only the dedicated worker, save the following
+as an external Gradle init script and pass `-I <file>` to the test command.
+Run each heap limit separately in a fresh worker, keeping the rest of the
+workload fixed. Leave this opt-in stress run out of ordinary test tasks.
+
+```groovy
+gradle.projectsEvaluated {
+    rootProject.findProject(':app').tasks.withType(Test).configureEach {
+        include '**/MarkdownMemoryBenchTest.class'
+        maxParallelForks = 1
+        forkEvery = 0
+        minHeapSize = '96m'
+        maxHeapSize = '256m' // Repeat with '136m' for pressure.
+        jvmArgs '-XX:+ExitOnOutOfMemoryError'
+        outputs.upToDateWhen { false }
+    }
+}
+```
+
+The worker samples used heap every 2 ms, then requests GC at stage boundaries.
+Peak samples can miss short spikes and include garbage waiting for collection.
+The following are individual observations on JDK 21 with a 256 MiB heap.
+The baseline used the same text and stage sequence. Tracking old layout objects
+with weak references was added during the investigation.
+
+| Decimal MB | 5978dde4c | Shared host and 64-block columns |
+| --- | ---: | ---: |
+| Initial long answer after GC | 153.52 | 146.29 |
+| Terminal answer after GC | 151.22 | 144.20 |
+| Released short answer after GC | 110.65 | 110.50 |
+| Highest sampled heap across all stages | 236.92 | 230.91 |
+| Six appends, cumulative allocations | 363.39 | 357.94 |
+| Terminal transition, cumulative allocations | 72.83 | 46.37 |
+
+At 136 MiB the baseline worker terminated with Java heap exhaustion (exit 3).
+Sharing the theme alone also exhausted that heap. Removing every inner column
+completed the workload but raised append allocations to 399.08 MB at 256 MiB.
+Restoring a column per block reduced those allocations to 358.53 MB and again
+exhausted the 136 MiB worker. The 64-block version completed both runs. At
+136 MiB it reached 142.14 decimal MB of the 142.61 MB limit. This is close to
+the limit and sensitive to GC timing. Neither final run retained any of seven
+old input strings or eleven sampled old text layouts at the final checkpoint.
+The samples do not cover every retained object. A device heap trace is still
+needed to attribute any production crash.
