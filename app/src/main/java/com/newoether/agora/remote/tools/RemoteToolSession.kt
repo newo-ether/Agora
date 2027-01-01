@@ -180,11 +180,17 @@ internal class RemoteToolSession(
     }
 
     private suspend fun messages(row: ToolSessionRow, args: JsonObject): JsonObject {
-        val count = args.optional("limit")?.toInt() ?: 8
-        val roles = args["roles"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: setOf("user", "assistant")
-        val filter = listOf("user", "assistant").filter { it in roles }.joinToString(",")
         val id = ref(row.target)
-        val pos = bookmark(remoteKey(owner, "read", id, filter), args)
+        val text = args.optional("text_cursor")?.let { token ->
+            refs.texts.get(token)?.takeIf { it.conversation == id } ?: stalePage()
+        }
+        val count = if (text != null) 1 else args.optional("limit")?.toInt() ?: 8
+        val roles = text?.roles?.split(',')?.toSet() ?: args["roles"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet()
+            ?: setOf("user", "assistant")
+        val filter = listOf("user", "assistant").filter { it in roles }.joinToString(",")
+        val pos = bookmark(remoteKey(owner, "read", id, filter), args).let {
+            if (text == null) it else it.copy(nativeCursor = text.cursor, fence = text.fence)
+        }
         val first = directory.inspect(row.target, pos.nativeCursor, filter, count)
         if (!first.grant.history) denied()
         ask(row, first, "read_messages", count.toString())
@@ -192,6 +198,7 @@ internal class RemoteToolSession(
             directory.inspect(row.target, pos.nativeCursor, filter, count) else first
         if (!live.grant.history) denied()
         if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
+        val nativeTime = live.adapter.source?.usesCodexMessages == false
         val result = pos.collectFiltered(
             count, if (live.adapter.bodyHistory) 1 else 16, 32 * 1024,
             load = { cursor ->
@@ -202,18 +209,19 @@ internal class RemoteToolSession(
                 if (!chunk.grant.history) denied()
                 val batch = chunk.page
                 val fence = remoteKey(batch.access?.binding.orEmpty(), chunk.adapter.bodyHistory.toString())
-                FilteredBatch(batch.visibleBodies(roles), batch.nextCursor, fence, batch.scanLimited)
+                val bodies = batch.visibleBodies(roles, text != null).map {
+                    RemoteBody(it, fence, cursor, batch.textCursors[it.id])
+                }
+                if (text == null) FilteredBatch(bodies, batch.nextCursor, fence, batch.scanLimited)
+                else {
+                    val current = bodies.singleOrNull { it.message.id == text.id } ?: stalePage()
+                    if (text.revision != null && current.revision() != text.revision) stalePage()
+                    if (text.revision == null && (!chunk.adapter.bodyHistory || current.textToken == text.cursor)) stalePage()
+                    FilteredBatch(listOf(current), null, fence)
+                }
             },
-            identity = { remoteKey(it.role, it.id) },
-        ) { message ->
-            val end = message.text.offsetByCodePoints(0, minOf(4000, message.text.codePointCount(0, message.text.length)))
-            buildJsonObject {
-                put("message_id", "msg_" + remoteKey(owner, id, message.id))
-                put("role", message.role)
-                put("text", message.text.substring(0, end))
-                put("truncated", end < message.text.length || message.textContinues)
-            }
-        }
+            identity = { remoteKey(it.message.role, it.message.id) },
+        ) { body -> body.project(owner, id, filter, refs, text?.offset ?: 0, nativeTime) }
         return page(result.items.asReversed(), result.next, live.grant.historyMode != "complete", row.agentName, result.limited)
     }
 

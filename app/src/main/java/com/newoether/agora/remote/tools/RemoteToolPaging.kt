@@ -3,14 +3,15 @@ package com.newoether.agora.remote.tools
 import com.newoether.agora.remote.RemoteConversationPage
 import com.newoether.agora.remote.RemoteMessage
 import com.newoether.agora.remote.visibleInTimeline
-import kotlinx.serialization.json.JsonObject
+import java.time.Instant
+import kotlinx.serialization.json.*
 
 internal data class FilteredBatch<T>(
     val rows: List<T>, val next: String?, val fence: String, val scanLimited: Boolean = false,
 )
 internal data class FilteredResult(val items: List<JsonObject>, val next: RemotePageRef?, val limited: Boolean)
 
-private fun stalePage(): Nothing = throw RemoteToolFailure("stale_cursor", "refresh")
+internal fun stalePage(): Nothing = throw RemoteToolFailure("stale_cursor", "refresh")
 
 /** Keep only opaque identities in bookmarks. Resume at the first unread row,
  * even when a newly appended tail has pushed that row into an older page. */
@@ -58,12 +59,47 @@ internal suspend fun <T> RemotePageRef.collectFiltered(
     error("Invalid scan budget")
 }
 
-internal fun RemoteConversationPage.visibleBodies(roles: Set<String>): List<RemoteMessage> {
+internal fun RemoteConversationPage.visibleBodies(roles: Set<String>, continuation: Boolean = false): List<RemoteMessage> {
     val visible = nodes.filter { it.visibleInTimeline() && it.activity == null && it.compaction == null }
         .mapTo(mutableSetOf()) { it.id }
     return messages.asReversed().filter {
         it.role in roles && it.activity == null && it.phase != "commentary" && it.compaction == null &&
             it.compactDetail == null && !it.error && it.errorCode.isNullOrEmpty() && it.textOffset == 0 &&
-            it.text.isNotBlank() && (nodes.isEmpty() || it.id in visible)
+            (it.text.isNotBlank() || continuation && it.text.isNotEmpty()) && (nodes.isEmpty() || it.id in visible)
+    }
+}
+
+internal data class RemoteTextRef(
+    val conversation: String, val roles: String, val id: String, val fence: String,
+    val cursor: String?, val revision: String?, val offset: Int,
+)
+
+internal data class RemoteBody(
+    val message: RemoteMessage, val fence: String, val cursor: String?, val textToken: String?,
+) {
+    fun revision() = remoteKey(message.id, message.turnId, message.role, message.text)
+
+    fun project(
+        owner: String, conversation: String, roles: String, refs: RemoteToolHandles,
+        offset: Int, nativeTime: Boolean,
+    ): JsonObject = buildJsonObject {
+        val text = message.text
+        if (offset !in text.indices) stalePage()
+        val end = text.offsetByCodePoints(offset, minOf(4000, text.codePointCount(offset, text.length)))
+        put("message_id", "msg_" + remoteKey(owner, conversation, message.id))
+        put("role", message.role)
+        put("text", text.substring(offset, end))
+        put("truncated", end < text.length || message.textContinues)
+        message.timestamp?.takeIf { nativeTime && it in 1..253402300799999L }?.let {
+            put("created_at", Instant.ofEpochMilli(it).toString())
+        }
+        val next = when {
+            textToken != null && message.textContinues && end == text.length ->
+                RemoteTextRef(conversation, roles, message.id, fence, textToken, null, 0)
+            end < text.length && !message.textContinues ->
+                RemoteTextRef(conversation, roles, message.id, fence, cursor, revision(), end)
+            else -> null
+        }
+        if (next != null) put("text_cursor", newRemoteRef("txt").also { refs.texts.put(it, next, 300) })
     }
 }

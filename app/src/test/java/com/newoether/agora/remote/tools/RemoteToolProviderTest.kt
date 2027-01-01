@@ -252,6 +252,26 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun continuationChecksFullRevisionAndNativeTime() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        val long = page.messages.first().copy(text = "a".repeat(8000) + "end", timestamp = 1700000000123L)
+        page = page.copy(messages = listOf(long))
+        val first = call("read_messages", conversation).singleRow()
+        assertEquals("2023-11-14T22:13:20.123Z", first.string("created_at"))
+        val more = """$conversation,"text_cursor":"${first.string("text_cursor")}""""
+        call("read_messages", """$more,"limit":1""", "invalid_arguments")
+        val second = call("read_messages", more).singleRow()
+        val last = call("read_messages", """$conversation,"text_cursor":"${second.string("text_cursor")}"""").singleRow()
+        assertEquals("end", last.string("text"))
+        assertEquals(first.string("message_id"), last.string("message_id"))
+        assertFalse("text_cursor" in last)
+        page = page.copy(messages = listOf(long.copy(text = long.text + "x")))
+        call("read_messages", more, "stale_cursor")
+        page = page.copy(messages = listOf(long.copy(turnId = "different")))
+        call("read_messages", more, "stale_cursor")
+    }
+
     @Test fun negotiatedHistoryNeverFallsBackAndGrantChangesDiscardPartialResults() = runTest {
         start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
         browse()

@@ -722,12 +722,41 @@
               "user",
               "assistant"
             ]
+          },
+          "text_cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "^txt_[A-Za-z0-9_-]+$",
+            "description": "Continue a truncated message in the same conversation. Omit cursor, limit and roles."
           }
         },
         "required": [
           "conversation_id"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "not": {
+          "required": [
+            "text_cursor"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "cursor"
+              ]
+            },
+            {
+              "required": [
+                "limit"
+              ]
+            },
+            {
+              "required": [
+                "roles"
+              ]
+            }
+          ]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -761,6 +790,18 @@
                 "truncated": {
                   "type": "boolean",
                   "description": "True when text was shortened."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Native creation time in UTC when reliable. Never inferred from a turn or fetch time."
+                },
+                "text_cursor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "pattern": "^txt_[A-Za-z0-9_-]+$",
+                  "description": "Continue a truncated message in the same conversation. Omit cursor, limit and roles."
                 }
               },
               "required": [

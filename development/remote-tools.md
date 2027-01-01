@@ -137,3 +137,14 @@ so a new tail does not displace the next unread message. Only null
 `next_cursor` ends available history. `scan_limited` signals a scan budget
 with more history, independently of the source grant's `bounded` flag.
 Human timelines and stored history are unchanged.
+
+### Text continuation
+
+Report created_at only for native message timestamps in milliseconds.
+Codex turn start times and missing timestamps do not qualify. A truncated
+item may supply text_cursor. Use it with only conversation_id to continue
+the same authorized revision, without consuming the history cursor.
+Text references expire in five minutes, store no text and bind the caller,
+target, role filter, source grant and message. Filo checks the full revision
+on its current branch. Older servers require the complete row to be visible
+on reread. Never splice an unverified or displaced fragment.
