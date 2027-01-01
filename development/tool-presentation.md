@@ -12,6 +12,80 @@ without repeating text identical to the displayed error. This preserves diagnost
 result evidence without overriding a recorded failure or changing Room. Stopped calls keep their
 stopped-only presentation.
 
+## Required workflow for adding a tool
+
+Apply this checklist to every new tool and every operation added behind a search/call
+router. Adding a schema and an executor alone leaves the feature incomplete.
+
+1. **Define the contract.** Register the canonical name, input and result schemas, live
+   permission checks, cancellation and one terminal result. Document success, empty
+   pages, partial results, error codes and side-effect receipts. Keep protocol names,
+   arguments, model-facing payloads and stored evidence independent of the UI language.
+2. **Bind the title.** Provide a localized action title and a suitable icon. For a
+   discovered schema, implement [streaming lookup](#search-and-call-title-lookup).
+   Bind the resolved action to the same presentation rules as a direct tool.
+3. **Write the tool summary.** Describe the action in progress and its actual outcome.
+   Supply distinct completed, empty, failed and stopped wording, plus timeout and
+   background states where supported. Define safe subjects, page counts and plural
+   forms. Never use the title, raw JSON or an opaque routing ID as the summary.
+4. **Format errors and details.** Specify failure evidence, known reason keys, unknown
+   and missing-reason fallbacks, safe diagnostic fields and any recovery instructions.
+   Apply [failure formatting](#failure-formatting) before generic label fallbacks.
+   Give Arguments and Result explicit rendering and copy behavior.
+5. **Localize in the same change.** Cover every supported locale, including accessibility
+   text. Check complete phrases, placeholders, plurals and terminology in context.
+   Merge all Android XML resources per locale before comparing keys. A translated
+   sentence with an untranslated action or feature name still fails review.
+6. **Verify before merge.** Exercise native and WebUI cards and expanded details with
+   the same fixtures. Cover partial arguments, success, empty and unknown counts,
+   explicit failure, Stop, malformed results, history replay and a locale switch.
+   Assert coverage of every bundled operation and known error code across locales.
+   Record tests and any unverified surfaces in the change description.
+
+## Search and call title lookup
+
+Follow the MCP timing for any tool whose schema comes from tool search. Search has its
+own localized title. A call starts with its localized router title. As soon as the
+closing quote of the exact top-level selector arrives, resolve the canonical action
+and update that same card, without waiting for the argument object, execution or result.
+Use the bounded JSON prefix reader (4096 characters), including escape handling.
+Ignore nested keys, strings inside arguments, partial values and unknown selectors.
+If the field falls beyond the prefix, use the validated full arguments when available.
+Do not repeatedly parse the full stream or perform another search to render a title.
+
+For app-owned schemas use a lookup table (LUT) keyed by router and exact operation ID.
+Map to a resource key and the action's summary and error rules. Resolve resources in
+the current app locale at display time. Store stable IDs, never translated titles.
+Do not guess titles by splitting underscores or applying English title case. For
+third-party MCP tools preserve the [server metadata contract](#mcp-router-presentation)
+when no app-owned mapping exists. Never let an external name select a built-in action
+from another router. Resolution is display-only. It cannot grant permission, dispatch
+an operation, add a second tool row or reset the lifecycle.
+
+## Failure formatting
+
+Use the same order for direct and routed calls. Resolve failure once from the recorded
+state, explicit provider error or a recognized failing envelope. Only then interpret
+that tool's diagnostic fields. Keep Stop, timeout, successful text beginning with
+`Error:`, `error: null` and ordinary shell exit codes distinct. Do not search user data
+for nested error-looking strings.
+
+For known codes, choose an actionable localized reason by code, using the phone claim
+mapping as the precedent. Preserve additional safe, specific diagnostics in Result.
+For unknown codes prefer a concrete safe message, then a readable code, then a localized
+failure for the attempted action. Accept legacy string errors. Use a generic failure only
+when neither the reason nor action is known. Keep exact codes and meaningful recovery
+hints in details. Never expose credentials, raw transport exceptions or message bodies
+as summary text. Do not rewrite stored data or change what the model receives.
+
+On Android, `ToolPresentationResolver` determines state and extracts evidence.
+`Resources.toolSummary` chooses the localized reason; `toolFailureReasonSummary`
+strips execution wrappers, folds whitespace and caps the short reason at 160 characters
+including the ellipsis. `ToolDetailPresentation` builds the separate detail body;
+`WebUiToolDetail` projects it without reclassifying the result. Do not truncate detail
+text to the summary limit. For example, `Error executing tool 'x': Error: command timeout.`
+becomes `Command timeout` in the English summary only.
+
 ## Lifecycle
 
 The visible lifecycle is deliberately small. `CALLING` and `RUNNING` share one active presentation. They must not create separate user-visible states or wording systems. Terminal presentations are completed, empty, failed, stopped, or running in background.
@@ -138,21 +212,38 @@ same localized title, lifecycle, summary and detail owners; neither changes prot
 
 ## Remote Router Presentation
 
-Keep the localized generic title for `remote_call_tool` until the closing quote of a
-known top-level `name` arrives. Use the same 4096-character JSON prefix reader and
-title formatting as MCP. For example, `read_messages` becomes `Read Messages` while
-the arguments object is still streaming. Nested names and partial or unknown values
-cannot select a title. Persist only the operation name as display metadata. Older
-segments can recover it from the original arguments. When a long arguments object
-precedes the name outside the streaming prefix, use the completed presentation's
-parsed arguments after the result arrives. Compose and WebUI use the
-same title through execution, completion and replay. Preserve the router name,
-original arguments, lifecycle and the separate localized `remote_search_tools` title.
+Apply [streaming lookup](#search-and-call-title-lookup) to `remote_call_tool` using
+root `name` and the [bundled operations](../app/src/main/resources/agora/remote/remote.v1.json).
+The search title is independent of the call title. Persist the operation ID as display
+metadata; recover it from original arguments for older rows. A replay must work offline.
 
-A failed Remote envelope (`ok: false`) supplies the summary from `error.message`
-and retains the exact `error.code` in Result. Missing messages fall back to a
-readable code, then the localized failure text. Keep legacy string errors and
-never inspect a successful payload's nested user data for failure evidence.
+| Selector or entry point | Example title in zh | Summary evidence |
+| --- | --- | --- |
+| `remote_search_tools` | 查找远程工具 | Query and matching tools on this page |
+| `remote_call_tool` before identification | 使用远程工具 | Generic action until a recognized name arrives |
+| `list_devices` | 列出远程设备 | Devices returned on this page |
+| `list_harnesses` | 列出远程执行环境 | Environments returned for the selected device |
+| `list_conversations` | 列出远程对话 | Conversations returned on this page |
+| `get_conversation` | 查看远程对话状态 | Observed state, not message content |
+| `read_messages` | 读取远程消息 | Messages returned on this page |
+| `send_message` | 发送远程消息 | Submitted and delivered are distinct; neither implies a reply |
+| `stop_turn` | 停止远程生成 | Distinguish requesting a stop from a confirmed stop |
+| `get_operation` | 查询远程操作回执 | Report the observed receipt, never repeat the action |
+
+Example fixture in zh: `{"name":"read_mess` keeps `使用远程工具`. When the prefix
+reaches `{"name":"read_messages"`, show `读取远程消息` and `正在读取远程消息…`.
+Two returned items produce `已读取 2 条远程消息`. An empty page with a cursor means
+`本页没有消息`, not that the conversation is empty. A missing count is unknown.
+Use localized quantity resources. Never include a message body in the card summary.
+
+For `ok: false` inspect `error.code`, `error.message` and `error.next` at the router
+boundary. Follow [failure formatting](#failure-formatting). In zh, `not_authorized`
+shows `未获远程访问授权` even if the wire message is `Remote: not authorized.`;
+Result also retains `not_authorized`. `offline` reports an offline connection;
+`stale_target` with `refresh` advises refreshing the target. Do not suggest a retry
+for `none`, and never resend an uncertain write from a formatter. Test missing fields,
+unknown codes, legacy failures, `ok: true` with an error-shaped message inside `data`,
+and pending versus confirmed receipts. Keep protocol fields and raw identifiers intact.
 
 ## Phone Use Tools
 The eleven `phone_*` tools use the shared Phone kind with localized action titles. Individual
@@ -222,6 +313,7 @@ Todo and Subagent tools use explicit built-in kinds and localized action titles,
 English fallback. Their summaries describe the tool action, not a child's generation state: spawn
 starts a child, send queues a message, and wait completes its waiting action without claiming every
 child finished. Raw protocol names, keys, arguments and results remain unchanged. Native and WebUI
-message cards consume the same app-locale resources; browser chrome retains its existing en/zh scope.
+message cards consume the same app-locale resources; browser chrome follows the [localization gate](operations.md).
+Use the [built-in display terminology](interfaces.md#built-in-display-terminology) across surfaces.
 
 Every locale contains the same summary keys and placeholder types. Languages may reorder indexed placeholders. Running text uses `…`. Terminal text has no final period. A change to lifecycle semantics must update every locale and the presentation contract tests in the same change.

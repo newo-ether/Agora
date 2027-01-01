@@ -45,11 +45,24 @@ before changing these routes.
    for a string result. Use `executeOneShotResult` for explicit error metadata,
    or `executeEvents` for streaming with a single terminal completion. Register
    the definition and executor for the same capability. Test invalid arguments,
-   revocation and duplicate completion. Follow [MCP](mcp-tools.md),
-   [tool display](tool-presentation.md) and [skills](skills.md) as applicable.
+   revocation and duplicate completion. Follow [MCP](mcp-tools.md) and
+   [skills](skills.md) as applicable. Every tool and every new operation behind a
+   search/call router must complete the [tool presentation checklist](tool-presentation.md#required-workflow-for-adding-a-tool)
+   in the same change. Include localized titles, streaming selector lookup, lifecycle
+   summaries, formatted errors, details and native/WebUI replay tests.
 3. Extend shared provider fixtures where behavior overlaps Desktop. Keep Android
    capabilities such as [local inference](local-model-runtime.md) and
    [phone control](phone-use.md) behind their own availability checks.
+
+## Built-in display terminology
+
+Use the same term across settings, model pickers, tool titles, summaries, errors and
+WebUI. In simplified Chinese use `提供商` for the model provider, `显示提供商名称`
+for the model editor switch, `ChatGPT 账号` for the built-in account and `远程` for
+Remote controls. In traditional Chinese follow the settings label `服務商` and use
+`遠端` for Remote. Keep translated labels separate from provider IDs, credential keys,
+protocol fields and custom names. Verify existing and new conversations after changing
+language. Do not use a global replacement on stored text.
 
 ## Data, configuration and surfaces
 
