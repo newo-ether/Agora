@@ -57,7 +57,7 @@ class McpToolPresentationTest {
             val raw = segment.copy(toolStructuredResult = null)
             assertEquals(detail, resources.toolDetailPresentation(raw).body)
             assertEquals("Old error", resources.toolSummary(raw.copy(toolResult = """{"error":"old_error"}""")))
-            assertTrue(resources.toolSummary(raw.copy(toolResult = """{"ok":false,"error":{}}""")).startsWith("Failed · "))
+            assertTrue(resources.toolSummary(raw.copy(toolResult = """{"ok":false,"error":{}}""")).startsWith("Failed to "))
             assertEquals("Remote access not authorized", resources.toolSummary(raw.copy(
                 toolResult = """{"ok":false,"error":{"code":"not_authorized"}}""")))
             val success = raw.copy(toolResult = """{"ok":true,"data":$denied}""", toolState = ToolExecutionStates.SUCCEEDED)
