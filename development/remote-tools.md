@@ -188,3 +188,12 @@ Use get_conversation with a unique array of one to eight conversation_ids
 instead of conversation_id. Verify every target and its grant independently.
 Return statuses in request order, without turn handles, state IDs, receipt
 references or message bodies. Reject the entire batch on any failed check.
+
+### Search within a single conversation
+
+read_messages accepts an optional literal query of 1–100 code points with
+roles and paging. Match case-insensitively before truncation. Return a single
+excerpt of up to 240 code points per matching row. Bind cursors to query
+and roles. Search cannot be combined with incremental or text continuation.
+Modern Filo performs the match, and older sources are filtered locally
+within their available history. Do not fetch deferred payloads.

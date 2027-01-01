@@ -96,6 +96,7 @@ internal data class RemoteConversationPage(
     val access: RemoteSessionAccess? = null,
     val agents: List<RemoteChildAgent>? = null,
     val bodyRoles: String? = null, val scanLimited: Boolean = false,
+    val bodySearch: Boolean = false,
     val textCursors: Map<String, String> = emptyMap(),
 )
 /** Input confirmed by the native owner, independent of bounded presentation pages. */

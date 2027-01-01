@@ -222,12 +222,23 @@ internal class FiloClient(
     suspend fun historyBodies(id: String, cursor: String?, roles: String?, limit: Int) = withContext(Dispatchers.Default) {
         val query = if (roles == null) emptyMap() else mapOf("bodyRoles" to roles, "bodyLimit" to limit.toString())
         decodePage(request("v1/sessions/${sessionId(id)}", cursor, query = query)).also { page ->
-            require(page.bodyRoles == roles && (!page.scanLimited || page.nextCursor != null))
+            require(!page.bodySearch && page.bodyRoles == roles && (!page.scanLimited || page.nextCursor != null))
             if (roles != null) require(page.messages.size <= limit && page.messages.all {
                 it.activity == null && it.role in roles.split(',')
             })
         }
     }
+
+    suspend fun searchBodies(id: String, cursor: String?, roles: String, limit: Int, query: String) =
+        withContext(Dispatchers.Default) {
+            val fields = mapOf("bodyRoles" to roles, "bodyLimit" to limit.toString(), "bodyQuery" to query)
+            decodePage(request("v1/sessions/${sessionId(id)}", cursor, query = fields)).also { page ->
+                require(page.bodySearch && page.bodyRoles == roles && page.textCursors.isEmpty())
+                require(page.messages.size <= limit && page.messages.all {
+                    it.activity == null && it.role in roles.split(',') && it.text.codePointCount(0, it.text.length) <= 240
+                })
+            }
+        }
 
     suspend fun toolPayload(session: String, id: String, revision: String): RemoteActivity = withContext(Dispatchers.Default) {
         val data = request("v1/sessions/${sessionId(session)}/payloads",

@@ -220,16 +220,17 @@ internal class RemoteToolSession(
         val roles = text?.roles?.split(',')?.toSet() ?: args["roles"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet()
             ?: setOf("user", "assistant")
         val filter = listOf("user", "assistant").filter { it in roles }.joinToString(",")
+        val query = args.optional("query")?.also { if (it.isBlank()) invalid() }
         val after = args.optional("after_message_id")
         val wait = args.optional("wait_ms")?.toLong() ?: 0L
-        val pos = bookmark(remoteKey(owner, "read", id, filter, after.orEmpty()), args).let {
+        val pos = bookmark(remoteKey(owner, "read", id, filter, after.orEmpty(), query.orEmpty()), args).let {
             if (text == null) it else it.copy(nativeCursor = text.cursor, fence = text.fence)
         }
-        val first = directory.inspect(row.target, pos.nativeCursor, filter, count)
+        val first = directory.inspect(row.target, pos.nativeCursor, filter, count, query = query)
         if (!first.grant.history) denied()
         ask(row, first, "read_messages", count.toString())
         val live = if (settings.read == RemotePolicy.ASK)
-            directory.inspect(row.target, pos.nativeCursor, filter, count) else first
+            directory.inspect(row.target, pos.nativeCursor, filter, count, query = query) else first
         if (!live.grant.history) denied()
         if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
         val sends = if ("user" in roles) receipts.sends(owner, row.target) else emptyList()
@@ -243,13 +244,14 @@ internal class RemoteToolSession(
                 load = { cursor ->
                     checkAccess()
                     val chunk = if (cursor == pos.nativeCursor) head
-                        else directory.inspect(row.target, cursor, filter, count, head)
+                        else directory.inspect(row.target, cursor, filter, count, head, query = query)
                     checkAccess()
                     if (!chunk.grant.history) denied()
                     val batch = chunk.page
                     val fence = remoteKey(batch.access?.binding.orEmpty(), chunk.adapter.bodyHistory.toString())
-                    val bodies = batch.visibleBodies(roles, text != null).map {
-                        RemoteBody(it, fence, cursor, batch.textCursors[it.id])
+                    val bodies = batch.visibleBodies(roles, text != null).mapNotNull {
+                        val message = if (query == null || batch.bodySearch) it else it.excerpt(query) ?: return@mapNotNull null
+                        RemoteBody(message, fence, cursor, batch.textCursors[it.id])
                     }
                     if (after != null) {
                         val index = bodies.indexOfFirst { it.messageId(owner, id) == after }
@@ -269,7 +271,7 @@ internal class RemoteToolSession(
                 },
                 identity = { remoteKey(it.message.role, it.message.id) },
             ) { body ->
-                if (text == null) refs.anchors.put(remoteKey(body.messageId(owner, id), filter), body.anchor(id, filter))
+                if (text == null && query == null) refs.anchors.put(remoteKey(body.messageId(owner, id), filter), body.anchor(id, filter))
                 body.project(owner, id, filter, refs, text?.offset ?: 0, nativeTime, sends)
             }
             val status = when {
@@ -282,6 +284,7 @@ internal class RemoteToolSession(
             }
             val items = if (status == "anchor_invalid") emptyList() else result.items.asReversed()
             val payload = page(items, result.next, head.grant.historyMode != "complete", row.agentName, result.limited)
+            if (query != null) return JsonObject(payload + ("search" to JsonPrimitive(true)))
             return if (status == null) payload else JsonObject(payload + ("update_status" to JsonPrimitive(status)))
         }
         val initial = collect(live)

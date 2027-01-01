@@ -272,6 +272,28 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun roleSearchReturnsOnlyBoundedExcerptsAndBindsQuery() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        val text = "z".repeat(5000) + "literal.*" + "q".repeat(500)
+        page = page.copy(messages = listOf(page.messages.first().copy(text = text), page.messages.last().copy(text = text)))
+        val search = """$conversation,"query":"Literal.*","limit":1"""
+        val result = call("read_messages", search)
+        val item = result.singleRow()
+        assertEquals("assistant", item.string("role"))
+        assertTrue(item.string("text").contains("literal.*"))
+        assertEquals(240, item.string("text").length)
+        assertFalse("text_cursor" in item)
+        val cursor = """"cursor":"${result.string("next_cursor")}""""
+        call("read_messages", """$conversation,$cursor,"query":"other"""", "stale_cursor")
+        assertEquals("user", call("read_messages", "$search,$cursor").singleRow().string("role"))
+        every { client.adapters } returns listOf(source.copy(bodyHistory = true))
+        coEvery { client.searchBodies("native", null, "user", 8, "literal") } returns
+            page.copy(messages = listOf(page.messages.first().copy(text = "literal")), bodySearch = true, bodyRoles = "user")
+        val hit = call("read_messages", """$conversation,"query":"literal","roles":["user"]""")
+        assertEquals("literal", hit.singleRow().string("text"))
+    }
+
     @Test fun batchStatusIssuesNoWriteCredentialsAndRejectsOneMissingGrant() = runTest {
         start(backgroundScope)
         search()

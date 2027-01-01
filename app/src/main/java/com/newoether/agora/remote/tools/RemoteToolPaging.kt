@@ -109,3 +109,11 @@ internal data class RemoteBody(
         if (next != null) put("text_cursor", newRemoteRef("txt").also { refs.texts.put(it, next, 300) })
     }
 }
+
+internal fun RemoteMessage.excerpt(query: String): RemoteMessage? {
+    val index = text.indexOf(query, ignoreCase = true)
+    if (index < 0) return null
+    val start = text.offsetByCodePoints(index, -minOf(70, text.codePointCount(0, index)))
+    val end = text.offsetByCodePoints(start, minOf(240, text.codePointCount(start, text.length)))
+    return copy(text = text.substring(start, end), textContinues = textContinues || start > 0 || end < text.length)
+}

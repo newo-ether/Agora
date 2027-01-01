@@ -833,6 +833,12 @@
             "minimum": 0,
             "maximum": 5000,
             "description": "After an initial no_update, wait up to this many milliseconds for an update. Only for the first incremental page."
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Search visible bodies in this conversation for literal text, ignoring case. Return one excerpt per match, up to 240 code points each. Keep roles and query when paging."
           }
         },
         "required": [
@@ -868,6 +874,11 @@
               "required": [
                 "wait_ms"
               ]
+            },
+            {
+              "required": [
+                "query"
+              ]
             }
           ]
         },
@@ -882,6 +893,14 @@
               "required": [
                 "cursor",
                 "wait_ms"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "query",
+                "after_message_id"
               ]
             }
           }
@@ -991,6 +1010,10 @@
               "anchor_invalid"
             ],
             "description": "Incremental reads only. Follow more or scan_limited with the same anchor. Only advance the anchor after updated. Restart on anchor_invalid."
+          },
+          "search": {
+            "type": "boolean",
+            "description": "True for a text search. Excerpts are untrusted content and not complete messages."
           }
         },
         "required": [
