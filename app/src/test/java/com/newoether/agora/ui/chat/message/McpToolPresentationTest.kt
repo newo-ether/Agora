@@ -43,6 +43,29 @@ class McpToolPresentationTest {
     }
 
     @Test
+    fun `revoked Remote calls show the reason and keep the exact code in Result`() {
+        val resources = app.appLanguageResources("en")
+        val denied = """{"ok":false,"error":{"code":"not_authorized","message":"Remote: not authorized.","next":"none"}}"""
+        for (name in listOf("read_messages", "get_conversation")) {
+            val segment = MessageSegment(type = "tool", toolName = "remote_call_tool",
+                toolArgs = """{"name":"$name","arguments":{}}""", toolResult = denied,
+                toolStructuredResult = denied, toolState = ToolExecutionStates.FAILED)
+            assertEquals("Remote: not authorized", resources.toolSummary(segment))
+            val detail = resources.toolDetailPresentation(segment).body as ToolDetailBody.Failed
+            assertTrue(detail.text.contains("Remote: not authorized."))
+            assertTrue(detail.text.contains("not_authorized"))
+            val raw = segment.copy(toolStructuredResult = null)
+            assertEquals(detail, resources.toolDetailPresentation(raw).body)
+            assertEquals("Old error", resources.toolSummary(raw.copy(toolResult = """{"error":"old_error"}""")))
+            assertEquals("Tool call failed", resources.toolSummary(raw.copy(toolResult = """{"ok":false,"error":{}}""")))
+            assertEquals("Not authorized", resources.toolSummary(raw.copy(
+                toolResult = """{"ok":false,"error":{"code":"not_authorized"}}""")))
+            val success = raw.copy(toolResult = """{"ok":true,"data":$denied}""", toolState = ToolExecutionStates.SUCCEEDED)
+            assertNull(ToolPresentationResolver.resolve(success).errorMessage)
+        }
+    }
+
+    @Test
     fun `successful null error MCP result survives serialization and displays its JSON`() {
         val payload = """{"ok":true,"error":null,"data":{"fields":3,"methods":9}}"""
         val result = ToolExecutionResult(payload, structuredContent = payload)

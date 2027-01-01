@@ -149,6 +149,11 @@ parsed arguments after the result arrives. Compose and WebUI use the
 same title through execution, completion and replay. Preserve the router name,
 original arguments, lifecycle and the separate localized `remote_search_tools` title.
 
+A failed Remote envelope (`ok: false`) supplies the summary from `error.message`
+and retains the exact `error.code` in Result. Missing messages fall back to a
+readable code, then the localized failure text. Keep legacy string errors and
+never inspect a successful payload's nested user data for failure evidence.
+
 ## Phone Use Tools
 The eleven `phone_*` tools use the shared Phone kind with localized action titles. Individual
 native and WebUI cards use the shared Material Symbols Outlined `mobile_hand` icon, matching

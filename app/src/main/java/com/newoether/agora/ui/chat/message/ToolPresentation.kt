@@ -4,6 +4,7 @@ import com.newoether.agora.api.util.MALFORMED_TOOL_CALL_NAME
 import com.newoether.agora.model.MessageSegment
 import com.newoether.agora.model.ToolExecutionStates
 import com.newoether.agora.remote.RemoteSource
+import com.newoether.agora.remote.tools.RemoteToolCatalog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -190,6 +191,7 @@ internal object ToolPresentationResolver {
         )
         val resultEnvelope = resultElement as? JsonObject
         val resultObject = effectiveResultObject(kind, resultEnvelope)
+        val remoteFailure = remoteFailure(toolName, resultEnvelope)
         val errorCode = resultObject.string("error") ?: resultEnvelope.string("error")
         val provider = if (kind == ToolKind.WEB_SEARCH) {
             resultObject.string("provider") ?: resultEnvelope.string("provider")
@@ -239,7 +241,7 @@ internal object ToolPresentationResolver {
             (segment.toolResult != null || segment.toolStructuredResult != null ||
                 explicitState in setOf(ToolPresentationState.COMPLETED, ToolPresentationState.EMPTY)) &&
             !validFileTransferReceipt(resultObject)
-        val failed = !declaredEmpty && (failureCode != null || failedFlag || wireFailure ||
+        val failed = !declaredEmpty && (failureCode != null || remoteFailure != null || failedFlag || wireFailure ||
             kind == ToolKind.FILE_TRANSFER && (fileTransferFailed(resultObject) || invalidTransferReceipt))
         // Desktop resolves empty reads before the gateway drops the content from the preview.
         val semanticEmpty = !failed && isSemanticEmpty(
@@ -258,7 +260,9 @@ internal object ToolPresentationResolver {
         } else if (kind == ToolKind.FILE_TRANSFER) {
             fileTransferError(resultObject, segment.toolResultText ?: segment.toolResult)
         } else {
-            failureCode?.let { code ->
+            remoteFailure.string("message")?.takeIf(String::isNotBlank)
+                ?: remoteFailure.string("code")?.takeIf(String::isNotBlank)?.replace('_', ' ')
+                ?: failureCode?.let { code ->
                 (resultObject.string("message") ?: resultEnvelope.string("message")
                     ?: resultObject.string("detail") ?: resultEnvelope.string("detail"))
                     ?.takeIf { it.isNotBlank() }
@@ -347,6 +351,12 @@ internal object ToolPresentationResolver {
                     }
             } else null,
         )
+    }
+
+    internal fun remoteFailure(toolName: String, result: JsonObject?): JsonObject? {
+        if (toolName != RemoteToolCatalog.CALL && toolName != RemoteToolCatalog.SEARCH) return null
+        if (result.boolean("ok") != false) return null
+        return result?.get("error") as? JsonObject
     }
 
     /** Durable foreground Shell results wrap the terminal job payload in a `result` envelope. */

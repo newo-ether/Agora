@@ -78,6 +78,13 @@ internal data class ToolDetailSearchResult(
     val snippet: String?,
 )
 
+private fun remoteFailureDetail(presentation: ToolPresentation): String? {
+    val error = ToolPresentationResolver.remoteFailure(presentation.toolName, presentation.result as? JsonObject)
+    val code = (error?.get("code") as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return null
+    val message = presentation.errorMessage ?: return code
+    return if (code in message) message else "$message ($code)"
+}
+
 internal fun Resources.toolDetailPresentation(segment: MessageSegment): ToolDetailPresentation {
     if (!segment.usesNativeToolPresentation) return remoteToolDetailPresentation(segment)
     val presentation = ToolPresentationResolver.resolve(segment)
@@ -241,7 +248,7 @@ private fun Resources.toolDetailBody(presentation: ToolPresentation): ToolDetail
             presentation.liveFraction,
         )
         ToolPresentationState.FAILED -> ToolDetailBody.Failed(
-            phoneClaimFailureSummary(presentation) ?: presentation.errorMessage
+            phoneClaimFailureSummary(presentation) ?: remoteFailureDetail(presentation) ?: presentation.errorMessage
                 ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)
                 else getString(R.string.tool_call_failed), presentation.liveOutput,
         )
