@@ -2,8 +2,8 @@
     <string name="remote_tools_desc">选择模型能访问的远程对话和操作</string>
     <string name="remote_tools_access">访问范围</string>
     <string name="remote_tools_none">未授权</string>
-    <string name="remote_tools_device_all">此设备上的所有 Harness 和对话</string>
-    <string name="remote_tools_enable">启用 Remote 工具</string>
+    <string name="remote_tools_device_all">此设备上的所有来源和对话</string>
+    <string name="remote_tools_enable">启用远程工具</string>
     <string name="remote_tools_permissions">操作权限</string>
     <string name="remote_tools_read">读取消息</string>
     <string name="remote_tools_read_desc">将可见的用户和助手正文提供给当前模型</string>
@@ -18,7 +18,7 @@
     <string name="remote_tools_read_prompt">允许当前模型读取最多 %1$s 条消息吗？</string>
     <string name="remote_tools_stop_prompt">停止远端轮次 %1$s 吗？</string>
     <string name="remote_tools_send_prompt">发送这条消息吗？这可能触发远端设备执行操作。</string>
-    <string name="remote_tools_save_failed">无法保存 Remote 授权，请重试。</string>
-    <string name="remote_tools_search">查找 Remote 工具</string>
-    <string name="remote_tools_call">使用 Remote 工具</string>
+    <string name="remote_tools_save_failed">无法保存远程授权，请重试。</string>
+    <string name="remote_tools_search">查找远程工具</string>
+    <string name="remote_tools_call">使用远程工具</string>
 </resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Zalogowano</string>
+    <string name="provider_login_return">Możesz już wrócić do aplikacji Agora.</string>
+    <string name="provider_login_failed">Logowanie nie powiodło się</string>
+    <string name="provider_login_timeout">Upłynął czas logowania</string>
+    <string name="provider_login_cancelled">Anulowano logowanie do ChatGPT</string>
+    <string name="provider_login_state">Niezgodny stan logowania</string>
+    <string name="provider_login_different">Zalogowano się na inne konto ChatGPT. Najpierw się wyloguj.</string>
+    <string name="provider_login_permission">Brak zgody na korzystanie z planu ChatGPT. Włącz ją dla tego agenta i zaloguj się ponownie.</string>
+    <string name="provider_login_expired">Sesja %1$s wygasła. Zaloguj się ponownie.</string>
+    <string name="provider_login_rejected">DeepSeek odrzucił logowanie</string>
+    <string name="provider_login_empty">Pusta odpowiedź logowania z DeepSeek</string>
+    <string name="provider_login_page">DeepSeek zwrócił nieoczekiwaną stronę logowania</string>
+</resources>

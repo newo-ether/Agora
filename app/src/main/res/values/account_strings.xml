@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Signed in</string>
+    <string name="provider_login_return">You can return to Agora now.</string>
+    <string name="provider_login_failed">Sign-in failed</string>
+    <string name="provider_login_timeout">Sign-in timed out</string>
+    <string name="provider_login_cancelled">ChatGPT sign-in was cancelled</string>
+    <string name="provider_login_state">Sign-in state mismatch</string>
+    <string name="provider_login_different">A different ChatGPT account signed in; sign out first</string>
+    <string name="provider_login_permission">ChatGPT plan use was not granted. Enable it for this agent and sign in again.</string>
+    <string name="provider_login_expired">%1$s session ended. Sign in again.</string>
+    <string name="provider_login_rejected">DeepSeek sign-in was rejected</string>
+    <string name="provider_login_empty">DeepSeek sign-in response is empty</string>
+    <string name="provider_login_page">DeepSeek returned an unexpected sign-in page</string>
+</resources>

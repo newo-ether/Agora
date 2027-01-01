@@ -8,7 +8,7 @@
     <string name="alerts_task">接收排程工作和迴圈的通知</string>
     <string name="alerts_system_blocked">Android 已關閉通知</string>
     <string name="alerts_open_system">前往系統設定允許通知</string>
-    <string name="alerts_remote_monitor">Remote 監聽</string>
+    <string name="alerts_remote_monitor">遠端監聽</string>
     <string name="alerts_remote_waiting">正在檢查已配對裝置的核准請求和提問</string>
     <string name="alerts_remote_problem">此遠端對話已無法使用</string>
     <string name="alerts_remote_approval">等待你的核准</string>

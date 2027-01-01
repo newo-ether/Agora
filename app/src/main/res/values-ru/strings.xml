@@ -206,7 +206,7 @@
     <string name="file_unknown_type">Неизвестный тип файла</string>
     <string name="file_unsupported_type">Неподдерживаемый тип файла: %1$s</string>
     <string name="file_too_large">Файл слишком большой (макс. 100 МиБ)</string>
-    <string name="file_sandbox_required">Установите и включите Local Sandbox, чтобы прикрепить этот файл.</string>
+    <string name="file_sandbox_required">Установите и включите локальную песочницу, чтобы прикрепить этот файл.</string>
     <string name="attachment_copy_failed_image">Не удалось загрузить изображение</string>
     <string name="attachment_copy_failed_file">Не удалось загрузить файл</string>
     <string name="pdf_render_failed">Не удалось отрисовать PDF</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">Войдите в аккаунт через браузер. Ключ API не нужен.</string>
     <string name="provider_account_sign_in">Войти</string>
     <string name="provider_account_sign_out">Выйти</string>
+    <string name="image_transcription_empty">Описание изображения пустое.</string>
+    <string name="provider_account_name">Аккаунт %1$s</string>
     <string name="models_show_provider_name">Показывать имя провайдера</string>
     <string name="models_show_provider_name_desc">Добавлять имя провайдера после имени модели.</string>
     <string name="remote_resume_history">Продолжить разговор</string>

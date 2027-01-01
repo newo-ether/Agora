@@ -23,7 +23,7 @@
     <string name="gen_retry_connection">連線或 DNS 解析失敗</string>
     <string name="gen_retry_timeout">網路逾時</string>
     <string name="gen_retry_interrupted">回應中斷或無法解析</string>
-    <string name="gen_retry_upstream">服務供應商的其他暫時性錯誤</string>
+    <string name="gen_retry_upstream">服務商的其他暫時性錯誤</string>
     <string name="gen_retry_unlimited">不限</string>
     <string name="gen_retry_unbounded_attempt">重試 %1$d/∞</string>
     <string name="gen_retry_certificate">憑證驗證失敗</string>
@@ -32,6 +32,6 @@
     <string name="gen_retry_invalid_prompt">無效提示詞或內容政策限制</string>
     <string name="gen_retry_invalid_request">請求參數或模型錯誤</string>
     <string name="gen_retry_other_http">其他 HTTP 錯誤</string>
-    <string name="gen_retry_other_provider">其他供應商錯誤</string>
+    <string name="gen_retry_other_provider">其他服務商錯誤</string>
     <string name="gen_retry_other_network">其他網路錯誤</string>
 </resources>

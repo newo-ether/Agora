@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Вход выполнен</string>
+    <string name="provider_login_return">Теперь можно вернуться в Agora.</string>
+    <string name="provider_login_failed">Не удалось войти</string>
+    <string name="provider_login_timeout">Время входа истекло</string>
+    <string name="provider_login_cancelled">Вход в ChatGPT отменён</string>
+    <string name="provider_login_state">Состояние входа не совпадает</string>
+    <string name="provider_login_different">Выполнен вход в другой аккаунт ChatGPT. Сначала выйдите.</string>
+    <string name="provider_login_permission">Нет разрешения на использование тарифа ChatGPT. Включите его для этого агента и войдите снова.</string>
+    <string name="provider_login_expired">Сеанс %1$s завершён. Войдите снова.</string>
+    <string name="provider_login_rejected">DeepSeek отклонил вход</string>
+    <string name="provider_login_empty">Пустой ответ при входе в DeepSeek</string>
+    <string name="provider_login_page">DeepSeek вернул неожиданную страницу входа</string>
+</resources>

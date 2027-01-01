@@ -26,7 +26,7 @@
     <string name="speech_connection">Kết Nối</string>
     <string name="speech_provider">Nhà Cung Cấp</string>
     <string name="speech_provider_desc">Mẫu có sẵn sẽ điền endpoint và mô hình</string>
-    <string name="speech_base_url">Base URL</string>
+    <string name="speech_base_url">URL gốc</string>
     <string name="speech_use_saved_key_desc">Dùng lại khóa trong cài đặt nhà cung cấp</string>
     <string name="speech_model_presets">Mô Hình Có Sẵn</string>
     <string name="speech_recognition_options">Nhận Dạng</string>

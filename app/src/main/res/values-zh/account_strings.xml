@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">已登录</string>
+    <string name="provider_login_return">现在可以返回 Agora。</string>
+    <string name="provider_login_failed">登录失败</string>
+    <string name="provider_login_timeout">登录超时</string>
+    <string name="provider_login_cancelled">已取消 ChatGPT 登录</string>
+    <string name="provider_login_state">登录状态不匹配</string>
+    <string name="provider_login_different">登录的 ChatGPT 账号不同，请先退出登录</string>
+    <string name="provider_login_permission">未获准使用 ChatGPT 套餐。请为此智能体启用后重新登录。</string>
+    <string name="provider_login_expired">%1$s 会话已结束，请重新登录。</string>
+    <string name="provider_login_rejected">DeepSeek 拒绝了登录请求</string>
+    <string name="provider_login_empty">DeepSeek 登录响应为空</string>
+    <string name="provider_login_page">DeepSeek 返回了异常登录页面</string>
+</resources>

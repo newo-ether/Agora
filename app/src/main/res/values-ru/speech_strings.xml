@@ -26,7 +26,7 @@
     <string name="speech_connection">Подключение</string>
     <string name="speech_provider">Провайдер</string>
     <string name="speech_provider_desc">Шаблоны заполняют адрес и модель</string>
-    <string name="speech_base_url">Base URL</string>
+    <string name="speech_base_url">Базовый URL</string>
     <string name="speech_use_saved_key_desc">Использовать ключ из настроек провайдера</string>
     <string name="speech_model_presets">Шаблоны Моделей</string>
     <string name="speech_recognition_options">Распознавание</string>

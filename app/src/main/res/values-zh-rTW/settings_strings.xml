@@ -71,7 +71,7 @@
     <string name="audio_info_format">格式</string>
     <string name="custom_provider_name_label">服務商名稱</string>
     <string name="custom_provider_name_error">名稱已存在或無效</string>
-    <string name="custom_provider_url_error">需要提供 Base URL</string>
+    <string name="custom_provider_url_error">需要提供 基礎 URL</string>
     <string name="custom_provider_delete_title">刪除服務商？</string>
     <string name="custom_provider_delete_text">刪除服務商 \"%1$s\" 及其所有資料？此操作無法復原。</string>
     <string name="custom_provider_rename">儲存</string>
@@ -231,7 +231,7 @@
     <string name="web_search_exa_desc">帶頁面摘錄的神經搜尋。可透過 Exa 的公共 MCP 端點免金鑰使用。</string>
     <string name="web_search_deepseek_desc">DeepSeek 自研搜尋 API。需要 DeepSeek API 金鑰，按請求計費。</string>
     <string name="web_search_searxng_desc">自行託管元搜尋引擎。建議使用自己的執行個體。</string>
-    <string name="web_search_duckduckgo_desc">免費，無需 API Key。抓取 lite.duckduckgo.com。可能不穩定並觸發反爬保護。</string>
+    <string name="web_search_duckduckgo_desc">免費，無需 API 金鑰。抓取 lite.duckduckgo.com。可能不穩定並觸發反爬保護。</string>
     <string name="web_search_select_provider">選擇搜尋服務商</string>
     <string name="web_search_brave_key">Brave 搜尋 API 金鑰</string>
     <string name="web_search_brave_key_hint">來自 brave.com/search/api/ 的 API 金鑰</string>
@@ -362,7 +362,7 @@
     <string name="title_gen_model">標題模型</string>
     <string name="title_gen_current_model">使用目前模型</string>
     <string name="title_gen_select_model">選擇標題模型</string>
-    <string name="title_gen_prompt">標題 Prompt</string>
+    <string name="title_gen_prompt">標題提示詞</string>
     <string name="title_gen_prompt_desc">生成對話標題時使用的系統指令</string>
 
     <!-- Settings - Image Transcription Page -->
@@ -372,7 +372,7 @@
     <string name="transcription_select_model">選擇轉述模型</string>
     <string name="transcription_batch_size">批次大小</string>
     <string name="transcription_batch_size_desc">每次 API 呼叫處理的圖片數量（1–10）</string>
-    <string name="transcription_prompt">轉述 Prompt</string>
+    <string name="transcription_prompt">轉述提示詞</string>
     <string name="transcription_prompt_desc">每次圖片轉述請求送出的指令</string>
     <string name="transcription_enabled_models">已啟用的模型</string>
     <string name="transcription_no_models_enabled">未啟用任何模型</string>
@@ -386,7 +386,7 @@
     <string name="transcription_label_numbered">圖片轉述 %1$d</string>
     <string name="gguf_vision">圖片理解 +%1$s</string>
     <string name="provider_vision_badge">視覺</string>
-    <string name="prompt_content">Prompt</string>
+    <string name="prompt_content">提示詞</string>
 
     <!-- Settings - Memory Page -->
     <string name="memory_title">記憶</string>
@@ -588,7 +588,7 @@
     <string name="conch_guide_linger">Linux 若要在登入前執行，必須明確選擇啟用 linger。只有需要此行為時才開啟。</string>
     <string name="conch_guide_mode_preserved">已有安裝請保留目前模式，除非你明確打算變更。</string>
     <string name="conch_guide_address_mapping">將安裝程式顯示的可連線服務位址填入伺服器 URL。</string>
-    <string name="conch_guide_key_mapping">將安裝程式提供的 API 金鑰填入 API Key，請妥善保管。</string>
+    <string name="conch_guide_key_mapping">請填入安裝程式提供的 API 金鑰，並妥善保管。</string>
     <string name="filo_guide_title">什麼是 Filo？</string>
     <string name="filo_guide_description">Filo 將 Agora 連線至電腦上受支援的原生程式設計對話。</string>
     <string name="filo_guide_windows_terminal">在目標 Windows x64 電腦上，以系統管理員身分開啟 PowerShell。</string>

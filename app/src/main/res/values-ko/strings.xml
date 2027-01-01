@@ -206,7 +206,7 @@
     <string name="file_unknown_type">알 수 없는 파일 형식</string>
     <string name="file_unsupported_type">지원되지 않는 파일 형식: %1$s</string>
     <string name="file_too_large">파일이 너무 큽니다(최대 100 MiB)</string>
-    <string name="file_sandbox_required">이 파일을 첨부하려면 Local Sandbox를 설치하고 활성화하세요.</string>
+    <string name="file_sandbox_required">이 파일을 첨부하려면 로컬 샌드박스를 설치하고 활성화하세요.</string>
     <string name="attachment_copy_failed_image">이미지를 불러오지 못했습니다</string>
     <string name="attachment_copy_failed_file">파일을 불러오지 못했습니다</string>
     <string name="pdf_render_failed">PDF 렌더링에 실패했습니다</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">브라우저에서 계정으로 로그인합니다. API 키가 필요 없습니다.</string>
     <string name="provider_account_sign_in">로그인</string>
     <string name="provider_account_sign_out">로그아웃</string>
+    <string name="image_transcription_empty">이미지 변환 결과가 비어 있습니다.</string>
+    <string name="provider_account_name">%1$s 계정</string>
     <string name="models_show_provider_name">제공업체 이름 표시</string>
     <string name="models_show_provider_name_desc">모델 이름 뒤에 제공업체 이름을 추가합니다.</string>
     <string name="remote_resume_history">이 대화 계속하기</string>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="provider_user_ca">信任用户证书</string>
-    <string name="provider_user_ca_desc">允许所有模型服务商的 HTTPS 请求信任 Android 用户安装的 CA 证书。受信任的代理可读取请求内容。</string>
+    <string name="provider_user_ca_desc">允许所有模型提供商的 HTTPS 请求信任 Android 用户安装的 CA 证书。受信任的代理可读取请求内容。</string>
 </resources>

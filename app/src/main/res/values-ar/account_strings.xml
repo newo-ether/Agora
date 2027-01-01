@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">تم تسجيل الدخول</string>
+    <string name="provider_login_return">يمكنك الآن العودة إلى Agora.</string>
+    <string name="provider_login_failed">تعذر تسجيل الدخول</string>
+    <string name="provider_login_timeout">انتهت مهلة تسجيل الدخول</string>
+    <string name="provider_login_cancelled">أُلغي تسجيل الدخول إلى ChatGPT</string>
+    <string name="provider_login_state">حالة تسجيل الدخول غير متطابقة</string>
+    <string name="provider_login_different">تم تسجيل الدخول بحساب ChatGPT آخر. سجّل الخروج أولاً.</string>
+    <string name="provider_login_permission">لم يُسمح باستخدام خطة ChatGPT. فعّلها لهذا الوكيل وسجّل الدخول مجددًا.</string>
+    <string name="provider_login_expired">انتهت جلسة %1$s. سجّل الدخول مجددًا.</string>
+    <string name="provider_login_rejected">رفض DeepSeek تسجيل الدخول</string>
+    <string name="provider_login_empty">استجابة تسجيل الدخول إلى DeepSeek فارغة</string>
+    <string name="provider_login_page">أعاد DeepSeek صفحة تسجيل دخول غير متوقعة</string>
+</resources>

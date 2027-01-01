@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Đã đăng nhập</string>
+    <string name="provider_login_return">Bạn có thể quay lại Agora.</string>
+    <string name="provider_login_failed">Đăng nhập thất bại</string>
+    <string name="provider_login_timeout">Hết thời gian đăng nhập</string>
+    <string name="provider_login_cancelled">Đã hủy đăng nhập ChatGPT</string>
+    <string name="provider_login_state">Trạng thái đăng nhập không khớp</string>
+    <string name="provider_login_different">Đã đăng nhập bằng tài khoản ChatGPT khác. Hãy đăng xuất trước.</string>
+    <string name="provider_login_permission">Chưa được phép dùng gói ChatGPT. Hãy bật cho tác tử này rồi đăng nhập lại.</string>
+    <string name="provider_login_expired">Phiên %1$s đã kết thúc. Hãy đăng nhập lại.</string>
+    <string name="provider_login_rejected">DeepSeek từ chối đăng nhập</string>
+    <string name="provider_login_empty">Phản hồi đăng nhập DeepSeek trống</string>
+    <string name="provider_login_page">DeepSeek trả về trang đăng nhập không mong đợi</string>
+</resources>

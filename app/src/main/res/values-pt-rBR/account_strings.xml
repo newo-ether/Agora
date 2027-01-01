@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Sessão iniciada</string>
+    <string name="provider_login_return">Agora você pode voltar ao Agora.</string>
+    <string name="provider_login_failed">Falha ao entrar</string>
+    <string name="provider_login_timeout">Tempo de login esgotado</string>
+    <string name="provider_login_cancelled">Login no ChatGPT cancelado</string>
+    <string name="provider_login_state">O estado do login não corresponde</string>
+    <string name="provider_login_different">Outra conta do ChatGPT entrou. Saia primeiro.</string>
+    <string name="provider_login_permission">O uso do plano ChatGPT não foi autorizado. Ative-o para este agente e entre novamente.</string>
+    <string name="provider_login_expired">A sessão do %1$s terminou. Entre novamente.</string>
+    <string name="provider_login_rejected">O DeepSeek recusou o login</string>
+    <string name="provider_login_empty">Resposta de login do DeepSeek vazia</string>
+    <string name="provider_login_page">O DeepSeek retornou uma página de login inesperada</string>
+</resources>

@@ -26,7 +26,7 @@
     <string name="speech_connection">Conexión</string>
     <string name="speech_provider">Proveedor</string>
     <string name="speech_provider_desc">Los ajustes predefinidos rellenan el endpoint y el modelo</string>
-    <string name="speech_base_url">Base URL</string>
+    <string name="speech_base_url">URL base</string>
     <string name="speech_use_saved_key_desc">Reutiliza la clave de la configuración del proveedor</string>
     <string name="speech_model_presets">Modelos Predefinidos</string>
     <string name="speech_recognition_options">Reconocimiento</string>

@@ -26,7 +26,7 @@
     <string name="speech_connection">연결</string>
     <string name="speech_provider">제공자</string>
     <string name="speech_provider_desc">프리셋이 엔드포인트와 모델을 채웁니다</string>
-    <string name="speech_base_url">Base URL</string>
+    <string name="speech_base_url">기본 URL</string>
     <string name="speech_use_saved_key_desc">제공자 설정의 키를 재사용</string>
     <string name="speech_model_presets">모델 프리셋</string>
     <string name="speech_recognition_options">인식</string>

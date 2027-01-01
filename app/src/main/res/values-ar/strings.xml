@@ -206,7 +206,7 @@
     <string name="file_unknown_type">نوع ملف غير معروف</string>
     <string name="file_unsupported_type">نوع ملف غير مدعوم: %1$s</string>
     <string name="file_too_large">الملف كبير جدًا (بحد أقصى 100 MiB)</string>
-    <string name="file_sandbox_required">ثبّت Local Sandbox وفعّله لإرفاق هذا الملف.</string>
+    <string name="file_sandbox_required">ثبّت صندوق الرمل المحلي وفعّله لإرفاق هذا الملف.</string>
     <string name="attachment_copy_failed_image">فشل تحميل الصورة</string>
     <string name="attachment_copy_failed_file">فشل تحميل الملف</string>
     <string name="pdf_render_failed">فشل عرض ملف PDF</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">سجّل الدخول بحسابك في المتصفح. لا حاجة إلى مفتاح API.</string>
     <string name="provider_account_sign_in">تسجيل الدخول</string>
     <string name="provider_account_sign_out">تسجيل الخروج</string>
+    <string name="image_transcription_empty">نسخ الصورة فارغ.</string>
+    <string name="provider_account_name">حساب %1$s</string>
     <string name="models_show_provider_name">إظهار اسم المزوّد</string>
     <string name="models_show_provider_name_desc">إضافة اسم المزوّد بعد اسم النموذج.</string>
     <string name="remote_resume_history">متابعة هذه المحادثة</string>

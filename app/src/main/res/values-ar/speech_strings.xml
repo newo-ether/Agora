@@ -26,7 +26,7 @@
     <string name="speech_connection">الاتصال</string>
     <string name="speech_provider">المزوّد</string>
     <string name="speech_provider_desc">تملأ الإعدادات المسبقة نقطة النهاية والنموذج</string>
-    <string name="speech_base_url">Base URL</string>
+    <string name="speech_base_url">عنوان URL الأساسي</string>
     <string name="speech_use_saved_key_desc">إعادة استخدام المفتاح من إعدادات المزوّد</string>
     <string name="speech_model_presets">نماذج مسبقة</string>
     <string name="speech_recognition_options">التعرف</string>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Sesión iniciada</string>
+    <string name="provider_login_return">Ya puedes volver a Agora.</string>
+    <string name="provider_login_failed">Error al iniciar sesión</string>
+    <string name="provider_login_timeout">Se agotó el tiempo de inicio de sesión</string>
+    <string name="provider_login_cancelled">Se canceló el inicio de sesión en ChatGPT</string>
+    <string name="provider_login_state">El estado de inicio de sesión no coincide</string>
+    <string name="provider_login_different">Se inició sesión con otra cuenta de ChatGPT. Cierra sesión primero.</string>
+    <string name="provider_login_permission">No se autorizó el uso del plan de ChatGPT. Actívalo para este agente y vuelve a iniciar sesión.</string>
+    <string name="provider_login_expired">La sesión de %1$s ha finalizado. Vuelve a iniciar sesión.</string>
+    <string name="provider_login_rejected">DeepSeek rechazó el inicio de sesión</string>
+    <string name="provider_login_empty">La respuesta de inicio de sesión de DeepSeek está vacía</string>
+    <string name="provider_login_page">DeepSeek devolvió una página de inicio de sesión inesperada</string>
+</resources>

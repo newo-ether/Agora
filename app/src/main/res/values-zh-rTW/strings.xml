@@ -41,9 +41,9 @@
     <string name="local_model_idle_retention_desc">本機模型閒置後在卸載前繼續保留於記憶體的時間</string>
     <string name="local_model_idle_retention_immediate">立即</string>
     <string name="local_model_idle_retention_minutes">%1$d 分鐘</string>
-    <string name="local_mmproj_path">Vision Projector 路徑（選用）</string>
-    <string name="local_mmproj_path_hint">選擇 vision 的 mmproj .gguf 檔案</string>
-    <string name="local_mmproj_path_label">Vision projector (.mmproj)</string>
+    <string name="local_mmproj_path">視覺投影器 路徑（選用）</string>
+    <string name="local_mmproj_path_hint">為視覺模型選擇 mmproj .gguf 檔案</string>
+    <string name="local_mmproj_path_label">視覺投影器 (.mmproj)</string>
 
     <!-- Video Slicing -->
     <string name="video_slice_title">影片幀擷取</string>
@@ -59,7 +59,7 @@
     <string name="file_unknown_type">未知檔案類型</string>
     <string name="file_unsupported_type">不支援的檔案類型: %1$s</string>
     <string name="file_too_large">檔案過大（最大 100 MiB）</string>
-    <string name="file_sandbox_required">請安裝並開啟 Local Sandbox 後再試一次。</string>
+    <string name="file_sandbox_required">請安裝並開啟 本機沙箱 後再試一次。</string>
     <string name="attachment_copy_failed_image">圖片載入失敗</string>
     <string name="attachment_copy_failed_file">檔案載入失敗</string>
     <string name="pdf_render_failed">PDF 渲染失敗</string>
@@ -195,7 +195,7 @@
     <string name="no_messages_to_cache">沒有需要快取的訊息。</string>
     <string name="all_messages_already_cached">所有 %1$d 則訊息均已快取。</string>
     <string name="no_api_key_configured">未設定 API 金鑰。</string>
-    <string name="no_api_key_for_provider">未設定 %s 的憑證，請在設定中新增 API 金鑰或 Base URL。</string>
+    <string name="no_api_key_for_provider">未設定 %s 的憑證，請在設定中新增 API 金鑰或 基礎 URL。</string>
     <string name="local_model_not_found">本機模型檔案不存在，請重新匯入模型。</string>
     <string name="local_context_exceeded">這段對話需要 %1$d 個提示詞元，但本機模型上下文只有 %2$d 個詞元。請減少上下文視窗，或調高模型上下文大小。</string>
     <string name="all_messages_cached">已快取全部 %1$d 則訊息。</string>
@@ -236,7 +236,7 @@
     <string name="onboarding_api_key_for">輸入 %1$s 的 API 金鑰。</string>
     <string name="onboarding_custom_title">自訂服務商</string>
     <string name="onboarding_custom_desc">連線至自訂端點。</string>
-    <string name="onboarding_custom_base_url_hint">Base URL（如 https://api.example.com/v1）</string>
+    <string name="onboarding_custom_base_url_hint">基礎 URL（如 https://api.example.com/v1）</string>
     <string name="onboarding_skip">略過</string>
     <string name="onboarding_continue">繼續</string>
     <string name="onboarding_get_started">開始使用</string>
@@ -430,7 +430,7 @@
     <string name="developer_options_export_share_title">分享 Agora 診斷套件</string>
     <string name="developer_options_export_failed">無法建立診斷套件。</string>
     <string name="responses_api">Responses API</string>
-    <string name="responses_api_desc">使用供應商的 /responses 端點，而非 Chat Completions。</string>
+    <string name="responses_api_desc">使用服務商的 /responses 端點，而非 Chat Completions。</string>
     <string name="context_compact_failed">壓縮失敗</string>
 
     <string name="generation_error_authentication">驗證失敗，請檢查 API 金鑰。</string>
@@ -508,11 +508,13 @@
     <string name="provider_account_balance">儲值餘額</string>
     <string name="provider_account_bonus_balance">贈金餘額</string>
     <string name="provider_account_waiting">正在等待瀏覽器…</string>
-    <string name="provider_account_desc">在瀏覽器中登入帳號，無需 API Key。</string>
+    <string name="provider_account_desc">在瀏覽器中登入帳號，無需 API 金鑰。</string>
     <string name="provider_account_sign_in">登入</string>
     <string name="provider_account_sign_out">登出</string>
-    <string name="models_show_provider_name">顯示 Provider 名稱</string>
-    <string name="models_show_provider_name_desc">在模型名稱後附加服務供應商名稱。</string>
+    <string name="image_transcription_empty">圖片轉錄結果為空。</string>
+    <string name="provider_account_name">%1$s 帳號</string>
+    <string name="models_show_provider_name">顯示服務商名稱</string>
+    <string name="models_show_provider_name_desc">在模型名稱後附加服務商名稱。</string>
     <string name="remote_resume_history">繼續此會話</string>
     <string name="thought_for_a_while">思考了一會兒</string>
     <string name="thought_for_a_while_called_tools">思考了一會兒，呼叫 %1$d 個工具</string>

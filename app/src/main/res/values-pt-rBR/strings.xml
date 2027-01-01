@@ -206,7 +206,7 @@
     <string name="file_unknown_type">Tipo de arquivo desconhecido</string>
     <string name="file_unsupported_type">Tipo de arquivo não suportado: %1$s</string>
     <string name="file_too_large">Arquivo muito grande (máx. 100 MiB)</string>
-    <string name="file_sandbox_required">Instale e ative o Local Sandbox para anexar este arquivo.</string>
+    <string name="file_sandbox_required">Instale e ative o a sandbox local para anexar este arquivo.</string>
     <string name="attachment_copy_failed_image">Falha ao carregar a imagem</string>
     <string name="attachment_copy_failed_file">Falha ao carregar o arquivo</string>
     <string name="pdf_render_failed">Falha ao renderizar o PDF</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">Entre com sua conta no navegador. Não é preciso chave de API.</string>
     <string name="provider_account_sign_in">Entrar</string>
     <string name="provider_account_sign_out">Sair</string>
+    <string name="image_transcription_empty">A transcrição da imagem está vazia.</string>
+    <string name="provider_account_name">Conta do %1$s</string>
     <string name="models_show_provider_name">Mostrar nome do provedor</string>
     <string name="models_show_provider_name_desc">Adicionar o nome do provedor após o nome do modelo.</string>
     <string name="remote_resume_history">Continuar esta conversa</string>

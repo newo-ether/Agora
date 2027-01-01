@@ -526,6 +526,8 @@
     <string name="learn_more">Dowiedz się więcej...</string>
     <string name="local_model_limitations_title">Ograniczenia modeli lokalnych</string>
     <string name="local_model_limitations_body">Modele lokalne ogranicza pamięć dostępna na urządzeniach mobilnych. Rozmiar kontekstu jest jednym z głównych ograniczeń. Kontekst często obejmuje prompt systemowy, definicje narzędzi lub funkcji oraz umiejętności. Aby zmniejszyć początkowe zużycie kontekstu, otwórz menu z trzema kropkami obok selektora modelu i włącz tryb małego kontekstu.</string>
+    <string name="image_transcription_empty">Transkrypcja obrazu jest pusta.</string>
+    <string name="provider_account_name">Konto %1$s</string>
     <string name="models_show_provider_name">Pokaż nazwę dostawcy</string>
     <string name="models_show_provider_name_desc">Dołącz nazwę dostawcy do nazwy modelu.</string>
     <string name="remote_resume_history">Kontynuuj tę rozmowę</string>

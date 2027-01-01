@@ -8,7 +8,7 @@
     <string name="alerts_task">接收定时任务和循环执行的通知</string>
     <string name="alerts_system_blocked">Android 已关闭通知</string>
     <string name="alerts_open_system">前往系统设置允许通知</string>
-    <string name="alerts_remote_monitor">Remote 监听</string>
+    <string name="alerts_remote_monitor">远程监听</string>
     <string name="alerts_remote_waiting">正在检查已配对设备上的审批和提问</string>
     <string name="alerts_remote_problem">此远程会话已不可用</string>
     <string name="alerts_remote_approval">等待你的审批</string>

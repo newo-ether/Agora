@@ -206,7 +206,7 @@
     <string name="file_unknown_type">不明なファイル形式</string>
     <string name="file_unsupported_type">非対応のファイル形式: %1$s</string>
     <string name="file_too_large">ファイルが大きすぎます（最大 100 MiB）</string>
-    <string name="file_sandbox_required">このファイルを添付するには Local Sandbox をインストールして有効にしてください。</string>
+    <string name="file_sandbox_required">このファイルを添付するには ローカルサンドボックス をインストールして有効にしてください。</string>
     <string name="attachment_copy_failed_image">画像の読み込みに失敗しました</string>
     <string name="attachment_copy_failed_file">ファイルの読み込みに失敗しました</string>
     <string name="pdf_render_failed">PDF のレンダリングに失敗しました</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">ブラウザでアカウントにログインします。API キーは不要です。</string>
     <string name="provider_account_sign_in">ログイン</string>
     <string name="provider_account_sign_out">ログアウト</string>
+    <string name="image_transcription_empty">画像の文字起こし結果が空です。</string>
+    <string name="provider_account_name">%1$s アカウント</string>
     <string name="models_show_provider_name">プロバイダー名を表示</string>
     <string name="models_show_provider_name_desc">モデル名の後にプロバイダー名を追加します。</string>
     <string name="remote_resume_history">この会話を続ける</string>

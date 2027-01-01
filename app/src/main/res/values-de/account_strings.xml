@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Angemeldet</string>
+    <string name="provider_login_return">Du kannst jetzt zu Agora zurückkehren.</string>
+    <string name="provider_login_failed">Anmeldung fehlgeschlagen</string>
+    <string name="provider_login_timeout">Zeitüberschreitung bei der Anmeldung</string>
+    <string name="provider_login_cancelled">ChatGPT-Anmeldung abgebrochen</string>
+    <string name="provider_login_state">Anmeldestatus stimmt nicht überein</string>
+    <string name="provider_login_different">Ein anderes ChatGPT-Konto ist angemeldet. Melde dich zuerst ab.</string>
+    <string name="provider_login_permission">Die Nutzung des ChatGPT-Abos ist nicht erlaubt. Aktiviere sie für diesen Agenten und melde dich erneut an.</string>
+    <string name="provider_login_expired">Die Sitzung bei %1$s ist abgelaufen. Melde dich erneut an.</string>
+    <string name="provider_login_rejected">DeepSeek hat die Anmeldung abgelehnt</string>
+    <string name="provider_login_empty">Leere Anmeldeantwort von DeepSeek</string>
+    <string name="provider_login_page">DeepSeek hat eine unerwartete Anmeldeseite zurückgegeben</string>
+</resources>

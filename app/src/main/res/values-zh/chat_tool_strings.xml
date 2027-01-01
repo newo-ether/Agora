@@ -128,7 +128,7 @@
     <string name="embedding_general">通用</string>
     <string name="embedding_cache_status">缓存</string>
     <string name="embedding_use_saved_key">使用已保存的 %1$s 密钥</string>
-    <string name="embedding_use_saved_key_desc">来自对话服务商设置</string>
+    <string name="embedding_use_saved_key_desc">来自对话提供商设置</string>
     <string name="embedding_model_id_hint">模型 ID，例如 text-embedding-3-small</string>
     <string name="embedding_model_locked_desc">已缓存的向量属于此模型。要换模型请新建一个。</string>
     <string name="embedding_model_file">模型文件</string>

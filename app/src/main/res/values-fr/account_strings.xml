@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">Connexion réussie</string>
+    <string name="provider_login_return">Vous pouvez maintenant revenir à Agora.</string>
+    <string name="provider_login_failed">Échec de la connexion</string>
+    <string name="provider_login_timeout">Délai de connexion dépassé</string>
+    <string name="provider_login_cancelled">Connexion à ChatGPT annulée</string>
+    <string name="provider_login_state">L’état de connexion ne correspond pas</string>
+    <string name="provider_login_different">Un autre compte ChatGPT est connecté. Déconnectez-vous d’abord.</string>
+    <string name="provider_login_permission">L’utilisation du forfait ChatGPT n’est pas autorisée. Activez-la pour cet agent et reconnectez-vous.</string>
+    <string name="provider_login_expired">La session %1$s a expiré. Reconnectez-vous.</string>
+    <string name="provider_login_rejected">Connexion refusée par DeepSeek</string>
+    <string name="provider_login_empty">Réponse de connexion de DeepSeek vide</string>
+    <string name="provider_login_page">DeepSeek a renvoyé une page de connexion inattendue</string>
+</resources>

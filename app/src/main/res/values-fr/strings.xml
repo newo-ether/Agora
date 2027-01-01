@@ -206,7 +206,7 @@
     <string name="file_unknown_type">Type de fichier inconnu</string>
     <string name="file_unsupported_type">Type de fichier non pris en charge : %1$s</string>
     <string name="file_too_large">Fichier trop volumineux (max. 100 Mio)</string>
-    <string name="file_sandbox_required">Installez et activez Local Sandbox pour joindre ce fichier.</string>
+    <string name="file_sandbox_required">Installez et activez le bac à sable local pour joindre ce fichier.</string>
     <string name="attachment_copy_failed_image">Échec du chargement de l\'image</string>
     <string name="attachment_copy_failed_file">Échec du chargement du fichier</string>
     <string name="pdf_render_failed">Échec du rendu du PDF</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">Connectez-vous avec votre compte dans le navigateur. Aucune clé API nécessaire.</string>
     <string name="provider_account_sign_in">Se connecter</string>
     <string name="provider_account_sign_out">Se déconnecter</string>
+    <string name="image_transcription_empty">La transcription de l’image est vide.</string>
+    <string name="provider_account_name">Compte %1$s</string>
     <string name="models_show_provider_name">Afficher le nom du fournisseur</string>
     <string name="models_show_provider_name_desc">Ajouter le nom du fournisseur après le nom du modèle.</string>
     <string name="remote_resume_history">Continuer cette conversation</string>

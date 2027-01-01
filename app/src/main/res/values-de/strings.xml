@@ -206,7 +206,7 @@
     <string name="file_unknown_type">Unbekannter Dateityp</string>
     <string name="file_unsupported_type">Nicht unterstützter Dateityp: %1$s</string>
     <string name="file_too_large">Datei zu groß (max. 100 MiB)</string>
-    <string name="file_sandbox_required">Installiere und aktiviere Local Sandbox, um diese Datei anzuhängen.</string>
+    <string name="file_sandbox_required">Installiere und aktiviere die lokale Sandbox, um diese Datei anzuhängen.</string>
     <string name="attachment_copy_failed_image">Bild konnte nicht geladen werden</string>
     <string name="attachment_copy_failed_file">Datei konnte nicht geladen werden</string>
     <string name="pdf_render_failed">PDF konnte nicht gerendert werden</string>
@@ -571,6 +571,8 @@
     <string name="provider_account_desc">Melde dich im Browser mit deinem Konto an. Kein API-Schlüssel nötig.</string>
     <string name="provider_account_sign_in">Anmelden</string>
     <string name="provider_account_sign_out">Abmelden</string>
+    <string name="image_transcription_empty">Die Bildtranskription ist leer.</string>
+    <string name="provider_account_name">%1$s-Konto</string>
     <string name="models_show_provider_name">Anbieternamen anzeigen</string>
     <string name="models_show_provider_name_desc">Den Anbieternamen an den Modellnamen anhängen.</string>
     <string name="remote_resume_history">Diese Unterhaltung fortsetzen</string>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_login_signed_in">ログインしました</string>
+    <string name="provider_login_return">Agora に戻ってください。</string>
+    <string name="provider_login_failed">ログインできませんでした</string>
+    <string name="provider_login_timeout">ログインがタイムアウトしました</string>
+    <string name="provider_login_cancelled">ChatGPT へのログインをキャンセルしました</string>
+    <string name="provider_login_state">ログイン状態が一致しません</string>
+    <string name="provider_login_different">別の ChatGPT アカウントでログインしています。先にログアウトしてください。</string>
+    <string name="provider_login_permission">ChatGPT プランの利用が許可されていません。このエージェントで有効にして再度ログインしてください。</string>
+    <string name="provider_login_expired">%1$s のセッションが終了しました。再度ログインしてください。</string>
+    <string name="provider_login_rejected">DeepSeek にログインを拒否されました</string>
+    <string name="provider_login_empty">DeepSeek のログイン応答が空です</string>
+    <string name="provider_login_page">DeepSeek から予期しないログインページが返されました</string>
+</resources>
