@@ -1,8 +1,43 @@
 package com.newoether.agora.data.local
 
+import androidx.room.Embedded
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+// SQLite stores an unbounded prompt, but Android requires each result row to fit one CursorWindow.
+// Keep ordinary reads in a single query and distinguish an omitted large value from a real NULL.
+private const val PROMPT_BYTES = 262144
+private const val LOOP_ROWS = """
+    SELECT conversationId, intervalMs, nextFireAt, cycleCount, maxCycles, active, revision,
+           ifnull(length(CAST(prompt AS BLOB)), 0) AS promptBytes,
+           CASE WHEN length(CAST(prompt AS BLOB)) <= $PROMPT_BYTES THEN prompt END AS prompt
+    FROM loops
+"""
+
+data class LoopReadRow(@Embedded val loop: LoopEntity, val promptBytes: Int)
+
+private suspend fun ChatAutomationDao.resolveLoops(
+    rows: List<LoopReadRow>,
+    activeOnly: Boolean,
+): List<LoopEntity> = if (rows.any { it.promptBytes > PROMPT_BYTES }) {
+    readLargeLoops(null, activeOnly)
+} else rows.map { it.loop }
+
+private suspend fun ChatAutomationDao.hydrateLoop(row: LoopReadRow): LoopEntity {
+    val (loop, size) = row
+    if (size <= PROMPT_BYTES) return loop
+    val bytes = ByteArray(size)
+    for (offset in bytes.indices step PROMPT_BYTES) {
+        val chunk = loopPromptChunk(loop.conversationId, offset + 1)
+        check(chunk.size == minOf(PROMPT_BYTES, size - offset))
+        chunk.copyInto(bytes, offset)
+    }
+    // A multibyte sequence can cross a slice boundary.
+    return loop.copy(prompt = bytes.decodeToString())
+}
 
 /**
  * Task and Loop persistence declarations inherited by [ChatDao].
@@ -75,14 +110,53 @@ interface ChatAutomationDao {
     suspend fun getAllTasksList(): List<TaskEntity>
 
     // ── Loops ─────────────────────────────────────────────────
-    @Query("SELECT * FROM loops WHERE conversationId = :conversationId")
-    fun getLoop(conversationId: String): Flow<LoopEntity?>
+    @Query("$LOOP_ROWS WHERE conversationId = :conversationId")
+    fun observeLoopRow(conversationId: String): Flow<LoopReadRow?>
 
-    @Query("SELECT * FROM loops WHERE active = 1")
-    suspend fun getActiveLoops(): List<LoopEntity>
+    fun getLoop(conversationId: String): Flow<LoopEntity?> =
+        observeLoopRow(conversationId).map { row ->
+            if (row != null && row.promptBytes > PROMPT_BYTES) {
+                readLargeLoops(conversationId, false).singleOrNull()
+            } else row?.loop
+        }
 
-    @Query("SELECT * FROM loops WHERE active = 1")
-    fun observeActiveLoops(): Flow<List<LoopEntity>>
+    @Query("$LOOP_ROWS WHERE active = 1")
+    fun observeActiveLoopRows(): Flow<List<LoopReadRow>>
+
+    fun observeActiveLoops(): Flow<List<LoopEntity>> =
+        observeActiveLoopRows().map { resolveLoops(it, activeOnly = true) }
+
+    @Query("$LOOP_ROWS WHERE active = 1")
+    suspend fun activeLoopRows(): List<LoopReadRow>
+
+    suspend fun getActiveLoops(): List<LoopEntity> = resolveLoops(activeLoopRows(), activeOnly = true)
+
+    @Query(LOOP_ROWS)
+    suspend fun allLoopRows(): List<LoopReadRow>
+
+    suspend fun getAllLoopsList(): List<LoopEntity> = resolveLoops(allLoopRows(), activeOnly = false)
+
+    @Query("$LOOP_ROWS WHERE conversationId = :conversationId")
+    suspend fun loopRows(conversationId: String): List<LoopReadRow>
+
+    /** Already in the export's deferred read transaction. Never promote it to a writer. */
+    suspend fun getLoopsForConversationSnapshot(conversationId: String): List<LoopEntity> =
+        loopRows(conversationId).map { hydrateLoop(it) }
+
+    @Query("SELECT substr(CAST(prompt AS BLOB), :start, $PROMPT_BYTES) FROM loops WHERE conversationId = :id")
+    suspend fun loopPromptChunk(id: String, start: Int): ByteArray
+
+    // Re-read metadata and every slice in the same transaction. A concurrent stop, replacement
+    // or deletion between the initial query and this fallback must not mix revisions.
+    @Transaction
+    suspend fun readLargeLoops(conversationId: String?, activeOnly: Boolean): List<LoopEntity> {
+        val rows = when {
+            conversationId != null -> loopRows(conversationId)
+            activeOnly -> activeLoopRows()
+            else -> allLoopRows()
+        }
+        return rows.map { hydrateLoop(it) }
+    }
 
     /** Raw row write; callers use [ChatDao.upsertLoop], which also marks the conversation changed. */
     @Upsert
@@ -156,9 +230,4 @@ interface ChatAutomationDao {
 
     @Query("DELETE FROM loops")
     suspend fun deleteAllLoops()
-
-    @Query("SELECT * FROM loops")
-    suspend fun getAllLoopsList(): List<LoopEntity>
-    @Query("SELECT * FROM loops WHERE conversationId = :conversationId")
-    suspend fun getLoopsForConversationSnapshot(conversationId: String): List<LoopEntity>
 }

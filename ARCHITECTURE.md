@@ -565,7 +565,10 @@ The local persistence declarations are split by responsibility without creating 
   common graph/Run/embedding/export declarations plus cross-domain transactions;
 - `ChatContextCompactDao.kt` owns only atomic same-row fresh-Run Recompact substitution, target-only
   Compact deletion, necessary graph rewiring, and their narrow declarations;
-- `ChatAutomationDao.kt` owns the inherited Task and Loop row declarations;
+- `ChatAutomationDao.kt` owns the inherited Task and Loop row declarations.
+  Loop queries keep prompts up to 256 KiB inline. Larger values are read as bounded
+  byte slices in one transaction and decoded together to preserve split UTF-8 sequences.
+  Export reuses its existing deferred read snapshot for all slices.
 - `ChatDatabase.kt` owns Room composition, migrations and transaction dispatch.
 
 The [semantic index](development/semantic-search.md) tracks pending work and
