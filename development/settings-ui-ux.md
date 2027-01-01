@@ -38,6 +38,12 @@ layout, states, density, or interaction design has been approved.
   `SettingsItem` and contain a leading icon, a title, and a supporting
   description. Omitting any of those elements requires an explicit approved
   exception; a title-only destination card is not compliant.
+- Match the main Settings page when laying out consecutive category groups. Its
+  20 dp gap comes before the next label's own vertical padding. Keep the 2 dp
+  separation between rows within a group. Never stack two group spacers.
+- Keep explanatory copy inside its setting row or the relevant confirmation.
+  Do not append detached explanatory text below the final group. Every Settings
+  dialog title uses `FontWeight.Bold`, including permission confirmations.
 - Navigable Settings cards and rows do not render `>`, `KeyboardArrowRight`,
   `ChevronRight`, or an equivalent passive disclosure glyph. The whole row is
   the navigation target. Trailing content is reserved for an actual value,
@@ -77,7 +83,18 @@ layout, states, density, or interaction design has been approved.
 
 ## Remote tool settings
 
-Follow [Remote tools](remote-tools.md) for device scope, confirmation and defaults.
+The Remote page contains the global switch and, when enabled, one Action
+permissions group. Use the same spacing as `SettingsCategoryHome`. The switch
+description explains that enabling covers all conversations on paired devices.
+No Access scope group, device picker, pairing shortcut, reset row, footer, toolbar
+refresh or pull-to-refresh appears here. Opening Settings never probes devices.
+Pairing stays in the manual Remote browser.
+
+Show Read messages with a rounded chat bubble, Send messages with the mirrored
+send icon and Stop generation with the stop icon. Read defaults to Allow. Send
+and Stop default to Ask every time. Keep each description and current value in
+its row. Confirm a change to Allow with a bold question title and the affected
+action. See [Remote tools](remote-tools.md) for upgrade and execution behavior.
 
 ## Notifications
 

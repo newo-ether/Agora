@@ -109,7 +109,7 @@ class AppContainer(
             java.io.File(appContext.noBackupFilesDir, "remote-tools.json"), remoteConnections, appScope,
         )
     }
-    internal val remoteToolDirectory by lazy { com.newoether.agora.remote.tools.RemoteToolDirectory(remoteConnections) }
+    private val remoteToolDirectory by lazy { com.newoether.agora.remote.tools.RemoteToolDirectory(remoteConnections) }
 
     private val remoteToolProvider by lazy {
         com.newoether.agora.remote.tools.remoteProvider(

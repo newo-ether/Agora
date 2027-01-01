@@ -263,6 +263,8 @@ private fun SettingsNavigationItem(
     }
 }
 
+internal val SettingsHomeGroupGap = 20.dp
+
 @Composable
 internal fun SettingsCategoryHome(
     settingsGroups: List<SettingsGroupData>,
@@ -350,7 +352,7 @@ internal fun SettingsCategoryHome(
                 }
             }
             if (groupIndex < settingsGroups.lastIndex) {
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(SettingsHomeGroupGap))
             }
         }
     }

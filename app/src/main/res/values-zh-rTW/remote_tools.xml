@@ -1,7 +1,6 @@
 <resources>
-    <string name="remote_tools_desc">選擇模型可存取的遠端對話與操作</string>
+    <string name="remote_tools_desc">存取所有已配對裝置上的全部對話</string>
     <string name="remote_tools_enable">啟用 Remote 工具</string>
-    <string name="remote_tools_access">存取範圍</string>
     <string name="remote_tools_permissions">操作權限</string>
     <string name="remote_tools_read">讀取訊息</string>
     <string name="remote_tools_read_desc">將可見的使用者和助理文字提供給目前的模型</string>
@@ -12,25 +11,10 @@
     <string name="remote_tools_deny">關閉</string>
     <string name="remote_tools_ask">每次詢問</string>
     <string name="remote_tools_allow">允許</string>
-    <string name="remote_tools_chosen">已選取 %1$d 個 Harness</string>
-    <string name="remote_tools_count">%1$d 個對話</string>
-    <string name="remote_tools_none">未授權</string>
-    <string name="remote_tools_all">所有對話</string>
-    <string name="remote_tools_all_desc">包含此 Harness 日後新增的對話</string>
-    <string name="remote_tools_warning">模型可查看已授權的裝置、Harness、對話標題和狀態。讀取訊息內容需另行授權。</string>
-    <string name="remote_tools_unattended">以下權限無需逐次確認</string>
-    <string name="remote_tools_clear">清除所有授權</string>
-    <string name="remote_tools_clear_desc">保留已配對的裝置、對話和執行中的工作</string>
     <string name="remote_tools_grant">允許存取嗎？</string>
-    <string name="remote_tools_remove">撤銷授權</string>
-    <string name="remote_tools_remove_desc">移除此 Harness 的存取權並保留對話</string>
-    <string name="remote_tools_filter">篩選已載入的標題</string>
-    <string name="remote_tools_failed">無法重新整理 Remote，請檢查連線後再試一次。</string>
-    <string name="remote_tools_unsupported">連線並驗證此 Harness 後才能授權</string>
     <string name="remote_tools_read_prompt">允許目前的模型讀取最多 %1$s 則訊息嗎？</string>
     <string name="remote_tools_stop_prompt">停止遠端輪次 %1$s 嗎？</string>
     <string name="remote_tools_send_prompt">要傳送這則訊息嗎？這可能觸發遠端裝置執行操作。</string>
-    <string name="remote_tools_browse">遠端對話</string>
     <string name="remote_tools_save_failed">無法儲存 Remote 授權，請再試一次。</string>
     <string name="remote_tools_search">尋找 Remote 工具</string>
     <string name="remote_tools_call">使用 Remote 工具</string>

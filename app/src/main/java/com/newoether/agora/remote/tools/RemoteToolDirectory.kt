@@ -20,12 +20,7 @@ internal data class ToolDevice(
 internal data class RemoteTarget(
     val pairing: String, val adapter: String, val scope: String,
     val id: String, val canonical: String,
-) {
-    fun allowed(settings: RemoteToolSettings) = settings.grants.any {
-        it.pairing == pairing && it.adapter == adapter && it.scope == scope &&
-            it.conversations.includes(canonical)
-    }
-}
+)
 
 internal data class ToolSessionRow(val target: RemoteTarget, val title: String, val updated: Long, val status: String?)
 internal data class SessionSlice(val rows: List<ToolSessionRow>, val next: String?)
@@ -45,48 +40,55 @@ internal class RemoteToolDirectory(
     private val checks = Semaphore(3)
     private val cache = ConcurrentHashMap<String, ToolDevice>()
 
+    // Pre-cache pairings have no cache ID. Bind them to the endpoint and credential together.
+    private val RemoteConnection.key get() = cacheId.ifBlank { remoteKey("legacy", address, token) }
+
+    suspend fun pairing(matches: (String) -> Boolean): String =
+        connections.load().singleOrNull { matches(it.key) }?.key ?: denied()
+
     private fun RemoteConnection.device() = ToolDevice(
-        cacheId, remoteDeviceName(name).take(80).ifBlank { "Remote device" },
+        key, remoteDeviceName(name).take(80).ifBlank { "Remote device" },
     )
 
     private suspend fun connect(saved: RemoteConnection): Pair<ToolDevice, FiloClient> = checks.withPermit {
         val base = createClient(saved.address, saved.token)
         withTimeoutOrNull(8_000) { base.connect() } ?: offline()
         val device = saved.device().copy(sources = base.adapters.orEmpty(), online = true, checkedAt = Instant.now().toString())
-        cache[saved.cacheId] = device
+        cache[saved.key] = device
         device to base
     }
 
-    suspend fun devices(allowed: Set<String>? = null, refresh: Boolean = true): List<ToolDevice> = coroutineScope {
-        val saved = connections.load().filter { it.cacheId.isNotBlank() }
-        cache.keys.retainAll(saved.map { it.cacheId }.toSet())
-        saved.filter { allowed == null || it.cacheId in allowed }.map { connection ->
+    suspend fun devices(pairing: String?, refresh: Boolean): List<ToolDevice> = coroutineScope {
+        val saved = connections.load()
+        cache.keys.retainAll(saved.map { it.key }.toSet())
+        saved.filter { pairing == null || it.key == pairing }.map { connection ->
             async {
-                val prior = cache[connection.cacheId]
+                val prior = cache[connection.key]
                 if (!refresh && prior != null) return@async prior
                 try {
                     connect(connection).first
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
                     connection.device().copy(sources = prior?.sources.orEmpty(), checkedAt = Instant.now().toString())
-                        .also { cache[connection.cacheId] = it }
+                        .also { cache[connection.key] = it }
                 }
             }
         }.awaitAll()
     }
 
-    private suspend fun route(pairing: String, adapterId: String, scope: String): Triple<ToolDevice, RemoteAdapter, FiloClient> {
-        val saved = connections.load().singleOrNull { it.cacheId == pairing && pairing.isNotBlank() } ?: stale()
+    private suspend fun route(pairing: String, adapterId: String, scope: String?): Triple<ToolDevice, RemoteAdapter, FiloClient> {
+        val saved = connections.load().singleOrNull { it.key == pairing && pairing.isNotBlank() } ?: stale()
         val (device, client) = connect(saved)
         val adapter = device.sources.singleOrNull { it.id == adapterId && it.verifiedSource != null } ?: stale()
-        if (adapter.nativeScopeId.isBlank() || remoteKey(adapter.nativeScopeId) != scope) stale()
+        if (adapter.nativeScopeId.isBlank() || scope != null && remoteKey(adapter.nativeScopeId) != scope) stale()
         if (adapter.status != RemoteDeviceStatus.CONNECTED) offline()
         if (!adapter.capabilities.history) throw RemoteToolFailure("unsupported")
         return Triple(device, adapter, client)
     }
 
-    suspend fun sessions(pairing: String, adapter: String, scope: String, cursor: String?): SessionSlice {
-        val (_, source, base) = route(pairing, adapter, scope)
+    suspend fun sessions(pairing: String, adapter: String, cursor: String?): SessionSlice {
+        val (_, source, base) = route(pairing, adapter, null)
+        val scope = remoteKey(source.nativeScopeId)
         val page = base.scoped(RemoteAccessPath(adapter, null, source.nativeScopeId)).sessions(cursor)
         val rows = page.sessions.mapNotNull { row ->
             val access = row.access?.takeIf { it.matchesScope(source.nativeScopeId) } ?: return@mapNotNull null

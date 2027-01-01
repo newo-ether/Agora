@@ -112,7 +112,7 @@
   "actions": [
     {
       "name": "list_devices",
-      "description": "List paired devices authorized for this conversation. Start here to find a device.",
+      "description": "List all paired devices. Start here to find a device.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -232,7 +232,7 @@
     },
     {
       "name": "list_harnesses",
-      "description": "List authorized harnesses on one device. Keep desktop, CLI and service routes distinct.",
+      "description": "List verified harnesses on one paired device. Keep desktop, CLI and service routes distinct.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -376,7 +376,7 @@
     },
     {
       "name": "list_conversations",
-      "description": "List authorized conversations on one harness. Filter titles only. Follow next_cursor even if a page is empty.",
+      "description": "List conversations on one verified harness. Filter titles only. Follow next_cursor even if a page is empty.",
       "permission": "catalog",
       "input_schema": {
         "type": "object",
@@ -1227,97 +1227,12 @@
     "type": "object",
     "properties": {
       "version": {
-        "const": 1,
+        "const": 2,
         "description": "Local settings format version."
       },
       "enabled": {
         "type": "boolean",
-        "description": "Enable Remote tools in eligible conversations."
-      },
-      "grants": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "pairing_key": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "description": "Private pairing generation key."
-            },
-            "adapter_id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[a-z0-9][a-z0-9-]*$",
-              "description": "Exact native adapter identifier."
-            },
-            "scope_key": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "description": "Private native identity key."
-            },
-            "conversations": {
-              "oneOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "all"
-                      ],
-                      "description": "All current and future conversations or explicitly selected conversations."
-                    }
-                  },
-                  "required": [
-                    "kind"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "selected"
-                      ],
-                      "description": "All current and future conversations or explicitly selected conversations."
-                    },
-                    "session_keys": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128
-                      },
-                      "uniqueItems": true,
-                      "minItems": 1,
-                      "description": "Local references to authorized native conversations."
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "session_keys"
-                  ],
-                  "additionalProperties": false
-                }
-              ],
-              "description": "Conversation scope for this grant."
-            }
-          },
-          "required": [
-            "pairing_key",
-            "adapter_id",
-            "scope_key",
-            "conversations"
-          ],
-          "additionalProperties": false
-        },
-        "uniqueItems": true,
-        "description": "Locally authorized harness scopes."
+        "description": "Allow eligible local chats to access all conversations on paired devices through verified harnesses."
       },
       "read_messages": {
         "type": "string",
@@ -1350,7 +1265,6 @@
     "required": [
       "version",
       "enabled",
-      "grants",
       "read_messages",
       "send_message",
       "stop_turn"
@@ -1358,10 +1272,9 @@
     "additionalProperties": false
   },
   "default_settings": {
-    "version": 1,
+    "version": 2,
     "enabled": false,
-    "grants": [],
-    "read_messages": "deny",
+    "read_messages": "allow",
     "send_message": "ask",
     "stop_turn": "ask"
   }

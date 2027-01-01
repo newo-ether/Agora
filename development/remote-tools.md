@@ -7,27 +7,28 @@ Device Sync are independent of model access. There is no MCP server to configure
 ## Settings and consent
 
 Settings → Remote devices → Remote uses the shared [settings UI](settings-ui-ux.md).
-Offer a single global switch, initially off even on upgrades. While enabled show
-paired devices with reachability and selected source counts, a refresh action,
-three policy choices and a confirmed clear-all action. Guide unpaired users to the
-existing Remote pairing flow. Preserve choices when switched off. Reconfirm saved
-access on re-enable. Clearing access does not delete pairings or stop native work.
+The switch is off by default. Turning it on covers all conversations across all
+verified harnesses on paired devices, including future pairings and conversations.
+An empty directory returns an empty page. No selection, refresh or pairing flow
+runs in Settings. Turning the switch off invalidates pending requests and keeps
+the three policy choices. The manual Remote browser still owns pairing and refresh.
 
-Choose device → harness → selected conversations (initially none), or explicitly
-all current and future conversations. Save atomically. Cancel discards edits.
-Browse titles with pagination and filtering. Mention title and status exposure
-and any automatic grants before expanding access. New sources never inherit.
-Disconnection keeps choices and allows revocation. A different pairing or native
-scope cannot inherit old access. Do not treat matching names as identities.
+Local preferences v2 remove the grant list. Persist all fields atomically,
+including version and defaults. Load v1 preferences disabled, retain explicit
+policy choices and require a new opt-in before granting global access. Never
+reuse a v1 revision. Missing or invalid preferences start disabled. The v1 model
+tool interface is unchanged. A changed pairing or native scope cannot reuse a
+previous target reference.
 
 | Operation | Default | Scope |
 | --- | --- | --- |
-| Directory and status | Allowed inside selected scope | Never project bodies or paths |
-| Read messages | deny | Current visible branch, user and assistant text only |
+| Directory and status | All paired devices when enabled | Never project bodies or paths |
+| Read messages | allow | Current visible branch, user and assistant text only |
 | Send text | ask | Existing conversation, exact idle or steer mode |
 | Stop generation | ask | One verified active turn only |
 
-Each policy offers deny, ask once per operation, or allow with an explicit warning.
+Each policy offers deny, ask once per operation, or allow. A change to allow
+requires a confirmation for that action.
 Ask shows the local caller and precise remote device, source, conversation and
 action, including complete text or exact turn as applicable. The model cannot grant
 consent. Expiry, cancellation, refusal or revocation abandons the request. Recheck
@@ -75,9 +76,9 @@ Follow its operation_id with get_operation. Never infer the target from title al
 Use the ordinary ToolAdmission, provider projection, session tool switch, dispatcher
 and interactive approval paths. Only admit manual local phone conversations.
 Exclude child, Task, Loop, WebUI, delegated, tool-free and low-context passes.
-Revalidate the captured scope and the current policy. With no grants advertise
-nothing. With only directory privileges return four operations. Default configured
-scope returns seven. MCP discovery and server switches stay independent.
+Revalidate the captured revision, current pairings and policy. With the switch
+off advertise nothing. With only directory privileges return four operations.
+The enabled defaults expose all eight operations. MCP discovery and server switches stay independent.
 
 Resolve the pairing generation, verified adapter ID and native scope plus canonical
 session identity. Revalidate scoped access and binding at dispatch. Use the encrypted
@@ -98,7 +99,7 @@ include message text, raw connection keys or credentials in receipts or diagnost
 ## Verification and rollback
 
 Test the catalog against the runtime resource, strict variant validation, discovery,
-pagination, overlapping source identities, scoped grants, all three policies,
+pagination, overlapping source identities, all-pairing access and v1 migration, all three policies,
 stale confirmations, cancellation, lost replies, native receipt matching, revocation,
 turn replacement, child exclusion and disabled sessions. Exercise narrow and wide
 settings and dark/light themes. Verify independent manual Remote and MCP behavior.

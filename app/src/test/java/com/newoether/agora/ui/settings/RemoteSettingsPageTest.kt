@@ -2,7 +2,10 @@ package com.newoether.agora.ui.settings
 
 import android.app.Application
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.R
@@ -27,47 +30,48 @@ class RemoteSettingsPageTest {
     @After fun close() = scope.cancel()
 
     @Test @Config(qualifiers = "w360dp-h820dp-notnight")
-    fun narrowLight() = selectConversation(false)
+    fun narrowLight() = checkGlobalPolicy(false)
 
     @Test @Config(qualifiers = "w840dp-h900dp-night")
-    fun wideDark() = selectConversation(true)
+    fun wideDark() = checkGlobalPolicy(true)
 
-    private fun selectConversation(dark: Boolean) {
+    private fun checkGlobalPolicy(dark: Boolean) {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val connections = mockk<RemoteConnectionStore>()
         every { connections.revision } returns MutableStateFlow(0L)
-        coEvery { connections.load() } returns listOf(RemoteConnection("Desk", "https://host.invalid", "", cacheId = "pair"))
         val store = RemoteToolStore(temp.root.resolve("prefs"), connections, scope)
         runBlocking { store.awaitReady() }
-        val dir = mockk<RemoteToolDirectory>()
-        val adapter = RemoteAdapter("claude-code", "claude", "cli", "connected", nativeScopeId = "native",
-            capabilities = RemoteCapabilities(history = true))
-        val device = ToolDevice("pair", "Desk", listOf(adapter), true)
-        coEvery { dir.devices(any(), any()) } returns listOf(device)
-        val target = RemoteTarget("pair", adapter.id, remoteKey("native"), "id", "canonical")
-        coEvery { dir.sessions("pair", adapter.id, target.scope, null) } returns SessionSlice(
-            listOf(ToolSessionRow(target, "Only this chat", 1, "idle")), null)
         compose.setContent {
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-                RemoteSettingsContent(store, dir) {}
+                RemoteSettingsContent(store) {}
             }
         }
-        fun click(text: String) {
-            compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(text).performClick()
+        fun label(id: Int) = app.getString(id)
+        fun click(id: Int) {
+            compose.onNodeWithText(label(id)).performClick()
             compose.waitForIdle()
         }
         assertNull(store.revision())
-        click(app.getString(R.string.remote_tools_enable))
-        click("Desk")
-        click(app.getString(remoteSourceNameRes(adapter.id)))
-        click("Only this chat")
-        click(app.getString(R.string.save))
-        assertNull(store.revision())
-        click(app.getString(R.string.remote_tools_allow))
+        compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertDoesNotExist()
+        click(R.string.remote_tools_enable)
         compose.waitUntil(5_000) { store.revision() != null }
-        assertTrue(target.allowed(store.state.value.settings))
-        assertFalse(target.copy(canonical = "other").allowed(store.state.value.settings))
-        assertEquals(RemotePolicy.DENY, store.state.value.settings.read)
+        compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(label(R.string.remote_refresh)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.remote_add_device)).assertDoesNotExist()
+        compose.onAllNodesWithText(label(R.string.remote_tools_ask)).assertCountEquals(2)
+        compose.onNodeWithText(label(R.string.remote_tools_allow)).assertIsDisplayed()
+        assertEquals(RemotePolicy.ALLOW, store.state.value.settings.read)
+        click(R.string.remote_tools_send)
+        compose.onNode(hasText(label(R.string.remote_tools_allow)) and hasAnyAncestor(isPopup())).performClick()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(label(R.string.remote_tools_grant), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(FontWeight.Bold, layouts.single().layoutInput.style.fontWeight)
+        click(R.string.cancel)
+        assertEquals(RemotePolicy.ASK, store.state.value.settings.send)
+        click(R.string.remote_tools_enable)
+        compose.waitUntil(5_000) { store.revision() == null }
+        compose.onNodeWithText(label(R.string.remote_tools_permissions)).assertDoesNotExist()
+        coVerify(exactly = 0) { connections.load() }
     }
 }

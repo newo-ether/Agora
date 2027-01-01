@@ -28,8 +28,7 @@ class RemoteToolProviderTest {
     private val source = RemoteAdapter("claude-code", "claude", "cli", "connected", nativeScopeId = "scope", capabilities = caps)
     private val access = RemoteSessionAccess("scope", "canonical", "binding", caps)
     private val row = RemoteSession("native", "Title", "/private", 1L, access = access)
-    private val grant = HarnessGrant("pair", source.id, remoteKey("scope"), AllowedChats("selected", setOf(remoteKey("canonical"))))
-    private val settings = RemoteToolSettings(enabled = true, grants = listOf(grant), read = RemotePolicy.ASK)
+    private val settings = RemoteToolSettings(enabled = true, read = RemotePolicy.ASK)
     private var page = RemoteConversationPage(
         listOf(RemoteMessage("u", "one", null, "user", "hello", null),
             RemoteMessage("s", "one", null, "system", "hidden", null),
@@ -87,8 +86,10 @@ class RemoteToolProviderTest {
         val harness = call("list_harnesses", """"device_id":"$device"""").singleRow().string("harness_id")
         assertEquals(source.id, harness)
         val rows = call("list_conversations", """"device_id":"$device","harness_id":"$harness"""")
-        listOf("canonical", "/private", "native", "other", "binding").forEach { assertFalse(it in rows.toString()) }
-        conversation = """"conversation_id":"${rows.singleRow().string("conversation_id")}""""
+        listOf("canonical", "/private", "native", "binding").forEach { assertFalse(it in rows.toString()) }
+        val items = rows.getValue("items").jsonArray
+        assertEquals(listOf("Title", "other"), items.map { it.jsonObject.string("title") })
+        conversation = """"conversation_id":"${items.first().jsonObject.string("conversation_id")}""""
     }
     private suspend fun inspect() = call("get_conversation", conversation)
     private suspend fun sendArgs() = """$conversation,"mode":"idle","text":"private text","state_id":"${inspect().string("state_id")}""""
@@ -211,24 +212,61 @@ class RemoteToolProviderTest {
         val args = sendArgs()
         val job = launch { call("send_message", args, "not_authorized") }
         entered.await()
-        assertTrue(store.save(store.state.value, settings.copy(grants = emptyList())))
+        assertTrue(store.save(store.state.value, settings.copy(enabled = false)))
         job.join()
         assertTrue(ended.isCompleted)
         coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
+    @Test fun allPairingsAndVerifiedSourcesAreAvailableWithoutASelection() = runTest {
+        start(backgroundScope)
+        search()
+        coEvery { connections.load() } returns emptyList()
+        assertTrue(call("list_devices").getValue("items").jsonArray.isEmpty())
+        val legacy = RemoteConnection("Earlier", "https://earlier.invalid/", "b".repeat(64))
+        coEvery { connections.load() } returns listOf(paired, legacy)
+        every { client.adapters } returns RemoteSource.entries.reversed().map {
+            source.copy(id = it.id, family = it.family, origin = it.origin)
+        } + source.copy(id = "unverified")
+        val devices = call("list_devices").getValue("items").jsonArray
+        assertEquals(2, devices.size)
+        for (device in devices) {
+            val key = device.jsonObject.string("device_id")
+            val rows = call("list_harnesses", """"device_id":"$key"""").getValue("items").jsonArray
+            assertEquals(RemoteSource.entries.map { it.id }, rows.map { it.jsonObject.string("harness_id") })
+        }
+        coEvery { connections.load() } returns listOf(paired)
+        call("list_harnesses", """"device_id":"${devices.last().jsonObject.string("device_id")}"""", "not_authorized")
+    }
+
+    @Test fun oldScopedOptInCannotEnableGlobalAccessAndNewPoliciesSurviveRestart() = runTest {
+        val file = temp.root.resolve("scope")
+        file.writeText("""{"revision":"old","settings":{"enabled":true,"grants":[{}],"send_message":"deny"}}""")
+        val migrated = RemoteToolStore(file, connections, backgroundScope)
+        migrated.awaitReady()
+        assertNull(migrated.revision())
+        val current = migrated.state.value
+        assertFalse(current.settings.enabled)
+        assertEquals(RemotePolicy.DENY, current.settings.send)
+        val updated = current.settings.copy(enabled = true, read = RemotePolicy.ASK)
+        assertTrue(migrated.save(current, updated))
+        val restored = RemoteToolStore(file, connections, backgroundScope)
+        restored.awaitReady()
+        assertEquals(updated, restored.state.value.settings)
+        assertNotNull(restored.revision())
+        assertFalse("grants" in file.readText())
+    }
+
     @Test fun strictSchemaAndPermissions() {
         val defaults = RemoteToolSettings()
         assertFalse(defaults.enabled)
-        assertEquals(7, RemoteToolCatalog.search("", defaults).size)
-        assertEquals(4, RemoteToolCatalog.search("", defaults.copy(send = RemotePolicy.DENY, stop = RemotePolicy.DENY)).size)
+        assertEquals(RemotePolicy.ALLOW, defaults.read)
+        assertEquals(RemotePolicy.ASK, defaults.send)
+        assertEquals(RemotePolicy.ASK, defaults.stop)
+        assertEquals(8, RemoteToolCatalog.search("", defaults).size)
+        assertEquals(4, RemoteToolCatalog.search("", defaults.copy(read = RemotePolicy.DENY, send = RemotePolicy.DENY, stop = RemotePolicy.DENY)).size)
         assertEquals(setOf("send_message"), RemoteToolCatalog.search("send_message", defaults).keys)
         assertTrue("stop_turn" in RemoteToolCatalog.search("停止", defaults))
-        RemoteSource.entries.forEach { item ->
-            val adapter = source.copy(id = item.id, family = item.family, origin = item.origin)
-            assertTrue(grant.copy(adapter = item.id).matches(adapter))
-            assertFalse(grant.copy(adapter = item.id).matches(adapter.copy(nativeScopeId = "different")))
-        }
         val idle = """"conversation_id":"conv_a","mode":"idle","text":"x","state_id":"state_a""""
         listOf("""{"limit":"1"}""", """{"limit":0}""", """{"refresh":true,"cursor":"cur_a"}""",
             """{"key":null}""").forEach {

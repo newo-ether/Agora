@@ -1,7 +1,6 @@
 <resources>
-    <string name="remote_tools_desc">Verfügbare Remote-Chats und Aktionen für das Modell auswählen</string>
+    <string name="remote_tools_desc">Auf alle Chats auf gekoppelten Geräten zugreifen</string>
     <string name="remote_tools_enable">Remote-Tools aktivieren</string>
-    <string name="remote_tools_access">Zugriffsbereich</string>
     <string name="remote_tools_permissions">Aktionsberechtigungen</string>
     <string name="remote_tools_read">Nachrichten lesen</string>
     <string name="remote_tools_read_desc">Sichtbare Texte von Nutzer und Assistent mit dem aktuellen Modell teilen</string>
@@ -12,25 +11,10 @@
     <string name="remote_tools_deny">Aus</string>
     <string name="remote_tools_ask">Jedes Mal fragen</string>
     <string name="remote_tools_allow">Zulassen</string>
-    <string name="remote_tools_chosen">Ausgewählte Harnesses: %1$d</string>
-    <string name="remote_tools_count">Chats: %1$d</string>
-    <string name="remote_tools_none">Kein Zugriff</string>
-    <string name="remote_tools_all">Alle Chats</string>
-    <string name="remote_tools_all_desc">Auch künftige Chats in diesem Harness einschließen</string>
-    <string name="remote_tools_warning">Das Modell sieht freigegebene Geräte, Harnesses, Chattitel und Status. Für Nachrichteninhalte ist eine eigene Freigabe erforderlich.</string>
-    <string name="remote_tools_unattended">Ohne erneute Nachfrage</string>
-    <string name="remote_tools_clear">Alle Freigaben löschen</string>
-    <string name="remote_tools_clear_desc">Gekoppelte Geräte, Chats und laufende Aufgaben bleiben erhalten</string>
     <string name="remote_tools_grant">Zugriff zulassen?</string>
-    <string name="remote_tools_remove">Zugriff entziehen</string>
-    <string name="remote_tools_remove_desc">Zugriff auf diesen Harness entziehen und Chats behalten</string>
-    <string name="remote_tools_filter">Geladene Titel filtern</string>
-    <string name="remote_tools_failed">Remote konnte nicht aktualisiert werden. Verbindung prüfen und erneut versuchen.</string>
-    <string name="remote_tools_unsupported">Zum Freigeben diesen Harness verbinden und überprüfen</string>
     <string name="remote_tools_read_prompt">Darf das aktuelle Modell bis zu %1$s Nachrichten lesen?</string>
     <string name="remote_tools_stop_prompt">Remote-Durchlauf %1$s stoppen?</string>
     <string name="remote_tools_send_prompt">Diese Nachricht senden? Sie kann Aktionen auf dem anderen Gerät auslösen.</string>
-    <string name="remote_tools_browse">Remote-Chat</string>
     <string name="remote_tools_save_failed">Remote-Freigaben konnten nicht gespeichert werden. Bitte erneut versuchen.</string>
     <string name="remote_tools_search">Remote-Tools suchen</string>
     <string name="remote_tools_call">Remote-Tools verwenden</string>
