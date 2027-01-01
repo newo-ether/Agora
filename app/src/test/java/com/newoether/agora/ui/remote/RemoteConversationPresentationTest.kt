@@ -80,7 +80,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
             compose.onAllNodes(hasText("Matching native input", substring = true)).assertCountEquals(0)
             compose.onNode(hasSetTextAction()).assertTextContains("Unsent draft")
         }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun nativeSettingsConfirmationNeverRendersDiagnosticComposerLabels() {
@@ -99,7 +99,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
             compose.onAllNodes(hasText("actual model:", substring = true)).assertCountEquals(0)
             compose.onNode(hasSetTextAction()).assertTextContains("Unsent draft")
         }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
         verify(exactly = 0) { vm.setModel(any()) }
         verify(exactly = 0) { vm.setThinkingLevel(any()) }
     }
@@ -273,7 +273,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithText(text(R.string.select_model)).assertIsEnabled().performClick()
         compose.onNodeWithText("Second").performClick()
         verify(exactly = 1) { vm.setModel("b") }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun loadingAndUnavailableModelTriggersCannotOpenAMenuOrRefresh() {
@@ -494,7 +494,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
             .performTextReplacement("Edited retry")
         compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
         compose.waitForIdle()
-        verify(exactly = 1) { vm.send() }
+        verify(exactly = 1) { vm.send(state.owner, null) }
         verify { vm.editDraft(owner, "Edited retry") }
         compose.onNode(hasSetTextAction()).assertTextContains("Edited retry")
         compose.onNodeWithText(text(R.string.remote_unknown)).assertDoesNotExist()
@@ -519,7 +519,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNode(hasSetTextAction()).assertTextContains("Unsent draft continued")
         compose.onNodeWithText(text(R.string.retry)).performClick()
         verify(exactly = 1) { vm.retryConnection() }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
         verify(exactly = 0) { vm.newSession() }
         compose.runOnIdle {
             state = state.copy(failure = null,
@@ -637,7 +637,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         assertEquals(composer, compose.onNode(hasSetTextAction()).fetchSemanticsNode().id)
         compose.onNode(hasSetTextAction()).assertIsFocused()
         verify(exactly = 0) { vm.observeMessage("device/draft", "old") }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun existingOpeningShowsOnlyTheCanonicalLoadingIndicatorWithoutConnectionCopy() {
@@ -657,7 +657,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithText(text(R.string.remote_online), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(text(R.string.retry)).assertIsEnabled().performClick()
         verify(exactly = 1) { vm.retryConnection() }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun pendingDraftKeepsActualTopBarStatusAndLoadingHistoryImmediatelySuppressesAnEnteringEmptyBody() {
@@ -704,7 +704,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithText(text(R.string.retry)).assertDoesNotExist()
         assertEquals(groups, state.messageGroups)
         verify(exactly = 0) { vm.retryConnection() }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun retryKeepsFailureAndActionGeometryAcrossAutomaticRecoveryAndUsesOneCover() {
@@ -746,7 +746,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         ring.assertDoesNotExist()
         retry.assertIsEnabled().performTouchInput { click() }
         verify(exactly = 2) { vm.retryConnection() }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
         verify(exactly = 0) { vm.newSession() }
     }
 
@@ -767,7 +767,7 @@ internal class RemoteConversationPresentationTest : RemoteConversationFixture() 
         compose.onNodeWithTag("remote-empty-conversation").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertTextContains("Kept during retry")
         verify(exactly = 0) { vm.retryConnection() }
-        verify(exactly = 0) { vm.send() }
+        verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun admittedHistoryRemainsRenderedAfterConnectionFailureWithoutAnEmptyView() {

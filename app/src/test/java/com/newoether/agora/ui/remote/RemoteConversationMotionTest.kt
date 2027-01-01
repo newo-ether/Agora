@@ -119,7 +119,7 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.mainClock.autoAdvance = false
         change(state.copy(runtime = null, hydrationEnabled = false, resuming = state.pauseControls()), 32)
         compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
-        io.mockk.verify(exactly = 1) { vm.send() }
+        io.mockk.verify(exactly = 1) { vm.send(state.owner, null) }
     }
 
     @Test fun stopRemainsActionableWhileWaitingForTheResumedSubscription() {
@@ -132,7 +132,7 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         change(state.copy(runtime = null, hydrationEnabled = false, resuming = state.pauseControls()), 500)
         compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
         io.mockk.verify(exactly = 1) { vm.stop(turn) }
-        io.mockk.verify(exactly = 0) { vm.send() }
+        io.mockk.verify(exactly = 0) { vm.send(any(), any()) }
     }
 
     @Test fun queueReleasesBusyAndRestoresStopBeforeAnyNativeUserMessage() {
@@ -155,7 +155,7 @@ internal class RemoteConversationMotionTest : RemoteConversationFixture() {
         compose.onNodeWithText(pending.text).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.action)).assertIsEnabled().performClick()
         io.mockk.verify(exactly = 1) { vm.stop(state.runningTurn) }
-        io.mockk.verify(exactly = 0) { vm.send() }
+        io.mockk.verify(exactly = 0) { vm.send(any(), any()) }
         // Later projection of the queued input is allowed to scroll, but never to clear again.
         compose.onNode(hasSetTextAction()).performTextInput(pending.text)
         change(state.copy(queued = emptyList(),
