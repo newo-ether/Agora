@@ -202,7 +202,31 @@ internal fun AnimatedMarkdownText(
     sourceContent: String,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
-    var layoutResult by remember(content) { mutableStateOf<TextLayoutResult?>(null) }
+    // Keep a single text/selection owner when a late reference turns prose into a link.
+    // Most paragraphs need neither a pointer coroutine nor their own press animation.
+    val links = if (content.mayHaveMarkdownLinks()) markdownPressTargets(content, modifier) else null
+    MarkdownText(
+        content = links?.rendered ?: content,
+        node = node,
+        modifier = links?.modifier ?: modifier,
+        style = style,
+        onTextLayout = { result, _ ->
+            links?.layout?.value = result
+            onTextLayout?.invoke(result)
+        },
+        sourceContent = sourceContent,
+    )
+}
+
+private class MarkdownPressTargets(
+    val rendered: AnnotatedString,
+    val modifier: Modifier,
+    val layout: MutableState<TextLayoutResult?>,
+)
+
+@Composable
+private fun markdownPressTargets(content: AnnotatedString, modifier: Modifier): MarkdownPressTargets {
+    val layout = remember(content) { mutableStateOf<TextLayoutResult?>(null) }
     var activeLink by remember(content) {
         mutableStateOf<AnnotatedString.Range<LinkAnnotation>?>(null)
     }
@@ -223,14 +247,14 @@ internal fun AnimatedMarkdownText(
         } ?: content
     }
     val linkOpener = rememberMarkdownLinkOpener()
-    MarkdownText(
-        content = rendered,
-        node = node,
+    return MarkdownPressTargets(
+        rendered = rendered,
+        layout = layout,
         modifier = modifier.pointerInput(content, linkOpener) {
             try {
                 awaitEachGesture {
                     val down = awaitFirstDown(false, PointerEventPass.Initial)
-                    val offset = layoutResult?.getOffsetForPosition(down.position)
+                    val offset = layout.value?.getOffsetForPosition(down.position)
                     val destination = offset?.let { markdownLinkAt(content, it) }
                     if (destination != null) {
                         activeLink = if (content.isEmpty()) null else {
@@ -251,12 +275,6 @@ internal fun AnimatedMarkdownText(
                 isPressed = false
             }
         },
-        style = style,
-        onTextLayout = { result, _ ->
-            layoutResult = result
-            onTextLayout?.invoke(result)
-        },
-        sourceContent = sourceContent,
     )
 }
 
@@ -364,7 +382,7 @@ private fun MarkdownPreparedTextContent(
             markdownImageOccurrences(it.content, it.node, it.referenceLinkHandler, document, ordinalOffset)
         }.orEmpty()
     }
-    LaunchedEffect(occurrences, renderContext.imageTransformer) {
+    if (occurrences.isNotEmpty()) LaunchedEffect(occurrences, renderContext.imageTransformer) {
         (documentState as? State.Success)?.let { parsed ->
             (renderContext.imageTransformer as? com.newoether.agora.ui.components.LatexImageTransformer)
                 ?.loadParsedImages(parsed.content, occurrences, parsed.referenceLinkHandler)

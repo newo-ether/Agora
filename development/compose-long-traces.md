@@ -58,3 +58,34 @@ A very long single paragraph without a safe newline can still require full
 tail preparation and parsing. Code fences, multiline media and unresolved
 math openers can also keep a suffix live. Do not infer the same cost for
 these inputs or change formula, code or selection semantics to force a split.
+
+### Native composition memory
+
+Keep the same text call when late references turn prose into links. Attach
+press animation, pointer handling and layout storage only when annotations or
+possible bare paths require hit testing. Reuse each closed block's image map
+for both ordinal counting and preloading. Empty maps require no preload job.
+
+Set `AGORA_MARKDOWN_BENCH=1` and run
+`:app:testFdroidDebugUnitTest --tests '*MarkdownMemoryBenchTest'` in a fresh
+JDK 21 test worker. Use the same fixture in the comparison checkout. The
+fixture uses the native renderer with a synthetic lazy list of 2,001 entries,
+240 paragraphs (45,730 UTF-16 units), six live additions, settlement, two
+round trips to row 1,800 and two owner switches. Minimum row heights keep
+asynchronous parsing from changing the scroll target. Inspect the test XML.
+
+For each run sum the stage allocations across JVM threads. Heap observations
+sample the worker after GC requests at each checkpoint. The difference between
+the first long answer and the final short answer in that worker is a rough
+estimate of retained cost. These measurements include the test harness and
+exclude native memory and graphics. They cannot establish peak Android heap,
+identify a particular field crash or guarantee immunity to memory exhaustion.
+
+| Median of three isolated workers (decimal MB) | d6c45a24c | d6c45a24c with only the renderer patch | f98c39ee9 with the patch |
+| --- | ---: | ---: | ---: |
+| Cumulative allocations | 239.36 | 203.64 | 203.85 |
+| Six appends | 94.08 | 82.32 | 82.28 |
+| First scroll round trip | 24.94 | 20.74 | 20.78 |
+| First owner switch | 22.09 | 17.94 | 17.93 |
+| First long answer minus short answer | 12.19 | 11.27 | 11.51 |
+| Maximum sampled absolute heap | 120.46 | 119.55 | 120.75 |

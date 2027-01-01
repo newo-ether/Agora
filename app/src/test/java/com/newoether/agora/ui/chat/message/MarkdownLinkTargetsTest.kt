@@ -9,6 +9,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MarkdownLinkTargetsTest {
+    @Test fun ordinaryParagraphsSkipLinkHandlingWithoutDroppingDestinations() {
+        assertEquals(false, AnnotatedString("普通 text without a destination").mayHaveMarkdownLinks())
+        assertEquals(false, AnnotatedString("").mayHaveMarkdownLinks())
+        val named = buildAnnotatedString {
+            append("click")
+            addLink(LinkAnnotation.Url("https://example.com"), 0, 5)
+        }
+        assertEquals(true, named.mayHaveMarkdownLinks())
+        for (path in listOf("/home/agora/a", "/sdcard/b", "file:/example", "shell://device/file")) {
+            val content = AnnotatedString(path)
+            assertEquals(path, markdownLinkAt(content, 0))
+            assertEquals(true, content.mayHaveMarkdownLinks())
+        }
+    }
+
     @Test
     fun networkSchemesStayRemote() {
         assertEquals(

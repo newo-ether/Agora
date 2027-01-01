@@ -644,9 +644,10 @@ internal fun IncrementalStreamingMarkdownContent(
                 snapshot.stableBlocks.forEachIndexed { index, block ->
                     key(block.startOffset, block.identity) {
                         val ordinal = nextOrdinal
-                        nextOrdinal += remember(block, referenceHandler, imageDocument) {
-                            markdownImageOccurrences(block.sourceContent, block.root, referenceHandler, imageDocument).size
+                        val occurrences = remember(block, referenceHandler, imageDocument, ordinal) {
+                            markdownImageOccurrences(block.sourceContent, block.root, referenceHandler, imageDocument, ordinal)
                         }
+                        nextOrdinal += occurrences.size
                         // A stable block inside the document fade window (the just-promoted
                         // block) keeps aging its tail instead of snapping to solid.
                         androidx.compose.runtime.CompositionLocalProvider(
@@ -654,8 +655,9 @@ internal fun IncrementalStreamingMarkdownContent(
                             LocalMarkdownImageOrdinalOffset provides ordinal,
                             LocalHtmlPreviewStreaming provides false,
                         ) {
-                            StableMarkdownBlockContent(
-                                block, renderContext, referenceHandler,
+                            ParsedMarkdownBlockContent(
+                                block.sourceContent, block.root, renderContext, referenceHandler,
+                                stableOccurrences = occurrences,
                                 preserveTrailingSpacing = index < lastVisibleBlockIndex,
                             )
                         }
@@ -699,28 +701,13 @@ private fun MarkdownSelectionHost(
 }
 
 @Composable
-private fun StableMarkdownBlockContent(
-    block: StableMarkdownBlock,
-    renderContext: ChatMarkdownRenderContext,
-    referenceHandler: ReferenceLinkHandler,
-    preserveTrailingSpacing: Boolean,
-) {
-    ParsedMarkdownBlockContent(
-        sourceContent = block.sourceContent,
-        root = block.root,
-        renderContext = renderContext,
-        referenceHandler = referenceHandler,
-        preserveTrailingSpacing = preserveTrailingSpacing,
-    )
-}
-
-@Composable
 private fun ParsedMarkdownBlockContent(
     sourceContent: String,
     root: ASTNode,
     renderContext: ChatMarkdownRenderContext,
     referenceHandler: ReferenceLinkHandler,
     preserveTrailingSpacing: Boolean = false,
+    stableOccurrences: Map<ASTNode, String>? = null,
 ) {
     val inlineContent = LocalMarkdownInlineContent.current
     val state = remember(sourceContent, root, referenceHandler) {
@@ -736,10 +723,10 @@ private fun ParsedMarkdownBlockContent(
     }
     val document = LocalMarkdownImageDocument.current
     val ordinalOffset = LocalMarkdownImageOrdinalOffset.current
-    val occurrences = remember(root, sourceContent, referenceHandler, document, ordinalOffset) {
+    val occurrences = stableOccurrences ?: remember(root, sourceContent, referenceHandler, document, ordinalOffset) {
         markdownImageOccurrences(sourceContent, root, referenceHandler, document, ordinalOffset)
     }
-    LaunchedEffect(occurrences, renderContext.imageTransformer) {
+    if (occurrences.isNotEmpty()) LaunchedEffect(occurrences, renderContext.imageTransformer) {
         (renderContext.imageTransformer as? com.newoether.agora.ui.components.LatexImageTransformer)
             ?.loadParsedImages(sourceContent, occurrences, referenceHandler)
     }

@@ -163,6 +163,11 @@ internal fun markdownLinkAt(content: AnnotatedString, offset: Int): String? {
     return markdownBarePathAt(content.text, index)
 }
 
+// Every supported bare path, including file: and shell: destinations, contains a slash.
+// Explicit link labels need not contain any part of their destination.
+internal fun AnnotatedString.mayHaveMarkdownLinks(): Boolean =
+    '/' in text || hasLinkAnnotations(0, length)
+
 /** Annotation tag `appendInlineContent` writes; Compose keeps the constant internal. */
 internal const val INLINE_CONTENT_ANNOTATION_TAG = "androidx.compose.foundation.text.inlineContent"
 

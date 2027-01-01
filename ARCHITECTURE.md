@@ -341,7 +341,9 @@ animation work cannot replay after `STOPPED`.
 ## 5. Rendering and interaction
 
 Follow [long native traces](development/compose-long-traces.md) for append checkpoints,
-formula invalidation and source mapping. Compose receives immutable `ChatMessage` snapshots. Streaming markdown uses a
+formula invalidation, source mapping and the isolated memory benchmark. Native text
+keeps one selection owner. Only possible links allocate tap state and only parsed
+image occurrences trigger preloading. Compose receives immutable `ChatMessage` snapshots. Streaming markdown uses a
 latest-wins two-buffer renderer:
 
 - the current snapshot stays fully visible;
