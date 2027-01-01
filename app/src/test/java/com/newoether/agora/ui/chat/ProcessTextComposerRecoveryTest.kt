@@ -59,6 +59,20 @@ internal class ProcessTextComposerRecoveryTest {
         database.close()
     }
 
+    @Test fun largePersistedDraftRehydratesAnEmptyFieldWithoutBundleText() {
+        val large = "草稿".repeat(300_000)
+        runBlocking { database.chatDao().updateDraft("owner", large, null, 2) }
+        reopen()
+        val fresh = controller { false }
+        lateinit var field: TextFieldState
+        compose.setContent {
+            field = rememberComposerFieldState()
+            rememberComposerDraftSnapshot("owner", fresh, field)
+        }
+        compose.waitUntil(10_000L) { field.text.length == large.length }
+        compose.runOnIdle { assertEquals(large, field.text.toString()) }
+    }
+
     @Test fun failedWriteRestoresPendingSelectionOntoOldDiskDraftWithFreshController() {
         var failWrites = true
         val first = controller { failWrites }

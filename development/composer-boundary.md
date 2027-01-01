@@ -26,6 +26,13 @@ the corresponding client receipt, including a later confirmed queue entry.
 An unconfirmed attempt retains the edit. Opening Edit again starts with the
 stored bubble text. Only confirmation inside the editor can create a branch.
 
+The Activity state parcel keeps at most 16,384 UTF-16 units of the local composer
+and its selection. Never put undo history or partial text into that parcel. A
+larger draft stays in the existing per-owner controller and draft store. On
+recreation hydrate the field before observing edits, so an empty initial field
+cannot overwrite that draft. Exercise both sizes with `ComposerBundleTest` and
+reopen the Room fixture in `ProcessTextComposerRecoveryTest`.
+
 ## Integration and interfaces
 
 - [ChatApp](../app/src/main/java/com/newoether/agora/ui/chat/ChatApp.kt) binds [ComposerDraft](../app/src/main/java/com/newoether/agora/ui/chat/bottombar/ComposerDraft.kt) to the selected owner, its snapshot and the

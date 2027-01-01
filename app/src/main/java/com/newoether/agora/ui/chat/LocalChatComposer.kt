@@ -1,11 +1,14 @@
 package com.newoether.agora.ui.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.TextRange
 import com.newoether.agora.api.DebugProvider
 import com.newoether.agora.api.util.ContextWindowUsage
 import com.newoether.agora.model.ChatMessage
@@ -111,6 +114,23 @@ internal fun localChatContext(
     return LocalChatContext(conversationControls, contextUsage, contextProjection, shellDevices.any { it.enabled })
 }
 
+// The controller hydrates the owner from its persisted draft. Saving TextFieldState
+// verbatim also puts the full text and undo history in the Activity's Binder parcel.
+private const val MAX_COMPOSER_SAVED_CHARS = 16 * 1024
+private val ComposerFieldSaver = listSaver<TextFieldState, Any>(
+    save = { state ->
+        if (state.text.length > MAX_COMPOSER_SAVED_CHARS) emptyList()
+        else listOf(state.text.toString(), state.selection.start, state.selection.end)
+    },
+    restore = { parts ->
+        TextFieldState(parts[0] as String, TextRange(parts[1] as Int, parts[2] as Int))
+    },
+)
+
+@Composable
+internal fun rememberComposerFieldState(): TextFieldState =
+    rememberSaveable(saver = ComposerFieldSaver) { TextFieldState() }
+
 /** The host outlives the animated conversation page, including transitions through New Chat. */
 @Composable
 internal fun BoxScope.LocalChatComposer(
@@ -154,7 +174,7 @@ internal fun BoxScope.LocalChatComposer(
             parsed.modelName in localToolIncapableModels
     }
     val voicePhaseLabelEnabled by viewModel.settings.application.voicePhaseLabelEnabled.state.collectAsState()
-    val textFieldState = rememberSaveable(saver = androidx.compose.foundation.text.input.TextFieldState.Saver) { androidx.compose.foundation.text.input.TextFieldState() }
+    val textFieldState = rememberComposerFieldState()
     val composer = com.newoether.agora.ui.chat.bottombar.rememberChatComposerState(
         sandboxEnabled = { viewModel.sandboxAttachmentReady },
         isSandboxFlavor = viewModel.isSandboxFlavor,
