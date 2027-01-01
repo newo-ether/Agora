@@ -59,18 +59,19 @@ internal fun LazyTextSelectionContainer(
     key(epoch, epoch.intValue) {
         // Observe item identity only while this selection owns focus. Ordinary scrolling
         // keeps its composition, and a selection may span multiple mounted paragraphs.
-        fun keys() = list.layoutInfo.visibleItemsInfo.map { it.key }
-        var selectedViewport by remember { mutableStateOf<List<Any>?>(null) }
+        // A row can keep its key while the selectable subtree changes type.
+        fun identities() = list.layoutInfo.visibleItemsInfo.map { it.key to it.contentType }
+        var selectedViewport by remember { mutableStateOf<List<Pair<Any, Any?>>?>(null) }
         selectedViewport?.let { before ->
             LaunchedEffect(before) {
-                snapshotFlow { keys() }.first { it != before }
+                snapshotFlow { identities() }.first { it != before }
                 // Forget the registrar and both drag handles together. A retained handle
                 // must never compare a departed selectable against the new order map.
                 epoch.intValue++
             }
         }
         NoAutoScrollSelectionContainer(
-            modifier = modifier.onFocusChanged { selectedViewport = if (it.isFocused) keys() else null },
+            modifier = modifier.onFocusChanged { selectedViewport = if (it.isFocused) identities() else null },
             content = content,
         )
     }
