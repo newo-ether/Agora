@@ -197,3 +197,13 @@ excerpt of up to 240 code points per matching row. Bind cursors to query
 and roles. Search cannot be combined with incremental or text continuation.
 Modern Filo performs the match, and older sources are filtered locally
 within their available history. Do not fetch deferred payloads.
+
+### Isolated interoperability
+
+Start Filo's TestEncryptedBodyFixture with FILO_BODY_FIXTURE_READY set to a
+new temporary file path. Use the resulting loopback URL as FILO_BODY_FIXTURE_URL
+for FiloBodyInteropTest. Create an empty .done sibling at the ready path
+plus that suffix to terminate the fixture. No paired device is involved.
+TestBodyHistoryDenseEncrypted compares decoded response bytes and per-read
+elapsed time on loopback using seven batches of ten after warm-up. This
+excludes discovery, WAN latency, device rendering and native disk/RPC time.
