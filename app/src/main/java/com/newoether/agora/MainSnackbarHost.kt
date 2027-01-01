@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.ui.motion.LocalAgoraMotionPolicy
 import com.newoether.agora.ui.common.AgoraSnackbar
+import com.newoether.agora.ui.chat.safeSnackbarInset
 import com.newoether.agora.util.snackbarTimeoutMillis
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.*
@@ -85,7 +86,7 @@ internal fun BoxScope.MainSnackbarHost(
         else -> chatSnackbarOffset.value
     }
     val snackbarBottomPadding by animateDpAsState(
-        targetValue = targetSnackbarPadding,
+        targetValue = targetSnackbarPadding.safeSnackbarInset(),
         animationSpec = if (motionPolicy.allowSpatialTransitions) {
             spring(dampingRatio = 1.0f, stiffness = 1000f)
         } else {
@@ -132,7 +133,8 @@ internal fun BoxScope.MainSnackbarHost(
         } else {
             fadeOut(tween(400))
         },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = snackbarBottomPadding + 2.dp)
+        // A spring can retain downward velocity when its target changes mid-flight.
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = snackbarBottomPadding.safeSnackbarInset() + 2.dp)
     ) {
         content?.let { data -> AgoraSnackbar(data) }
     }

@@ -42,9 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
@@ -157,7 +157,6 @@ internal fun DrawerListPresentation(
     rows: LazyListScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
     val activeListState = if (search.isActive) searchListState else conversationListState
     val edgeFadeTolerancePx = with(density) { DrawerEdgeFadeTolerance.roundToPx() }
     val atTop by remember(activeListState, edgeFadeTolerancePx) {
@@ -264,8 +263,14 @@ internal fun DrawerListPresentation(
                     .fillMaxWidth()
                     .height(42.dp)
                     .onGloballyPositioned { coords ->
-                        val buttonTopPx = coords.positionInWindow().y
-                        onSettingsButtonTop((windowHeightPx - buttonTopPx) / density.density)
+                        // Read both coordinates from this placement, even during a window resize.
+                        onSettingsButtonTop(
+                            drawerSnackbarAnchor(
+                                coords.findRootCoordinates().size.height,
+                                coords.positionInRoot().y,
+                                density.density,
+                            ),
+                        )
                     },
                 shape = CircleShape
             ) {

@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.newoether.agora.R
 import com.newoether.agora.model.ChatMessage
@@ -379,13 +378,9 @@ internal fun SnackbarOffsetEffect(
     active: Boolean = true,
     onOffsetChanged: (Dp) -> Unit,
 ) {
-    val expandedCapsuleOffset = bottomInset + 74.dp
-    val targetSnackbarOffset = if (drawerProgress <= 0.5f) {
-        if (isExpanded) expandedCapsuleOffset else (bottomBarHeight - 4.dp).coerceAtLeast(0.dp)
-    } else {
-        val t = ((drawerProgress - 0.5f) * 2f).coerceIn(0f, 1f)
-        (bottomBarHeight.value + (settingsButtonTopDp - bottomBarHeight.value) * t).dp
-    }
+    val targetSnackbarOffset = chatSnackbarAnchor(
+        drawerProgress, isExpanded, bottomBarHeight, settingsButtonTopDp, bottomInset,
+    )
     // An inactive page must not publish. Remote clears its anchor as soon as the back
     // navigation starts and re-publishes when the page becomes current again, so `active`
     // belongs to the effect key.
