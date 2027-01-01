@@ -117,3 +117,32 @@ Run `./development/verify-docs.ps1` to check maintained entry points and their
 local links. Pass `-PeerRoot` with the sibling checkout to compare shared rules.
 A standalone check covers the local files only. Review semantic accuracy and
 the actual order of design and implementation separately.
+
+## Localization before commit
+
+Every new or changed user-facing surface ships with complete translations in
+the same change. Cover en, zh, zh-Hant, es, fr, de, ru, pt-BR, ja, ko, ar, vi
+and pl, including shared WebUI. Check headings, navigation, dialogs, menus,
+accessible names, tooltips, errors, retry, loading and empty states, and
+messages constructed from live data. Use a complete localized format with
+indexed arguments and appropriate plural forms. Do not construct prose from
+translated fragments. A known language falling back to English is a defect.
+
+Keep provider identity, protocol and credential keys, model IDs, user aliases,
+custom names, user text and already formatted remote labels intact. Only use
+the built-in identity to select a localized display label. Translate account
+and provider terminology around brands. Leave brands, literal code, units,
+paths, URLs and protocol names intact when appropriate. Review every other
+equal-to-English value in context. Do not translate untrusted server output
+as a resource key. Recompute presentation on language change.
+
+Before committing UI changes run `python development/verify-i18n.py` with
+both checkouts side by side, then the platform tests and build. Review the
+source diff for inline strings and test new, reopened and edited state in
+English, both Chinese scripts, a long translation and Arabic RTL. Include
+failure, empty state and screen-reader labels. Record skipped checks.
+Android keys belong to the union of all XML files per locale and resource
+type. Never copy a key just because a same-named XML file lacks it.
+Desktop checks include UI and tool catalogs. WebUI browser chrome follows
+the browser locale, and host-rendered labels follow the app locale. Keep
+the two WebUI catalogs and their tests in sync. Use local synthetic fixtures.

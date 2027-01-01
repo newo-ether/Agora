@@ -190,3 +190,8 @@ disappears so the user can turn reuse off. These decisions belong at the call si
   applicable `AgoraDropdownMenuFontSizeTest`, `SecretFieldVisibilityTest`,
   `AgoraMotionPolicyTest` and feature suites. Keep visual acceptance separate
   from automated test results.
+
+## Localization acceptance
+
+Follow [localization before commit](operations.md#localization-before-commit)
+for every new or revised component, its consumers and shared WebUI.
