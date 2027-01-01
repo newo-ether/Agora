@@ -15,7 +15,6 @@ import com.newoether.agora.ui.chat.message.toolSummary
 import com.newoether.agora.util.appLanguageResources
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -90,9 +89,9 @@ class WebUiMcpPresentationTest {
                     val detail = requireNotNull(item.toolDetail)
                     assertEquals(resources.toolDetailPresentation(segment).kind.name, detail.kind)
                     assertEquals(segment.toolTarget, detail.device)
-                    if (language == "zh" && segment.toolDisplayName == "get_conversation") {
-                        assertEquals("未获远程访问授权", item.summary)
-                        assertTrue(detail.body.toString().contains("not_authorized"))
+                    if (segment.toolDisplayName == "get_conversation") {
+                        if (language == "zh") assertEquals("未获远程访问授权", item.summary)
+                        assertEquals(language, item.summary, (detail.body as WebToolBody.Failed).text)
                     }
                     assertEquals(projected, WebUiSync.json.decodeFromString(WebPresentation.serializer(),
                         WebUiSync.json.encodeToString(WebPresentation.serializer(), projected)))
