@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.ConversationComposerController
 import kotlinx.coroutines.CancellationException
@@ -14,8 +16,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val DRAFT_TEXT_DEBOUNCE_MS = 300L
 private const val DRAFT_PERSIST_RETRY_COUNT = 2
@@ -35,7 +39,8 @@ internal fun rememberComposerDraftSnapshot(
     val snapshot = remember(ownerId) {
         mutableStateOf(com.newoether.agora.viewmodel.ConversationComposerSnapshot())
     }
-    LaunchedEffect(ownerId, controller, textFieldState) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(ownerId, controller, textFieldState, lifecycle) {
         val loaded = try {
             controller.loadSelected(ownerId)
         } catch (cancelled: CancellationException) {
@@ -115,7 +120,11 @@ internal fun rememberComposerDraftSnapshot(
                             if (controller.state(ownerId).value.text == text) return@collectLatest
                             dirtyText = text
                             controller.updateText(ownerId, text)
-                            delay(DRAFT_TEXT_DEBOUNCE_MS)
+                            // A stopped Activity can retain this composition until process death.
+                            // Large drafts are deliberately absent from the saved-state parcel.
+                            withTimeoutOrNull(DRAFT_TEXT_DEBOUNCE_MS) {
+                                lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.STARTED) }
+                            }
                             if (persistIfCurrent(text) && dirtyText == text) dirtyText = null
                         }
                 }

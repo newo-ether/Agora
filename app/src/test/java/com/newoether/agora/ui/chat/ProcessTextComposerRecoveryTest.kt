@@ -3,11 +3,16 @@ package com.newoether.agora.ui.chat
 import android.app.Application
 import android.content.Intent
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.newoether.agora.ProcessTextInbox
 import com.newoether.agora.data.local.ChatDatabase
@@ -71,6 +76,34 @@ internal class ProcessTextComposerRecoveryTest {
         }
         compose.waitUntil(10_000L) { field.text.length == large.length }
         compose.runOnIdle { assertEquals(large, field.text.toString()) }
+    }
+
+    @Test fun backgroundBeforeDebouncePersistsLargeTextWhileTheCompositionIsRetained() {
+        val lifecycleOwner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        compose.runOnUiThread { lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        val first = controller { false }
+        val large = "草稿".repeat(50_000)
+        lateinit var field: TextFieldState
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                field = rememberComposerFieldState()
+                rememberComposerDraftSnapshot("owner", first, field)
+            }
+        }
+        compose.waitUntil(10_000L) { field.text.toString() == "old disk draft" }
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { field.edit { replace(0, length, large) } }
+            compose.mainClock.advanceTimeBy(32)
+            compose.runOnIdle { lifecycleOwner.lifecycle.currentState = Lifecycle.State.CREATED }
+            // No frame or 300 ms typing timer after the activity goes into the background.
+            compose.waitUntil(3_000L) {
+                runBlocking { database.chatDao().getComposerDraft("owner")?.text == large }
+            }
+            assertEquals(large.length, load(controller { false }).length)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun failedWriteRestoresPendingSelectionOntoOldDiskDraftWithFreshController() {
