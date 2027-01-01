@@ -53,6 +53,7 @@ class RemoteToolProviderTest {
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(
             row, row.copy(id = "second-native", title = "other", access = access.copy(canonicalSessionRef = "other"))), null)
         coEvery { client.conversation(any(), any()) } answers { page }
+        coEvery { client.historyBodies(any(), any(), any(), any()) } answers { page }
         coEvery { client.sendReceipt(any(), any(), any(), any()) } answers {
             clientId = thirdArg()
             RemoteSendReceipt(clientId = clientId, kind = "submitted_observed", state = "submitted")
@@ -178,6 +179,79 @@ class RemoteToolProviderTest {
         assertTrue(prompts[2].detail.endsWith("private text"))
         coVerify(exactly = 1) { client.sendReceipt("native", "private text", clientId, emptyList()) }
         coVerify(exactly = 1) { client.stop("native", "two") }
+    }
+
+    @Test fun emptyNativePagesDoNotCostBodySlotsAndScanCanResume() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        var calls = 0
+        var gap = 7
+        coEvery { client.historyBodies("native", any(), null, any()) } answers {
+            calls++
+            val n = secondArg<String?>()?.toInt() ?: 0
+            if (n >= gap) page else page.copy(nextCursor = (n + 1).toString(), messages = listOf(
+                page.messages.first().copy(phase = "commentary"), page.messages.last().copy(error = true),
+                page.messages.last().copy(activity = RemoteActivity("thought")),
+                page.messages.last().copy(activity = RemoteActivity("tool", "shell")),
+                page.messages.last().copy(compaction = "completed"), page.messages.first().copy(text = " "),
+            ))
+        }
+        val read = call("read_messages", """$conversation,"roles":["assistant"]""")
+        assertEquals("reply", read.singleRow().string("text"))
+        assertEquals(8, calls)
+        assertEquals(JsonNull, read["next_cursor"])
+        assertEquals(JsonPrimitive(false), read["scan_limited"])
+        gap = 16
+        val limited = call("read_messages", conversation)
+        assertTrue(limited.getValue("items").jsonArray.isEmpty())
+        assertEquals(JsonPrimitive(true), limited["scan_limited"])
+        val more = """$conversation,"cursor":"${limited.string("next_cursor")}""""
+        call("read_messages", """$more,"roles":["user"]""", "stale_cursor")
+        val tail = call("read_messages", """$more,"roles":["assistant","user"]""")
+        assertEquals(listOf("hello", "reply"), tail.getValue("items").jsonArray.map { it.jsonObject.string("text") })
+        assertEquals(JsonNull, tail["next_cursor"])
+        assertEquals(25, calls)
+    }
+
+    @Test fun bodyCursorSurvivesAppendAndEnforcesJsonBytesAndCodePoints() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        val long = String(Character.toChars(0x1f600)).repeat(4100)
+        page = page.copy(messages = (1..4).map { page.messages.first().copy(id = "$it", text = "$it$long") })
+        val first = call("read_messages", conversation)
+        val items = first.getValue("items").jsonArray
+        assertEquals(2, items.size)
+        assertTrue(items.toString().toByteArray().size <= 32768)
+        for (item in items) {
+            val text = item.jsonObject.string("text")
+            assertEquals(4000, text.codePointCount(0, text.length))
+            assertEquals(JsonPrimitive(true), item.jsonObject["truncated"])
+        }
+        page = page.copy(messages = page.messages + page.messages.last().copy(id = "new"))
+        val next = call("read_messages", """$conversation,"cursor":"${first.string("next_cursor")}"""")
+        assertEquals(listOf("1", "2"), next.getValue("items").jsonArray.map { it.jsonObject.string("text").take(1) })
+        assertEquals(JsonNull, next["next_cursor"])
+    }
+
+    @Test fun negotiatedHistoryNeverFallsBackAndGrantChangesDiscardPartialResults() = runTest {
+        start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
+        browse()
+        every { client.adapters } returns listOf(source.copy(bodyHistory = true))
+        coEvery { client.historyBodies("native", null, "user", 8) } returns
+            page.copy(messages = page.messages.take(1), bodyRoles = "user")
+        assertEquals("hello", call("read_messages", """$conversation,"roles":["user"]""").singleRow().string("text"))
+        coEvery { client.historyBodies("native", null, "user", 8) } throws IOException()
+        call("read_messages", """$conversation,"roles":["user"]""", "offline")
+        coVerify(exactly = 0) { client.conversation(any(), any()) }
+        every { client.adapters } returns listOf(source)
+        coEvery { client.historyBodies(any(), null, null, any()) } returns page.copy(nextCursor = "next")
+        coEvery { client.historyBodies(any(), "next", null, any()) } returns page.copy(access = access.copy(capabilities = RemoteCapabilities()))
+        call("read_messages", conversation, "not_authorized")
+        coEvery { client.historyBodies(any(), "next", null, any()) } returns page.copy(nextCursor = "next")
+        call("read_messages", conversation, "stale_cursor")
+        listOf("[]", """["user","user"]""", """["tool"]""", """["user",1]""", "null").forEach {
+            call("read_messages", """$conversation,"roles":$it""", "invalid_arguments")
+        }
     }
 
     @Test fun revocationAndReplacementPreventWrites() = runTest {

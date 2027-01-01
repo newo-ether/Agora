@@ -44,11 +44,12 @@ internal class RemoteToolSession(
             ?: throw RemoteToolFailure("stale_cursor", "refresh")
     }
 
-    private fun page(items: List<JsonObject>, more: RemotePageRef?, bounded: Boolean? = null, agentName: String? = null) = buildJsonObject {
+    private fun page(items: List<JsonObject>, more: RemotePageRef?, bounded: Boolean? = null, agentName: String? = null, scanLimited: Boolean? = null) = buildJsonObject {
         agentName?.let { put("agent_name", it) }
         put("items", JsonArray(items))
         put("next_cursor", more?.let { newRemoteRef("cur").also { key -> refs.pages.put(key, it, 300) } })
         bounded?.let { put("bounded", it) }
+        scanLimited?.let { put("scan_limited", it) }
     }
 
     private suspend fun list(action: String, args: JsonObject): JsonObject {
@@ -169,35 +170,40 @@ internal class RemoteToolSession(
 
     private suspend fun messages(row: ToolSessionRow, args: JsonObject): JsonObject {
         val count = args.optional("limit")?.toInt() ?: 8
-        val pos = bookmark(remoteKey(owner, "read", ref(row.target)), args)
-        val first = directory.inspect(row.target, pos.nativeCursor)
+        val roles = args["roles"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: setOf("user", "assistant")
+        val filter = listOf("user", "assistant").filter { it in roles }.joinToString(",")
+        val id = ref(row.target)
+        val pos = bookmark(remoteKey(owner, "read", id, filter), args)
+        val first = directory.inspect(row.target, pos.nativeCursor, filter, count)
         if (!first.grant.history) denied()
         ask(row, first, "read_messages", count.toString())
-        val live = if (settings.read == RemotePolicy.ASK) directory.inspect(row.target, pos.nativeCursor) else first
-        if (!live.grant.history || live.signature != first.signature) stale()
-        val batch = live.page
-        val visible = batch.nodes.filter { it.visibleInTimeline() && it.activity == null && it.compaction == null }
-            .associateBy { it.id }
-        val rows = batch.messages.asReversed().filter {
-            it.role in setOf("user", "assistant") && it.activity == null && it.phase != "commentary" && it.text.isNotBlank() &&
-                !it.error && (batch.nodes.isEmpty() || it.id in visible)
-        }
-        val sig = pos.checkPage(rows.map { remoteKey(it.id, visible[it.id]?.revision ?: it.text) })
-        val result = mutableListOf<JsonObject>()
-        var budget = 32 * 1024
-        for (message in rows.drop(pos.offset).take(count)) {
+        val live = if (settings.read == RemotePolicy.ASK)
+            directory.inspect(row.target, pos.nativeCursor, filter, count) else first
+        if (!live.grant.history) denied()
+        if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
+        val result = pos.collectFiltered(
+            count, if (live.adapter.bodyHistory) 1 else 16, 32 * 1024,
+            load = { cursor ->
+                checkAccess()
+                val chunk = if (cursor == pos.nativeCursor) live
+                    else directory.inspect(row.target, cursor, filter, count, live)
+                checkAccess()
+                if (!chunk.grant.history) denied()
+                val batch = chunk.page
+                val fence = remoteKey(batch.access?.binding.orEmpty(), chunk.adapter.bodyHistory.toString())
+                FilteredBatch(batch.visibleBodies(roles), batch.nextCursor, fence, batch.scanLimited)
+            },
+            identity = { remoteKey(it.role, it.id) },
+        ) { message ->
             val end = message.text.offsetByCodePoints(0, minOf(4000, message.text.codePointCount(0, message.text.length)))
-            val item = buildJsonObject {
-                put("message_id", "msg_" + remoteKey(owner, ref(row.target), message.id))
-                put("role", message.role); put("text", message.text.substring(0, end))
-                put("truncated", end < message.text.length || message.textContinues || message.textOffset > 0)
+            buildJsonObject {
+                put("message_id", "msg_" + remoteKey(owner, id, message.id))
+                put("role", message.role)
+                put("text", message.text.substring(0, end))
+                put("truncated", end < message.text.length || message.textContinues)
             }
-            budget -= item.toString().toByteArray().size
-            if (budget < 0) break
-            result += item
         }
-        val next = pos.advance(pos.offset + result.size, rows.size, sig, batch.nextCursor)
-        return page(result.asReversed(), next, live.grant.historyMode != "complete", row.agentName)
+        return page(result.items.asReversed(), result.next, live.grant.historyMode != "complete", row.agentName, result.limited)
     }
 
     private fun verifyMutation(target: RemoteTarget, live: VerifiedRemote, action: String, args: JsonObject, consume: Boolean) {

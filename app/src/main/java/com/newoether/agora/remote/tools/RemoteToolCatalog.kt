@@ -69,6 +69,11 @@ internal object RemoteToolCatalog {
                     ?: (schema["additionalProperties"] != JsonPrimitive(false))
             }
         }
+        if (schema.optional("type") == "array") {
+            if (value !is JsonArray || value.size !in schema.string("minItems").toInt()..schema.string("maxItems").toInt()) return false
+            if (schema["uniqueItems"] == JsonPrimitive(true) && value.distinct().size != value.size) return false
+            return value.all { accepts(schema.getValue("items").jsonObject, it) }
+        }
         if (value !is JsonPrimitive || value is JsonNull) return false
         return when (schema.optional("type")) {
             "boolean" -> !value.isString && value.booleanOrNull != null

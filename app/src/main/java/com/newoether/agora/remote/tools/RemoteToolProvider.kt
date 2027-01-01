@@ -37,6 +37,7 @@ internal class ToolReferences<T>(private val limit: Int) {
 
 internal data class RemotePageRef(
     val query: String, val nativeCursor: String?, val offset: Int, val signature: String?,
+    val anchor: String? = null, val fence: String? = null, val recent: List<String> = emptyList(),
 )
 
 internal data class RemoteInputState(val conversation: String, val signature: String)

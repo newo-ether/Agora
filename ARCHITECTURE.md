@@ -500,6 +500,7 @@ at dispatch. Verified child names flow through list, search, status, history,
 approval and in-memory receipt presentation without becoming routing keys.
 Filo owns the remote turn. Tool access never drives the browser.
 MCP and Remote share a bounded router argument reader for streaming card titles.
+RemoteToolSession pages visible text through negotiated Filo body reads or bounded legacy history scans. Display paging stays separate.
 RemoteToolProvider supplies the catalog operation as display metadata, independent
 of dispatch. Android and WebUI share [title rendering](development/tool-presentation.md).
 Keep configuration, tool access and live execution resources separate. A new

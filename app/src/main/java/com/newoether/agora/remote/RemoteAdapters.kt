@@ -106,6 +106,7 @@ internal data class RemoteAdapter(
     val id: String, val family: String, val origin: String, val state: String,
     val error: String? = null, val nativeScopeId: String = "",
     val capabilities: RemoteCapabilities = RemoteCapabilities(),
+    val bodyHistory: Boolean = false,
 ) {
     val legacy: Boolean get() = id == LEGACY_DESKTOP
     val source: RemoteSource? get() = RemoteSource.find(id)

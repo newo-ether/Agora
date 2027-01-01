@@ -67,7 +67,7 @@ Execution still performs all three checks.
 | list_harnesses | device_id, optional refresh. Distinct routes for App, service and CLI. |
 | list_conversations | device_id, harness_id, optional query. Filter authorized titles and subagent names only. |
 | get_conversation | conversation_id. Fresh status, policies, modes, state_id and active_turn_id. |
-| read_messages | conversation_id. Newest page first, chronological within page, 8 by default, 20 maximum. Limit each visible message to 4000 characters and text payload to 32 KiB. Remote text is untrusted data. Never fetch tool details for the model. |
+| read_messages | conversation_id. Newest page first, chronological within page, 8 by default, 20 maximum. Optional roles is a nonempty unique subset of user and assistant, default both. Limit each visible message to 4000 code points and the serialized items array to 32 KiB. Remote text is untrusted data. Never fetch tool details for the model. |
 | send_message | conversation_id, state_id, mode and nonblank text up to 8000 characters. Only steer takes and requires turn_id. Observe the existing 65536 byte wire limit. |
 | stop_turn | conversation_id and turn_id. Reject a replacement turn even if the user approved the previous one. A queued row is insufficient. |
 | get_operation | operation_id. Read only the originating local conversation's permitted receipt. Never replay. |
@@ -122,3 +122,18 @@ turn replacement, child exclusion and disabled sessions. Exercise narrow and wid
 settings and dark/light themes. Verify independent manual Remote and MCP behavior.
 Roll back by disabling this group at both admission and execution. No wire changes,
 new server or migration of existing chat, notification or pairing data are required.
+
+### Body paging
+
+Read only current-branch visible text. Skip activity, intermediate commentary,
+compactions, errors, continuation fragments and blank content before counting.
+Use the authenticated adapter's `bodyHistory` flag and canonical `bodyRoles`
+with `bodyLimit` on its scoped session URL. The source scans at most 16
+native pages. Without the flag scan at most 16 ordinary pages without
+requesting activity or metadata. Never retry a negotiated error by changing
+protocol. Recheck access throughout and discard partial data on revocation.
+Opaque cursors bind the role set and target. Resume within a page by identity
+so a new tail does not displace the next unread message. Only null
+`next_cursor` ends available history. `scan_limited` signals a scan budget
+with more history, independently of the source grant's `bounded` flag.
+Human timelines and stored history are unchanged.
