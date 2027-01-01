@@ -181,3 +181,10 @@ confirmation. Report state_expired, state_changed or state_unavailable as
 a safe reason under stale_target. Missing, evicted and consumed references
 share one reason. Never renew, change turns or replay automatically.
 No server-side drafts or storage of pending text are introduced.
+
+### Read-only batch
+
+Use get_conversation with a unique array of one to eight conversation_ids
+instead of conversation_id. Verify every target and its grant independently.
+Return statuses in request order, without turn handles, state IDs, receipt
+references or message bodies. Reject the entire batch on any failed check.

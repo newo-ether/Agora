@@ -27,6 +27,21 @@ internal class RemoteToolSession(
     suspend fun call(action: String, args: JsonObject): JsonObject {
         if (action == "get_operation") return operation(args.string("operation_id"))
         if (action.startsWith("list_")) return list(action, args)
+        if (action == "get_conversation" && "conversation_ids" in args) {
+            val statuses = args.getValue("conversation_ids").jsonArray.map { item ->
+                checkAccess()
+                val token = item.jsonPrimitive.content
+                val target = refs.conversations.get(token)?.target ?: stale()
+                if (ref(target) != token || target.pairing !in settings.deviceKeys) denied()
+                val live = directory.inspect(target, statusOnly = true)
+                if (!live.grant.history) denied()
+                buildJsonObject {
+                    put("conversation_id", token)
+                    put("status", live.status)
+                }
+            }
+            return buildJsonObject { put("items", JsonArray(statuses)) }
+        }
         val conversation = args.string("conversation_id")
         val row = refs.conversations.get(conversation) ?: stale()
         if (ref(row.target) != conversation || row.target.pairing !in settings.deviceKeys) denied()

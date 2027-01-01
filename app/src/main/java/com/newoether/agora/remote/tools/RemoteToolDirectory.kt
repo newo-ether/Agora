@@ -113,13 +113,14 @@ internal class RemoteToolDirectory(
 
     suspend fun inspect(
         target: RemoteTarget, cursor: String? = null, roles: String? = null, limit: Int = 8,
-        previous: VerifiedRemote? = null,
+        previous: VerifiedRemote? = null, statusOnly: Boolean = false,
     ): VerifiedRemote {
         val (device, source, base) = previous?.let { Triple(it.device, it.adapter, it.client) }
             ?: route(target.pairing, target.adapter, target.scope)
         val path = RemoteAccessPath(source.id, null, source.nativeScopeId)
         val client = base.scoped(path)
-        val page = if (roles == null) client.conversation(target.id, cursor)
+        val page = if (statusOnly) client.historyBodies(target.id, null, null, 1)
+            else if (roles == null) client.conversation(target.id, cursor)
             else client.historyBodies(target.id, cursor, roles.takeIf { source.bodyHistory }, limit)
         val access = page.access?.takeIf {
             it.matchesScope(path.nativeScopeId) && it.canonicalSessionRef == target.canonical

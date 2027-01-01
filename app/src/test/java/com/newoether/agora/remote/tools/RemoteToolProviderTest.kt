@@ -272,6 +272,23 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun batchStatusIssuesNoWriteCredentialsAndRejectsOneMissingGrant() = runTest {
+        start(backgroundScope)
+        search()
+        val device = call("list_devices").singleRow().string("device_id")
+        val rows = call("list_conversations", """"device_id":"$device","harness_id":"${source.id}"""")
+        val ids = JsonArray(rows.getValue("items").jsonArray.map { it.jsonObject.getValue("conversation_id") })
+        val fields = """"conversation_ids":$ids"""
+        call("get_conversation", fields, "stale_target")
+        coEvery { client.historyBodies("second-native", null, null, 1) } returns
+            page.copy(access = access.copy(canonicalSessionRef = "other"))
+        val result = call("get_conversation", fields)
+        val items = result.getValue("items").jsonArray
+        assertEquals(ids, JsonArray(items.map { it.jsonObject.getValue("conversation_id") }))
+        assertTrue(items.all { it.jsonObject.keys == setOf("conversation_id", "status") })
+        coVerify(exactly = 0) { client.conversation(any(), any()) }
+    }
+
     @Test fun expiredChangedAndConsumedStatesNeverRenewOrSend() = runTest {
         val state = RemoteInputState("id", "signature", 100)
         fun reason(saved: RemoteInputState?, now: Long) =

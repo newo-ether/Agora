@@ -535,165 +535,237 @@
     },
     {
       "name": "get_conversation",
-      "description": "Read current status and effective permissions without message bodies. Call immediately before sending or stopping.",
+      "description": "Check status without message bodies. Use conversation_ids for read-only batch status. For a write, fetch one conversation_id immediately before confirming the exact target.",
       "permission": "catalog",
       "input_schema": {
-        "type": "object",
-        "properties": {
-          "conversation_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "pattern": "^conv_[A-Za-z0-9_-]+$",
-            "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "conversation_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^conv_[A-Za-z0-9_-]+$",
+                "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
+              }
+            },
+            "required": [
+              "conversation_id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "conversation_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "pattern": "^conv_[A-Za-z0-9_-]+$",
+                  "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
+                },
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "description": "Check one to eight previously listed conversations. Read-only. Never issues state or turn handles."
+              }
+            },
+            "required": [
+              "conversation_ids"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "conversation_id"
-        ],
-        "additionalProperties": false
+        ]
       },
       "output_schema": {
-        "type": "object",
-        "properties": {
-          "conversation_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "pattern": "^conv_[A-Za-z0-9_-]+$",
-            "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
-          },
-          "device_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "pattern": "^dev_[A-Za-z0-9_-]+$",
-            "description": "Opaque device reference returned by list_devices."
-          },
-          "harness_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "pattern": "^[a-z0-9][a-z0-9-]*$",
-            "description": "Exact harness identifier on the selected device."
-          },
-          "title": {
-            "anyOf": [
-              {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "conversation_id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 160
+                "maxLength": 160,
+                "pattern": "^conv_[A-Za-z0-9_-]+$",
+                "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
               },
-              {
-                "type": "null"
+              "device_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^dev_[A-Za-z0-9_-]+$",
+                "description": "Opaque device reference returned by list_devices."
+              },
+              "harness_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "description": "Exact harness identifier on the selected device."
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Conversation display title. A named subagent uses its harness name."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "running",
+                  "waiting_input",
+                  "compacting",
+                  "unknown"
+                ],
+                "description": "Current status based on available evidence."
+              },
+              "read_messages": {
+                "type": "string",
+                "enum": [
+                  "deny",
+                  "ask",
+                  "allow"
+                ],
+                "description": "Effective permission to read message text."
+              },
+              "send_message": {
+                "type": "string",
+                "enum": [
+                  "deny",
+                  "ask",
+                  "allow"
+                ],
+                "description": "Effective permission to send text."
+              },
+              "stop_turn": {
+                "type": "string",
+                "enum": [
+                  "deny",
+                  "ask",
+                  "allow"
+                ],
+                "description": "Effective permission to stop the current turn."
+              },
+              "send_modes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "idle",
+                    "steer"
+                  ]
+                },
+                "maxItems": 2,
+                "description": "Input modes supported for this exact state."
+              },
+              "active_turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "^turn_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Reference to the current running turn, if available."
+              },
+              "state_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "^state_[A-Za-z0-9_-]+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Short-lived send reference from the latest get_conversation result."
+              },
+              "agent_name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
+              },
+              "state_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "UTC expiry of state_id. A change of turn, target or grant can invalidate it sooner."
               }
-            ],
-            "description": "Conversation display title. A named subagent uses its harness name."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "idle",
-              "running",
-              "waiting_input",
-              "compacting",
-              "unknown"
-            ],
-            "description": "Current status based on available evidence."
-          },
-          "read_messages": {
-            "type": "string",
-            "enum": [
-              "deny",
-              "ask",
-              "allow"
-            ],
-            "description": "Effective permission to read message text."
-          },
-          "send_message": {
-            "type": "string",
-            "enum": [
-              "deny",
-              "ask",
-              "allow"
-            ],
-            "description": "Effective permission to send text."
-          },
-          "stop_turn": {
-            "type": "string",
-            "enum": [
-              "deny",
-              "ask",
-              "allow"
-            ],
-            "description": "Effective permission to stop the current turn."
-          },
-          "send_modes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "idle",
-                "steer"
-              ]
             },
-            "maxItems": 2,
-            "description": "Input modes supported for this exact state."
-          },
-          "active_turn_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 160,
-                "pattern": "^turn_[A-Za-z0-9_-]+$"
-              },
-              {
-                "type": "null"
-              }
+            "required": [
+              "conversation_id",
+              "device_id",
+              "harness_id",
+              "title",
+              "status",
+              "read_messages",
+              "send_message",
+              "stop_turn",
+              "send_modes",
+              "active_turn_id",
+              "state_id"
             ],
-            "description": "Reference to the current running turn, if available."
+            "additionalProperties": false
           },
-          "state_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 160,
-                "pattern": "^state_[A-Za-z0-9_-]+$"
-              },
-              {
-                "type": "null"
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "conversation_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "pattern": "^conv_[A-Za-z0-9_-]+$",
+                      "description": "Opaque conversation reference from list_conversations. Never infer it from a title."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "running",
+                        "waiting_input",
+                        "compacting",
+                        "unknown"
+                      ],
+                      "description": "Current status based on available evidence."
+                    }
+                  },
+                  "required": [
+                    "conversation_id",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Read-only statuses in request order."
               }
+            },
+            "required": [
+              "items"
             ],
-            "description": "Short-lived send reference from the latest get_conversation result."
-          },
-          "agent_name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
-          },
-          "state_expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "UTC expiry of state_id. A change of turn, target or grant can invalidate it sooner."
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "conversation_id",
-          "device_id",
-          "harness_id",
-          "title",
-          "status",
-          "read_messages",
-          "send_message",
-          "stop_turn",
-          "send_modes",
-          "active_turn_id",
-          "state_id"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     {
