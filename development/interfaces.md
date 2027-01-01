@@ -97,3 +97,5 @@ class just to fit this table.
 Use the [settings route map](settings-capabilities.md) and the
 [chat consumer and lifetime rules](chat-consumers.md) when selecting a UI dependency.
 Review the [architecture gate](architecture-enforcement.md) when moving a boundary.
+
+All UI changes must pass the [English capitalization rules by role](operations.md#english-capitalization-by-ui-role) and the full localization gate before commit.

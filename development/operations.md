@@ -146,3 +146,45 @@ type. Never copy a key just because a same-named XML file lacks it.
 Desktop checks include UI and tool catalogs. WebUI browser chrome follows
 the browser locale, and host-rendered labels follow the app locale. Keep
 the two WebUI catalogs and their tests in sync. Use local synthetic fixtures.
+
+### English Capitalization by UI Role
+
+Classify each string by its job before writing it. Apply this table to native
+and browser UI, including menus, shortcuts, dynamic variants, empty states,
+screen reader names, tool history, streaming updates and screenshots. Split
+resource keys when identical words play different roles.
+
+| Role | Required English style | Examples |
+|---|---|---|
+| Page, tab, navigation destination, sheet, dialog, panel, section, column, chart, card or group heading | Title Case, including confirmation questions | Voice Chat, Delete Compact Message? |
+| Settings row headline, toggle name, standalone option, named preference or mode | Title Case | Show Provider Name, Microphone Input, System Default, Ask Every Time |
+| Menu command, button, toolbar action, chip that triggers a command, matching accessible name or short command tooltip | Title Case | Review Sync, Sign In, Stick to Bottom, Clear Search |
+| Built-in tool title in every lifecycle state, including search and call wrappers and the resolved operation | Title Case, no state, arguments, period or ellipsis | Use Remote Tools, Read Remote Messages, Wait for Job |
+| Input field label directly attached to an editor, inline property or key/value caption, unit or dimension | Sentence case, preserve names and units | Model name, API key, Timeout (ms) |
+| Placeholder, helper, example, row description, explanatory tooltip, accessibility hint or live announcement | Sentence case with natural punctuation | Enter a model name |
+| Status, badge reporting state, counts, progress, timestamp, subtitle, error, empty result, snackbar or notification body | Sentence case. Omit the final period on short fragments | No results, Generation stopped, Remote access not authorized |
+| Tool summary, activity or result text, even beneath the matching title | Sentence case. Use progressive wording and … while active, past tense for completion and a concrete reason for failure | Reading remote messages…, Read remote messages, Failed to read remote messages |
+| User, provider or OS data, code, identifiers, device names, paths, URLs, model IDs, keyboard symbols and literal examples | Preserve original spelling and case verbatim | ChatGPT, DeepSeek, OpenAI, WebUI, MCP, USB, iOS |
+
+A heading in an empty state follows heading rules. Its explanatory line follows
+body rules. A notification title naming a surface uses Title Case. A sentence
+reporting an event uses sentence case. The row that opens an editor can say
+**Provider Name** while the label next to its text box says **Provider name**.
+Read-only accessibility names mirror the visible role. A standalone actionable
+question uses Title Case and a question mark. A question in prose uses sentence
+case. A short pick-list command follows action rules. A dynamic value remains data.
+
+Capitalize the first and last words and all major words including verbs
+(Is, Be), pronouns, adjectives, adverbs and phrasal particles (Look Up,
+Sign In). Lowercase interior articles, coordinating conjunctions and short
+prepositions such as a, an, the, and, but, for, nor, or, so, yet, as, at,
+by, from, in, of, on, per, to, via and with. Capitalize major components
+of hyphenated terms. Preserve acronyms, official product spelling, placeholders
+and the case of interpolated data. Apply native conventions in every other locale.
+
+Author case in resources. Never run a blanket casing operation on translated
+or interpolated UI. Before committing, classify every added or changed string,
+compare adjacent rows and actions, check streamed and restored cards and run
+`python development/verify-i18n.py`. Add a positive and negative example when
+adding a role or extending the registry. Review dynamically composed and
+unregistered strings manually. A casing mismatch blocks submission.

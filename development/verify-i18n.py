@@ -83,6 +83,40 @@ def android(directory, lang):
     return result
 
 
+def english_titles(runtime, strings, tools, labels, browser, operations):
+    # Audit the rendered title registry, not every tool_* key (many are summaries).
+    source = read(runtime / "ToolPresentation/ToolLabels.cs")
+    body = source.partition("public static string Title(")[2].partition("return key")[0]
+    titles = set(re.findall(r'"(tool_[a-z_]+)"', body))
+    require(len(titles) >= 45, "Check ToolLabels.Title registry coverage")
+    titles.update(k for k in tools if k.startswith("phone_") and
+                  not k.startswith(("phone_done_", "phone_running_", "phone_claim_denied")))
+    titles.update(("code_execution", "deepseek_search", "google_search", "openai_search"))
+    titles.update("remote_card_" + k for k in (operations | {"call", "search"}))
+    def check_title(key, value):
+        words = value.split()
+        minor = "a an the and but for nor or so yet as at by from in of on per to via with".split()
+        require(bool(words) and all(w[0].isupper() or (0 < i < len(words)-1 and w in minor)
+                                    for i, w in enumerate(words)), "English Title Case " + key + " " + value)
+    for key in sorted(titles):
+        check_title(key, tools.get(key, ""))
+        require(strings.get("string/" + key) == tools.get(key), "English tool title mismatch " + key)
+    for key in ("models_show_provider_name", "remote_tools_enable", "remote_tools_access",
+                "remote_tools_permissions", "remote_tools_read", "remote_tools_send", "remote_tools_stop",
+                "remote_tools_ask", "remote_tools_grant", "remote_tools_search", "remote_tools_call"):
+        check_title(key, strings.get("string/" + key, ""))
+    for key in ("Show Provider Name", "Sign In", "Sign Out", "Account Info", "Microphone Input", "System Default"):
+        require(key in labels, "Missing English settings title " + key)
+    for key in ("compactTitle", "forkFromHere", "deleteCompactTitle", "replaceAll", "messageDetails"):
+        check_title(key, browser.get(key, ""))
+    for op in operations | {"search", "call"}:
+        active = tools.get("remote_card_active_" + op, "")
+        require(active.endswith("…") and " · " not in active, "Use an active summary for " + op)
+    require(tools.get("remote_card_read_messages") == "Read Remote Messages" and
+            tools.get("remote_card_done_read_messages") == "Read remote messages",
+            "Use distinct title and summary case for Remote")
+
+
 def flatten(data, prefix=""):
     for key, value in data.items():
         if isinstance(value, dict):
@@ -195,6 +229,8 @@ def main():
         tools = catalog(runtime / f"ToolPresentation/Strings/{lang}.json")
         browser = unique(flatten(catalog(web / f"i18n/{lang}.js")))
         labels = {key: key if lang == "en" else row.get(lang) for key, row in ui.items()}
+        if lang == "en":
+            english_titles(runtime, strings, tools, labels, browser, operations)
         for name, data in [("Android", strings), ("Desktop", labels), ("Tools", tools), ("WebUI", browser)]:
             check(name, lang, data, base.setdefault(name, data), name != "Desktop")
         for key in ("provider_account_name", *(k for k in base["Tools"] if k.startswith("provider_login_"))):
@@ -208,12 +244,12 @@ def main():
         title = strings.get("string/models_show_provider_name")
         account = tools.get("provider_account_name", "").replace("%1$s", "ChatGPT")
         if lang == "zh":
-            require(title == labels.get("Show Provider name") == "显示提供商名称", "Chinese provider toggle")
+            require(title == labels.get("Show Provider Name") == "显示提供商名称", "Chinese provider toggle")
             require(account == "ChatGPT 账号", "Chinese account label")
         if lang == "zh-Hant":
             require(title == "顯示服務商名稱" and account == "ChatGPT 帳號", "Traditional Chinese model labels")
         if lang != "en":
-            require(title and title == labels.get("Show Provider name") and account != "ChatGPT Account" and "Show Provider name" not in (title, labels.get("Show Provider name")),
+            require(title and title == labels.get("Show Provider Name") and account != "ChatGPT Account" and "Show Provider Name" not in (title, labels.get("Show Provider Name")),
                     lang + " English account or toggle")
     def files(folder):
         return {p.relative_to(folder) for p in folder.rglob("*") if p.is_file() and p.relative_to(folder) != Path("LICENSE")}

@@ -484,7 +484,7 @@ explicit alias, while clearing an explicit alias restores fallback behavior. The
 form remains blank until the user enters an alias.
 
 Provider-name visibility is a separate preference keyed by the complete model ID. Rename and the
-custom model editor place a Show Provider name switch below the alias field. Save commits both values in one DataStore edit,
+custom model editor place a Show Provider Name switch below the alias field. Save commits both values in one DataStore edit,
 while Cancel, Back and outside dismissal commit neither. Clearing or changing an alias never changes
 that switch. Complete-name surfaces append the current Provider name only when the preference is on;
 alias-only labels in Provider-grouped model lists retain their existing presentation. Until the owner
@@ -2259,3 +2259,5 @@ the `style.css` -> `material.css` -> `theme.css` order, the determinate track co
 indeterminate turn/step/arc durations, one stop dot per integer step with the handle band skipped and no
 trailing dot at the maximum, the window entrance duration and easing, and the
 `1 / 2 / 3 / 4 / 5 / 10` layer order with the top bar above the composer gradient on both Compose and WebUI.
+
+See [English capitalization by UI role](operations.md#english-capitalization-by-ui-role) for the mandatory distinction between names, commands, fields and summaries.

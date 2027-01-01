@@ -317,3 +317,5 @@ message cards consume the same app-locale resources; browser chrome follows the 
 Use the [built-in display terminology](interfaces.md#built-in-display-terminology) across surfaces.
 
 Every locale contains the same summary keys and placeholder types. Languages may reorder indexed placeholders. Running text uses `…`. Terminal text has no final period. A change to lifecycle semantics must update every locale and the presentation contract tests in the same change.
+
+See [English capitalization by UI role](operations.md#english-capitalization-by-ui-role) for the mandatory distinction between names, commands, fields and summaries.
