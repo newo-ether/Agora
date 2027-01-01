@@ -595,7 +595,9 @@ started. A manual rename or a newer generator always wins.
 ## 8. Automation
 
 Long-lived Task, Loop and alarm read observers retry database or table locks after
-50, 100 and 200 ms. After the retry budget is spent, or on another SQLite error, they
+50, 100 and 200 ms. A second of healthy observation after the first successful read
+restores the budget. Immediate snapshot replay cannot reset it.
+After the retry budget is spent, or on another SQLite error, they
 log only the owner and exception class and resume on the next foreground transition.
 A failed read hides the selected timer and leaves existing schedules intact. Alarm
 operations and writes stay outside the retry boundary. Awaited refreshes propagate failures.

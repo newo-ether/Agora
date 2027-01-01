@@ -65,6 +65,40 @@ class AutomationObservationsTest {
         assertEquals(1, writes)
     }
 
+    @Test fun healthyObservationBetweenLockBurstsRestoresTheRetryBudget() = runTest {
+        var attempts = 0
+        val snapshots = mutableListOf<Int>()
+        backgroundScope.launch {
+            flow {
+                attempts++
+                if (attempts in listOf(1, 2, 3, 5)) throw SQLiteDatabaseLockedException()
+                if (attempts == 4) {
+                    emit(1)
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2))
+                    emit(2)
+                    throw SQLiteTableLockedException()
+                }
+                emit(3)
+            }.observeAutomationReads("test").collect { snapshots.add(it) }
+        }
+        advanceTimeBy(2000)
+        assertEquals(listOf(1, 2, 3), snapshots)
+        assertEquals(6, attempts)
+    }
+
+    @Test fun repeatedInitialSnapshotDoesNotCauseUnlimitedPolling() = runTest {
+        var reads = 0
+        backgroundScope.launch {
+            flow {
+                reads++
+                emit(1)
+                throw SQLiteDatabaseLockedException()
+            }.observeAutomationReads("test").collect {}
+        }
+        advanceTimeBy(60_000)
+        assertEquals(4, reads)
+    }
+
     @Test fun persistentLockNeverReplacesLastScheduleAndRecoversOnForeground() = runTest {
         var reads = 0
         val snapshots = mutableListOf<List<String>>()

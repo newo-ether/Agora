@@ -3,6 +3,7 @@ package com.newoether.agora.automation
 import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteTableLockedException
+import android.os.SystemClock
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.util.DebugLog
 import kotlinx.coroutines.delay
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 
 /**
@@ -24,9 +26,17 @@ internal fun <T> Flow<T>.observeAutomationReads(
     unavailable: suspend FlowCollector<T>.() -> Unit = {},
 ): Flow<T> = flow {
     var lockAttempts = 0
+    var firstReadAt: Long? = null
+    val reads = this@observeAutomationReads.onEach {
+        if (firstReadAt == null) firstReadAt = SystemClock.elapsedRealtime()
+    }
     emitAll(
-        this@observeAutomationReads.retryWhen { cause, _ ->
+        reads.retryWhen { cause, _ ->
             if (cause !is SQLiteException) return@retryWhen false
+            // A resubscription can replay a snapshot immediately before hitting the
+            // same lock. Only replenish the budget after a healthy observation window.
+            firstReadAt?.let { if (SystemClock.elapsedRealtime() - it >= 1_000L) lockAttempts = 0 }
+            firstReadAt = null
             val locked = cause is SQLiteDatabaseLockedException || cause is SQLiteTableLockedException
             if (locked && lockAttempts < 3) {
                 delay(50L shl lockAttempts++)
