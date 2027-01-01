@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">プロバイダー側のその他の一時的なエラー</string>
     <string name="gen_retry_unlimited">無制限</string>
     <string name="gen_retry_unbounded_attempt">再試行 %1$d/∞</string>
+    <string name="gen_retry_certificate">証明書の検証失敗</string>
+    <string name="gen_retry_authentication">認証失敗または権限不足</string>
+    <string name="gen_retry_quota">利用上限または請求の問題</string>
+    <string name="gen_retry_invalid_prompt">無効なプロンプトまたはコンテンツ制限</string>
+    <string name="gen_retry_invalid_request">無効なリクエストまたはモデル</string>
+    <string name="gen_retry_other_http">その他の HTTP エラー</string>
+    <string name="gen_retry_other_provider">その他のプロバイダーエラー</string>
+    <string name="gen_retry_other_network">その他のネットワークエラー</string>
 </resources>

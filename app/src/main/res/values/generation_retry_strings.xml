@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Other Temporary Provider Errors</string>
     <string name="gen_retry_unlimited">Unlimited</string>
     <string name="gen_retry_unbounded_attempt">Retrying %1$d/∞</string>
+    <string name="gen_retry_certificate">Certificate Validation</string>
+    <string name="gen_retry_authentication">Authentication or Permission Denied</string>
+    <string name="gen_retry_quota">Quota or Billing</string>
+    <string name="gen_retry_invalid_prompt">Invalid Prompt or Content Policy</string>
+    <string name="gen_retry_invalid_request">Invalid Request or Model</string>
+    <string name="gen_retry_other_http">Other HTTP Errors</string>
+    <string name="gen_retry_other_provider">Other Provider Errors</string>
+    <string name="gen_retry_other_network">Other Network Errors</string>
 </resources>

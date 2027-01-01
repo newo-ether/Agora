@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Andere vorübergehende Anbieterfehler</string>
     <string name="gen_retry_unlimited">Unbegrenzt</string>
     <string name="gen_retry_unbounded_attempt">Wiederholung %1$d/∞</string>
+    <string name="gen_retry_certificate">Zertifikatsprüfung</string>
+    <string name="gen_retry_authentication">Anmeldung oder Berechtigungen</string>
+    <string name="gen_retry_quota">Kontingent oder Abrechnung</string>
+    <string name="gen_retry_invalid_prompt">Ungültiger Prompt oder Inhaltsrichtlinie</string>
+    <string name="gen_retry_invalid_request">Ungültige Anfrage oder ungültiges Modell</string>
+    <string name="gen_retry_other_http">Andere HTTP-Fehler</string>
+    <string name="gen_retry_other_provider">Andere Anbieterfehler</string>
+    <string name="gen_retry_other_network">Andere Netzwerkfehler</string>
 </resources>

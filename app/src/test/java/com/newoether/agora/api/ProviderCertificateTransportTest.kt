@@ -5,6 +5,10 @@ import com.newoether.agora.api.gemini.GeminiProvider
 import com.newoether.agora.api.ollama.OllamaProvider
 import com.newoether.agora.api.openai.OpenAiProvider
 import com.newoether.agora.webui.WebUiCertificateStore
+import com.newoether.agora.data.*
+import com.newoether.agora.util.Constants
+import com.newoether.agora.viewmodel.ProviderDirectory
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import java.io.InputStream
@@ -104,6 +108,36 @@ class ProviderCertificateTransportTest {
             server.stop(0)
             TestRoots.root = null
             Security.removeProvider(roots.name)
+        }
+    }
+
+    @Test
+    fun persistedSwitchControlsLiveGenerationTlsIncludingRevocation() = withServer { url ->
+        runBlocking {
+            withFileSettings { manager, context ->
+                val name = Constants.PROVIDER_OPENAI
+                context.dataStore.seedAddress(name, url)
+                val live = MutableStateFlow(manager.providerCatalog.read().approvals)
+                suspend fun grant(): ProviderUserCa? {
+                    val snapshot = manager.providerCatalog.read()
+                    live.value = snapshot.approvals
+                    return ProviderDirectory(snapshot, emptyMap(), live).userCaFor(name)
+                }
+                fun stream(approval: ProviderUserCa?) {
+                    val handle = HttpClient.streamPost(url, "{}", userCa = approval)
+                    try { assertEquals(200, handle.code) } finally { handle.close() }
+                }
+                val initial = grant()
+                assertNull(initial)
+                assertThrows(SSLException::class.java) { stream(initial) }
+                manager.providerCatalog.saveTrustUserCertificates(true)
+                val active = requireNotNull(grant())
+                stream(active)
+                manager.providerCatalog.saveTrustUserCertificates(false)
+                assertNull(grant())
+                assertThrows(SSLException::class.java) { stream(active) }
+                assertEquals(1, hits.get())
+            }
         }
     }
 

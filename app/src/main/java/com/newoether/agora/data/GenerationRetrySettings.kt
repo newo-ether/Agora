@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 private fun retryOptions(count: Int?, cooldown: Int?, conditions: Set<String>?) = GenerationRetries(
     count = count?.takeIf { it in GenerationRetries.countPresets } ?: GenerationRetries.DEFAULT_COUNT,
     cooldownSeconds = cooldown?.takeIf { it in GenerationRetries.cooldownPresets } ?: 0,
-    conditions = if (conditions == null) RetryCondition.all
+    conditions = if (conditions == null) RetryCondition.defaults
         else RetryCondition.entries.filterTo(mutableSetOf()) { it.id in conditions },
 )
 

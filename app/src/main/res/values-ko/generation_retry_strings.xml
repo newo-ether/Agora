@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">기타 일시적인 제공업체 오류</string>
     <string name="gen_retry_unlimited">무제한</string>
     <string name="gen_retry_unbounded_attempt">재시도 %1$d/∞</string>
+    <string name="gen_retry_certificate">인증서 검증 실패</string>
+    <string name="gen_retry_authentication">인증 실패 또는 권한 부족</string>
+    <string name="gen_retry_quota">할당량 또는 결제 문제</string>
+    <string name="gen_retry_invalid_prompt">잘못된 프롬프트 또는 콘텐츠 정책 위반</string>
+    <string name="gen_retry_invalid_request">잘못된 요청 또는 모델</string>
+    <string name="gen_retry_other_http">기타 HTTP 오류</string>
+    <string name="gen_retry_other_provider">기타 제공업체 오류</string>
+    <string name="gen_retry_other_network">기타 네트워크 오류</string>
 </resources>

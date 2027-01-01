@@ -102,6 +102,10 @@ internal fun Throwable.asRetryableTransportError(): GenerationError? = retryable
 
 internal fun Throwable.asRetryableResponseBodyReadError(): GenerationError? = retryableNetworkError()
 
+/** Keep other response I/O failures available to the opt-in selector before emitting a terminal error. */
+internal fun Throwable.providerReadFailure(): GenerationError? =
+    asRetryableResponseBodyReadError() ?: if (this is java.io.IOException) GenerationError.Unknown(this) else null
+
 private fun Throwable.retryableNetworkError(): GenerationError? {
     NetworkRetryPolicy.throwIfCancelled(this)
     // A deleted or changed attachment cannot heal by replaying the request; surface it at once.

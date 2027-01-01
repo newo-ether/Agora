@@ -11,6 +11,21 @@ import org.junit.Test
 
 class GenerationRetrySettingsTest {
     @Test
+    fun defaultSelectionKeepsTwelveOriginalConditionsAndOptInsRoundTrip() = runTest {
+        withFileSettings { manager, _ ->
+            val saved = manager.generation.retries.first()
+            assertEquals(12, saved.conditions.size)
+            assertEquals(RetryCondition.defaults, saved.conditions)
+            val optIns = RetryCondition.all - RetryCondition.defaults
+            assertEquals(8, optIns.size)
+            manager.generation.editRetries { it.copy(conditions = optIns) }
+            val updated = manager.generation.retries.first()
+            assertEquals(optIns, updated.conditions)
+            assertEquals(updated, saved.withArchivedOptions(updated.toSettingsJson()))
+        }
+    }
+
+    @Test
     fun userChoicesPersistIncludingEmptySelectionAndOldArchivesOnlyResetOnReplace() = runTest {
         withFileSettings { manager, context ->
             assertEquals(GenerationRetries(), manager.generation.retries.first())

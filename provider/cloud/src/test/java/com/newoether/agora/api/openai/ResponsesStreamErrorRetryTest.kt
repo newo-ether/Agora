@@ -18,6 +18,43 @@ class ResponsesStreamErrorRetryTest : OpenAiSseTestFixture() {
         collectWithMockedStream(lines.toList(), responsesApiEnabled = true, retries = retries)
 
     @Test
+    fun certificateAndOtherIoFailuresReachTheSameOptInLoopBeforeAndAfterHeaders() {
+        val failures = listOf(
+            javax.net.ssl.SSLHandshakeException("Chain validation failed").apply {
+                initCause(java.security.cert.CertificateExpiredException())
+            } to RetryCondition.CERTIFICATE,
+            java.io.IOException("unclassified transport error") to RetryCondition.OTHER_NETWORK,
+        )
+        for ((failure, condition) in failures) {
+            for (opening in listOf(true, false)) {
+                fun attempt(options: GenerationRetries) = collectWithMockedStream(
+                    if (opening) listOf(success) else listOf(failure, success), responsesApiEnabled = true,
+                    openingFailures = if (opening) listOf(failure) else emptyList(), retries = options,
+                )
+                val initial = attempt(GenerationRetries())
+                assertTrue(initial.none { it is StreamEvent.Retrying })
+                assertEquals(1, initial.filterIsInstance<StreamEvent.Error>().size)
+                val retried = attempt(GenerationRetries(count = 1, conditions = setOf(condition)))
+                assertEquals(1, retried.filterIsInstance<StreamEvent.Retrying>().size)
+                assertTrue(retried.none { it is StreamEvent.Error })
+            }
+        }
+    }
+
+    @Test
+    fun upstreamInvalidPromptRequiresExplicitSelectionAndKeepsTheAttemptLimit() {
+        val rejected = """data: {"type":"error","code":"upstream_error","message":"Invalid prompt: your prompt was flagged as potentially violating our usage policy. Please try again with a different prompt."}"""
+        assertTrue(events(rejected, success, retries = GenerationRetries()).none { it is StreamEvent.Retrying })
+        val options = GenerationRetries(count = 1, conditions = setOf(RetryCondition.INVALID_PROMPT))
+        val retried = events(rejected, success, retries = options)
+        assertEquals(1, retried.filterIsInstance<StreamEvent.Retrying>().size)
+        assertTrue(retried.none { it is StreamEvent.Error })
+        val exhausted = events(rejected, rejected, success, retries = options)
+        assertEquals(1, exhausted.filterIsInstance<StreamEvent.Retrying>().size)
+        assertEquals(1, exhausted.filterIsInstance<StreamEvent.Error>().size)
+    }
+
+    @Test
     fun topLevelErrorRetainsDiagnosticAndResetsOnlyThePartialAttempt() {
         val result = events(
             """data: {"type":"response.output_text.delta","sequence_number":1,"delta":"partial"}""",

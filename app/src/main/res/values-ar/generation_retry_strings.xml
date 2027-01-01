@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">أخطاء مؤقتة أخرى لدى المزوّد</string>
     <string name="gen_retry_unlimited">غير محدود</string>
     <string name="gen_retry_unbounded_attempt">إعادة المحاولة %1$d/∞</string>
+    <string name="gen_retry_certificate">التحقق من الشهادة</string>
+    <string name="gen_retry_authentication">المصادقة أو الأذونات</string>
+    <string name="gen_retry_quota">الحصة أو الفوترة</string>
+    <string name="gen_retry_invalid_prompt">طلب نصي غير صالح أو سياسة المحتوى</string>
+    <string name="gen_retry_invalid_request">طلب أو نموذج غير صالح</string>
+    <string name="gen_retry_other_http">أخطاء HTTP أخرى</string>
+    <string name="gen_retry_other_provider">أخطاء أخرى لدى المزوّد</string>
+    <string name="gen_retry_other_network">أخطاء شبكة أخرى</string>
 </resources>

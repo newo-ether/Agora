@@ -74,6 +74,10 @@ Reject non-HTTPS URLs, URL credentials and subdomain or redirect expansion. Auth
 arbitrary downloads, WebUI, search tools, independently configured embeddings, Remote
 and peer connections retain their existing trust.
 
+A certificate retry repeats verification with the same scoped grant. The retry checkbox
+never enables user CA trust. Preserve a typed PKIX cause such as expiry or a missing
+trust anchor in the failure diagnostic without exposing the certificate or endpoint.
+
 ## Provider controls and output
 
 An official OpenAI Provider or a custom Provider selected as OpenAI-compatible, together with

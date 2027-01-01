@@ -134,7 +134,7 @@ internal fun RetryConditionDialog(
                         Text(stringResource(condition.label()), Modifier.weight(1f))
                         Checkbox(checked, onCheckedChange = null)
                     }
-                    if (condition == RetryCondition.OVERLOADED) {
+                    if (condition == RetryCondition.OVERLOADED || condition == RetryCondition.UPSTREAM) {
                         HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     }
                 }
@@ -167,4 +167,12 @@ private fun RetryCondition.label() = when (this) {
     RetryCondition.TIMEOUT -> R.string.gen_retry_timeout
     RetryCondition.INTERRUPTED -> R.string.gen_retry_interrupted
     RetryCondition.UPSTREAM -> R.string.gen_retry_upstream
+    RetryCondition.CERTIFICATE -> R.string.gen_retry_certificate
+    RetryCondition.AUTHENTICATION -> R.string.gen_retry_authentication
+    RetryCondition.QUOTA -> R.string.gen_retry_quota
+    RetryCondition.INVALID_PROMPT -> R.string.gen_retry_invalid_prompt
+    RetryCondition.INVALID_REQUEST -> R.string.gen_retry_invalid_request
+    RetryCondition.OTHER_HTTP -> R.string.gen_retry_other_http
+    RetryCondition.OTHER_PROVIDER -> R.string.gen_retry_other_provider
+    RetryCondition.OTHER_NETWORK -> R.string.gen_retry_other_network
 }

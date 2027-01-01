@@ -15,8 +15,7 @@ import com.newoether.agora.api.util.requireValidSerializedRequest
 import com.newoether.agora.api.util.GenerationRetryPlan
 import com.newoether.agora.api.util.ProviderRetryPolicy
 import com.newoether.agora.api.util.StreamTermination
-import com.newoether.agora.api.util.asRetryableResponseBodyReadError
-import com.newoether.agora.api.util.asRetryableTransportError
+import com.newoether.agora.api.util.providerReadFailure
 import com.newoether.agora.api.util.carriesModelOutput
 import com.newoether.agora.api.util.safeWireToolName
 import com.newoether.agora.api.util.safeWireToolCallId
@@ -489,8 +488,8 @@ class GeminiProvider(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    val retryable = e.asRetryableTransportError()
-                    if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
+                    val retryable = retries.openingError(e)
+                    if (retryable != null && retries.canAttemptAfter(attempt)) {
                         emit(StreamEvent.Retrying(attempt, retries.limit, error = retryable))
                         delay(retries.delayMillis(attempt))
                         continue
@@ -525,7 +524,7 @@ class GeminiProvider(
                                 handle.readLine()
                             } catch (e: java.net.SocketTimeoutException) {
                                 if (!currentCoroutineContext().isActive) break
-                                streamError = e.asRetryableResponseBodyReadError()
+                                streamError = e.providerReadFailure()
                                 if (streamError != null) break
                                 if (++consecutiveReadTimeouts >= 3) {
                                     timedOut = true
@@ -534,7 +533,7 @@ class GeminiProvider(
                                 continue
                             } catch (e: Exception) {
                                 if (!currentCoroutineContext().isActive) break
-                                streamError = e.asRetryableResponseBodyReadError() ?: throw e
+                                streamError = e.providerReadFailure() ?: throw e
                                 break
                             } ?: break
                             consecutiveReadTimeouts = 0

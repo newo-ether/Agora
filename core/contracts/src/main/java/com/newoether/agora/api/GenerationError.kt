@@ -108,6 +108,7 @@ sealed class GenerationError {
         val cause: Throwable
     ) : GenerationError() {
         fun detail(): String {
+            cause.certificateFailureDetail()?.let { return it }
             val visited = java.util.Collections.newSetFromMap(
                 java.util.IdentityHashMap<Throwable, Boolean>()
             )

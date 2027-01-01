@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Otros errores temporales del proveedor</string>
     <string name="gen_retry_unlimited">Sin límite</string>
     <string name="gen_retry_unbounded_attempt">Reintento %1$d/∞</string>
+    <string name="gen_retry_certificate">Validación del certificado</string>
+    <string name="gen_retry_authentication">Autenticación o permisos</string>
+    <string name="gen_retry_quota">Cuota o facturación</string>
+    <string name="gen_retry_invalid_prompt">Prompt no válido o política de contenido</string>
+    <string name="gen_retry_invalid_request">Solicitud o modelo no válido</string>
+    <string name="gen_retry_other_http">Otros errores HTTP</string>
+    <string name="gen_retry_other_provider">Otros errores del proveedor</string>
+    <string name="gen_retry_other_network">Otros errores de red</string>
 </resources>

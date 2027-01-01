@@ -16,8 +16,7 @@ import com.newoether.agora.api.util.resolvedThinking
 import com.newoether.agora.api.util.RequestFormatException
 import com.newoether.agora.api.util.requireValidSerializedRequest
 import com.newoether.agora.api.util.StreamTermination
-import com.newoether.agora.api.util.asRetryableResponseBodyReadError
-import com.newoether.agora.api.util.asRetryableTransportError
+import com.newoether.agora.api.util.providerReadFailure
 import com.newoether.agora.api.util.carriesModelOutput
 import com.newoether.agora.api.util.GenerationRetryPlan
 import com.newoether.agora.api.util.ProviderRetryPolicy
@@ -417,8 +416,8 @@ class AnthropicProvider(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    val retryable = e.asRetryableTransportError()
-                    if (retryable != null && retries.canAttemptAfter(attempt) && retries.allowsOpening(e)) {
+                    val retryable = retries.openingError(e)
+                    if (retryable != null && retries.canAttemptAfter(attempt)) {
                         DebugLog.w(
                             "AgoraAPI",
                             "[$name] Transport failure opening the stream on attempt " +
@@ -459,7 +458,7 @@ class AnthropicProvider(
                             consecutiveReadTimeouts = 0
                         } catch (e: java.net.SocketTimeoutException) {
                             if (!currentCoroutineContext().isActive) break
-                            responseBodyReadError = e.asRetryableResponseBodyReadError()
+                            responseBodyReadError = e.providerReadFailure()
                             if (responseBodyReadError != null) break
                             if (++consecutiveReadTimeouts >= 3) {
                                 timedOut = true
@@ -469,7 +468,7 @@ class AnthropicProvider(
                         } catch (e: Exception) {
                             if (!currentCoroutineContext().isActive) break
                             responseBodyReadError =
-                                e.asRetryableResponseBodyReadError() ?: throw e
+                                e.providerReadFailure() ?: throw e
                             break
                         }
                         if (line.startsWith("data: ")) {

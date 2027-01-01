@@ -531,18 +531,22 @@ consumer can render the shared error bar.
 Agora-owned network requests share `NetworkRetryPolicy`. Generation → Automatic Retries controls
 network Provider replays. Capture one immutable policy at Run admission (also for Compact and image
 transcription), or when starting a title request. Count means extra attempts, 0–10, default 5.
-An explicit Unlimited selection (-1) removes the numerical limit for selected transient failures.
+An explicit Unlimited selection (-1) removes the numerical limit for selected failures.
 Use a saturating counter, show ∞, and honor cancellation, cooldown and non-replayable errors on every attempt.
-Zero or an empty selection disables transient replays. The selector filters the safe failures below
+Zero or an empty selection disables provider replays. The selector filters the default failures below
 by individual HTTP status, connection, timeout, interrupted response or transient upstream error.
 A known HTTP status takes precedence over fallback wording. Parameter compatibility retries retain their existing total attempt bound. A one-shot account
 token refresh is independent of transient failure selection and cannot hide a terminal error.
 Classification inspects exception types and their cause chains, with message matching only as a
 fallback. EOF, premature stream termination, socket reset/abort/closed/broken pipe, timeouts,
 connect/DNS failures, interrupted TLS connections and transient HTTP/2 resets retry. HTTP
-408/425/429/500/502/503/504/529 retry. Authentication, certificate validation, permanent client
-errors, exhausted account quota/billing and cancellation never retry, even when their message
-contains a transport diagnostic. Temporary rate limits remain transient.
+408/425/429/500/502/503/504/529 retry by default. Authentication and permissions, TLS
+certificate validation, quota and billing, invalid prompts and content policy, invalid requests,
+other HTTP errors, other provider errors and other transport I/O failures are separate opt-ins.
+Explicit rejection evidence takes priority over temporary wording or a gateway status.
+Opt-ins use the existing attempt limit, cooldown and rollback. Never bypass TLS validation,
+change the prompt, retry cancellation, replay local attachment failures, replay a token cap
+or grant a tool call execution through these controls. Preserve explicitly saved selections.
 
 For standalone Responses `error` events, read top-level `code` and `message` and accept nested
 `error` fields from compatible relays. Permanent evidence in either form takes precedence. Only

@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Inne przejściowe błędy dostawcy</string>
     <string name="gen_retry_wait">Odstęp między próbami</string>
     <string name="gen_retry_wait_desc">W trybie automatycznym pierwsze trzy ponowienia następują po 5 sekundach, a kolejne po 30 sekundach. Serwer może zażądać dłuższego oczekiwania.</string>
+    <string name="gen_retry_certificate">Weryfikacja certyfikatu</string>
+    <string name="gen_retry_authentication">Uwierzytelnianie lub uprawnienia</string>
+    <string name="gen_retry_quota">Limit lub rozliczenia</string>
+    <string name="gen_retry_invalid_prompt">Nieprawidłowy prompt lub zasady dotyczące treści</string>
+    <string name="gen_retry_invalid_request">Nieprawidłowe żądanie lub model</string>
+    <string name="gen_retry_other_http">Inne błędy HTTP</string>
+    <string name="gen_retry_other_provider">Inne błędy dostawcy</string>
+    <string name="gen_retry_other_network">Inne błędy sieci</string>
 </resources>

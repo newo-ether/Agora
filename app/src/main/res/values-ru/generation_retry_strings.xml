@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Другие временные ошибки поставщика</string>
     <string name="gen_retry_unlimited">Без ограничений</string>
     <string name="gen_retry_unbounded_attempt">Повтор %1$d/∞</string>
+    <string name="gen_retry_certificate">Проверка сертификата</string>
+    <string name="gen_retry_authentication">Аутентификация или права доступа</string>
+    <string name="gen_retry_quota">Квота или оплата</string>
+    <string name="gen_retry_invalid_prompt">Недопустимый промпт или ограничения контента</string>
+    <string name="gen_retry_invalid_request">Неверный запрос или модель</string>
+    <string name="gen_retry_other_http">Другие ошибки HTTP</string>
+    <string name="gen_retry_other_provider">Другие ошибки провайдера</string>
+    <string name="gen_retry_other_network">Другие ошибки сети</string>
 </resources>

@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">服务商的其他临时错误</string>
     <string name="gen_retry_unlimited">不限</string>
     <string name="gen_retry_unbounded_attempt">重试 %1$d/∞</string>
+    <string name="gen_retry_certificate">证书校验失败</string>
+    <string name="gen_retry_authentication">身份验证失败或权限不足</string>
+    <string name="gen_retry_quota">额度不足或账单问题</string>
+    <string name="gen_retry_invalid_prompt">无效提示词或内容政策限制</string>
+    <string name="gen_retry_invalid_request">请求参数或模型错误</string>
+    <string name="gen_retry_other_http">其他 HTTP 错误</string>
+    <string name="gen_retry_other_provider">其他提供商错误</string>
+    <string name="gen_retry_other_network">其他网络错误</string>
 </resources>

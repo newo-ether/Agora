@@ -145,6 +145,9 @@ provider projection for durable text, attachments, and synthetic tool rows; both
 Compact consume it. `ConversationContextProjector` uses that same projection plus fixed system/tool
 costs for the UI token estimate and roll-out boundary, so the indicator does not maintain a second
 message-count model. A Provider owns retry and semantic termination for one stream.
+GenerationRetryPlan applies the frozen condition set to connection, HTTP and stream
+failures. Explicit rejection classes require individual opt-in. A certificate retry
+repeats ordinary verification and cannot grant trust.
 `ProviderPassRunner` collects exactly one such stream and closes it as an identity-bearing
 `CompletedText`, `CompletedToolCalls`, `Truncated`, `Failed`, or `Cancelled` outcome. Before network
 execution, the mailbox must emit the exact `StartProviderPass` effect; the closed outcome returns as

@@ -26,4 +26,12 @@
     <string name="gen_retry_upstream">Lỗi tạm thời khác từ nhà cung cấp</string>
     <string name="gen_retry_unlimited">Không giới hạn</string>
     <string name="gen_retry_unbounded_attempt">Thử lại %1$d/∞</string>
+    <string name="gen_retry_certificate">Xác thực chứng chỉ</string>
+    <string name="gen_retry_authentication">Xác thực hoặc quyền truy cập</string>
+    <string name="gen_retry_quota">Hạn mức hoặc thanh toán</string>
+    <string name="gen_retry_invalid_prompt">Lời nhắc không hợp lệ hoặc chính sách nội dung</string>
+    <string name="gen_retry_invalid_request">Yêu cầu hoặc mô hình không hợp lệ</string>
+    <string name="gen_retry_other_http">Lỗi HTTP khác</string>
+    <string name="gen_retry_other_provider">Lỗi nhà cung cấp khác</string>
+    <string name="gen_retry_other_network">Lỗi mạng khác</string>
 </resources>

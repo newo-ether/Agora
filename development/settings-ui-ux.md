@@ -129,6 +129,10 @@ See [Remote monitoring](remote-sessions.md#background-interactions).
 - Retry Conditions opens a scrollable multiple-choice dialog with persistent actions. Show HTTP codes with short localized meanings,
   and separate network/response conditions. Use a bold title and clip each full-row ripple to a pill.
   Stage selections locally. Put Select/Deselect All at the start and Cancel and OK at the end.
+  The eight transient HTTP codes and four transport or upstream conditions start checked.
+  After a divider, offer eight unchecked conditions for certificate errors, authentication,
+  quota, invalid prompts, invalid requests, other HTTP errors, other Provider errors and
+  other network errors. Preserve saved selections, including an empty set.
   Only OK applies the selected conditions. Cancel, Back and outside taps discard changes.
   The cooldown slider offers Automatic (5 seconds for attempts 1–3, then 30 seconds) and fixed
   second presets. Explain that server-requested longer waits still apply.

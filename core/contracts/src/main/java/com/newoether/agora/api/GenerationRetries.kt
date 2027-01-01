@@ -13,11 +13,20 @@ enum class RetryCondition(val id: String, val httpCode: Int? = null) {
     CONNECTION("connection"),
     TIMEOUT("timeout"),
     INTERRUPTED("interrupted"),
-    UPSTREAM("upstream");
+    UPSTREAM("upstream"),
+    CERTIFICATE("certificate"),
+    AUTHENTICATION("authentication"),
+    QUOTA("quota"),
+    INVALID_PROMPT("invalid_prompt"),
+    INVALID_REQUEST("invalid_request"),
+    OTHER_HTTP("other_http"),
+    OTHER_PROVIDER("other_provider"),
+    OTHER_NETWORK("other_network");
 
     companion object {
         val byHttpCode = entries.mapNotNull { entry -> entry.httpCode?.let { it to entry } }.toMap()
         val all = entries.toSet()
+        val defaults = byHttpCode.values.toSet() + setOf(CONNECTION, TIMEOUT, INTERRUPTED, UPSTREAM)
     }
 }
 
@@ -25,7 +34,7 @@ enum class RetryCondition(val id: String, val httpCode: Int? = null) {
 data class GenerationRetries(
     val count: Int = DEFAULT_COUNT,
     val cooldownSeconds: Int = 0,
-    val conditions: Set<RetryCondition> = RetryCondition.all,
+    val conditions: Set<RetryCondition> = RetryCondition.defaults,
 ) {
     init {
         require(count in countPresets)

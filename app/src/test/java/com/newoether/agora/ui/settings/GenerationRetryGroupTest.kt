@@ -44,7 +44,7 @@ class GenerationRetryGroupTest {
     fun slidersSetAdditionalAttemptsAndSecondsWithoutDroppingSelections() {
         options = options.copy(conditions = setOf(RetryCondition.BAD_GATEWAY))
         show()
-        compose.onNodeWithText("1 / 12").assertIsDisplayed()
+        compose.onNodeWithText("1 / 20").assertIsDisplayed()
         compose.onNodeWithContentDescription("Retry Limit").performSemanticsAction(SemanticsActions.SetProgress) {
             assertTrue(it(0f))
         }
@@ -63,9 +63,11 @@ class GenerationRetryGroupTest {
         compose.onNode(isDialog()).assertExists()
         compose.onNodeWithText("502").performScrollTo().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithText("503").assertIsOn()
-        compose.runOnIdle { assertEquals(RetryCondition.all, options.conditions) }
+        compose.onNodeWithText("Certificate Validation").performScrollTo().assertIsOff()
+        compose.onNodeWithText("Invalid Prompt or Content Policy").performScrollTo().assertIsOff()
+        compose.runOnIdle { assertEquals(RetryCondition.defaults, options.conditions) }
         compose.onNodeWithText("OK").performClick()
-        compose.runOnIdle { assertEquals(RetryCondition.all - RetryCondition.BAD_GATEWAY, options.conditions) }
+        compose.runOnIdle { assertEquals(RetryCondition.defaults - RetryCondition.BAD_GATEWAY, options.conditions) }
         compose.onNodeWithText("Retry Conditions").performClick()
         compose.onNodeWithText("Select All").performClick()
         compose.onNodeWithText("Deselect All").performClick()
