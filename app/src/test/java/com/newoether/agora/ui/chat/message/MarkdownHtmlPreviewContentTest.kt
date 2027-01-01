@@ -1,5 +1,11 @@
 package com.newoether.agora.ui.chat.message
 
+import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.model.Participant
+import com.newoether.agora.model.RemoteFileReference
+import com.newoether.agora.ui.chat.MessageListTurn
+import com.newoether.agora.ui.chat.MessageTurnContentType
+import com.newoether.agora.ui.chat.lazyContentType
 import com.newoether.agora.ui.chat.messageTextMayHostHtmlPreview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,8 +68,23 @@ class MarkdownHtmlPreviewContentTest {
         assertTrue(messageTextMayHostHtmlPreview("```html-preview\n<div>hi</div>\n```"))
         assertTrue(messageTextMayHostHtmlPreview("```html\n<div>hi</div>\n```"))
         assertTrue(messageTextMayHostHtmlPreview("~~~html-preview\n<div>hi</div>\n~~~"))
+        assertTrue(messageTextMayHostHtmlPreview("~~~~ \tHTML-preview\n<div>hi</div>\n~~~~"))
+        assertTrue(messageTextMayHostHtmlPreview("``` html\n<div>hi</div>\n```"))
         assertTrue(messageTextMayHostHtmlPreview("![chart](shell://Local%20Sandbox/home/agora/chart.html)"))
         assertTrue(messageTextMayHostHtmlPreview("/storage/emulated/0/Download/page.HTM"))
         assertFalse(messageTextMayHostHtmlPreview("Here is a normal answer with ![img](/home/agora/a.png)"))
+    }
+
+    @Test
+    fun remoteInlineBrowserIsNeverReusedForAnotherTurnEvenWithoutAnHtmlSuffix() {
+        val inline = RemoteFileReference("message", "1", 0, "chart", "text/html", "opaque")
+        fun type(key: String, file: RemoteFileReference): Any {
+            val message = ChatMessage(text = "", participant = Participant.MODEL, remoteFiles = listOf(file))
+            return MessageListTurn(key, listOf(message)).lazyContentType()
+        }
+        assertEquals("html:first", type("first", inline))
+        assertEquals("html:second", type("second", inline))
+        assertEquals(MessageTurnContentType, type("attachment", inline.copy(inlineLink = null)))
+        assertEquals(MessageTurnContentType, type("image", inline.copy(mime = "image/png")))
     }
 }

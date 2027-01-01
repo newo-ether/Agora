@@ -100,15 +100,19 @@ internal data class MessageListTurn(
      * per-turn content type so LazyColumn never recycles them into a different turn.
      */
     val hostsHtmlPreview: Boolean by lazy(LazyThreadSafetyMode.NONE) {
-        messages.any { message -> messageTextMayHostHtmlPreview(message.text) }
+        messages.any { message ->
+            // RemoteFileCard also mounts a WebView for inline HTML with opaque links.
+            message.remoteFiles.any { it.mime == "text/html" && it.inlineLink != null } ||
+                messageTextMayHostHtmlPreview(message.text)
+        }
     }
 }
 
+private val htmlFence = Regex("(?:```|~~~)[ \\t]*html", RegexOption.IGNORE_CASE)
+
 internal fun messageTextMayHostHtmlPreview(text: String): Boolean =
-    text.contains("```html", ignoreCase = true) ||
-        text.contains("~~~html", ignoreCase = true) ||
-        text.contains(".html", ignoreCase = true) ||
-        text.contains(".htm", ignoreCase = true)
+    text.contains(".htm", ignoreCase = true) ||
+        (("```" in text || "~~~" in text) && htmlFence.containsMatchIn(text))
 
 internal const val MessageTurnContentType = "turn"
 
