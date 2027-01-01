@@ -191,7 +191,7 @@ internal object ToolPresentationResolver {
         )
         val resultEnvelope = resultElement as? JsonObject
         val resultObject = effectiveResultObject(kind, resultEnvelope)
-        val remoteFailure = remoteFailure(toolName, resultEnvelope)
+        val remoteFailure = if (segment.usesNativeToolPresentation) remoteFailure(toolName, resultEnvelope) else null
         val errorCode = resultObject.string("error") ?: resultEnvelope.string("error")
         val provider = if (kind == ToolKind.WEB_SEARCH) {
             resultObject.string("provider") ?: resultEnvelope.string("provider")
@@ -206,6 +206,7 @@ internal object ToolPresentationResolver {
         val argumentsAwaitingResult =
             segment.toolResult == null && segment.toolStructuredResult == null
         val args = if (argumentsAwaitingResult) null else parseObject(displayArguments)
+        val remoteAction = segment.remoteCardKey(args)
         val streamingHints = StreamingToolArgumentHintResolver.resolve(kind, displayArguments)
         val jobState = if (kind in setOf(ToolKind.SHELL_EXECUTE, ToolKind.SHELL_JOB_GET,
                 ToolKind.SHELL_JOB_WAIT, ToolKind.SHELL_JOB_STOP)) resultObject.string("state")?.lowercase() else null
@@ -275,6 +276,10 @@ internal object ToolPresentationResolver {
                     }
         }
         val state = when {
+            remoteAction != null && explicitState == ToolPresentationState.STOPPED -> ToolPresentationState.STOPPED
+            remoteAction != null && explicitState == ToolPresentationState.TIMED_OUT -> ToolPresentationState.TIMED_OUT
+            remoteAction != null && (failed || resultEnvelope.boolean("ok") == false) -> ToolPresentationState.FAILED
+            remoteAction != null && !argumentsAwaitingResult -> ToolPresentationState.COMPLETED
             kind == ToolKind.FILE_TRANSFER -> when {
                 explicitState == ToolPresentationState.STOPPED -> ToolPresentationState.STOPPED
                 failed -> ToolPresentationState.FAILED
@@ -323,7 +328,8 @@ internal object ToolPresentationResolver {
             jobId = resultEnvelope.string("job_id") ?: resultObject.string("job_id"),
             outputLength = resultObject.string("output")?.length,
             jobState = jobState,
-            operation = (args.string("operation") ?: streamingHints.operation)?.trim()?.lowercase(),
+            operation = if (toolName == RemoteToolCatalog.CALL || toolName == RemoteToolCatalog.SEARCH) remoteAction
+                else (args.string("operation") ?: streamingHints.operation)?.trim()?.lowercase(),
             destination = normalizeToolSummarySubject(if (kind == ToolKind.FILE_TRANSFER) {
                 fileTransferEndpoint(resultObject.transferText("destination_server") ?: args.string("destination_server"),
                     resultObject.transferText("destination_path") ?: args.string("destination_path")) ?: streamingHints.destination

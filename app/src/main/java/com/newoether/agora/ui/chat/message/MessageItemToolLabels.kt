@@ -56,9 +56,7 @@ internal fun Resources.toolDisplayName(segment: MessageSegment): String {
         com.newoether.agora.tool.BuiltInToolNames.canonical(segment.toolName.orEmpty())
     } else if (segment.isImageGenerationSegment()) "image_generate" else segment.toolName.orEmpty()
     val kind = ToolPresentationResolver.kindForToolName(toolName)
-    if (toolName == RemoteToolCatalog.CALL) {
-        return remoteToolDisplayName(segment) ?: getString(R.string.remote_tools_call)
-    }
+    remoteCardTitle(segment)?.let { return it }
     if (kind == ToolKind.MCP) {
         return mcpToolDisplayName(
             publicName = toolName,
@@ -165,6 +163,7 @@ internal fun Resources.toolSummary(segment: MessageSegment): String {
 }
 
 internal fun Resources.toolSummary(presentation: ToolPresentation): String {
+    remoteCardSummary(presentation)?.let { return it }
     if (presentation.state == ToolPresentationState.FAILED) {
         phoneClaimFailureSummary(presentation)?.let { return it }
         toolFailureReasonSummary(presentation.errorMessage)?.let { return it }

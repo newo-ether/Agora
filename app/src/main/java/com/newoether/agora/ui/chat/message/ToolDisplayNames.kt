@@ -1,18 +1,5 @@
 package com.newoether.agora.ui.chat.message
 
-import com.newoether.agora.model.MessageSegment
-import com.newoether.agora.remote.tools.RemoteToolCatalog
-
-internal fun remoteToolDisplayName(segment: MessageSegment): String? {
-    val stored = segment.toolDisplayName?.takeIf(String::isNotBlank)
-    if (stored != null) return routerDisplayName(stored)
-    // A long arguments object can push the name beyond the streaming prefix.
-    val parsed = if (segment.toolResult != null || segment.toolStructuredResult != null) {
-        ToolPresentationResolver.resolve(segment).arguments
-    } else null
-    return routerDisplayName(RemoteToolCatalog.presentationName(segment.toolArgs, parsed))
-}
-
 private val MCP_PUBLIC_TOOL_NAME =
     Regex("""^mcp_[A-Za-z0-9]+_(.+)_[0-9a-fA-F]{6}$""")
 private val TOOL_NAME_SEPARATOR = Regex("""[\s._-]+""")

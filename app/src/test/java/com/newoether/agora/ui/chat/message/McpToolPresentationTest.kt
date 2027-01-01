@@ -27,16 +27,16 @@ class McpToolPresentationTest {
             toolArgs = """{"name":"read_messages""", toolState = ToolExecutionStates.CALLING)
         assertEquals("Use Remote tools", resources.toolDisplayName(partial))
         val named = partial.copy(toolArgs = partial.toolArgs + '"')
-        assertEquals("Read Messages", resources.toolDisplayName(named))
+        assertEquals("Read remote messages", resources.toolDisplayName(named))
         val completed = named.copy(toolDisplayName = "read_messages", toolArgs = null,
             toolState = ToolExecutionStates.SUCCEEDED, toolResult = "done")
         val restored = Json.decodeFromString(MessageSegment.serializer(),
             Json.encodeToString(MessageSegment.serializer(), completed))
-        assertEquals("Read Messages", resources.toolDisplayName(restored))
+        assertEquals("Read remote messages", resources.toolDisplayName(restored))
         assertEquals("remote_call_tool", restored.toolName)
         val lateName = partial.copy(toolArgs = """{"arguments":{"text":"${"x".repeat(5000)}"},"name":"send_message"}""")
         assertEquals("Use Remote tools", resources.toolDisplayName(lateName))
-        assertEquals("Send Message", resources.toolDisplayName(lateName.copy(
+        assertEquals("Send remote message", resources.toolDisplayName(lateName.copy(
             toolState = ToolExecutionStates.SUCCEEDED, toolResult = "done")))
         assertEquals("Use Remote tools", resources.toolDisplayName(partial.copy(
             toolArgs = """{"arguments":{"name":"send_message"}}""")))
@@ -50,15 +50,15 @@ class McpToolPresentationTest {
             val segment = MessageSegment(type = "tool", toolName = "remote_call_tool",
                 toolArgs = """{"name":"$name","arguments":{}}""", toolResult = denied,
                 toolStructuredResult = denied, toolState = ToolExecutionStates.FAILED)
-            assertEquals("Remote: not authorized", resources.toolSummary(segment))
+            assertEquals("Remote access not authorized", resources.toolSummary(segment))
             val detail = resources.toolDetailPresentation(segment).body as ToolDetailBody.Failed
-            assertTrue(detail.text.contains("Remote: not authorized."))
+            assertTrue(detail.text.contains("Remote access not authorized"))
             assertTrue(detail.text.contains("not_authorized"))
             val raw = segment.copy(toolStructuredResult = null)
             assertEquals(detail, resources.toolDetailPresentation(raw).body)
             assertEquals("Old error", resources.toolSummary(raw.copy(toolResult = """{"error":"old_error"}""")))
-            assertEquals("Tool call failed", resources.toolSummary(raw.copy(toolResult = """{"ok":false,"error":{}}""")))
-            assertEquals("Not authorized", resources.toolSummary(raw.copy(
+            assertTrue(resources.toolSummary(raw.copy(toolResult = """{"ok":false,"error":{}}""")).startsWith("Failed · "))
+            assertEquals("Remote access not authorized", resources.toolSummary(raw.copy(
                 toolResult = """{"ok":false,"error":{"code":"not_authorized"}}""")))
             val success = raw.copy(toolResult = """{"ok":true,"data":$denied}""", toolState = ToolExecutionStates.SUCCEEDED)
             assertNull(ToolPresentationResolver.resolve(success).errorMessage)
