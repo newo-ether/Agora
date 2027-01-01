@@ -81,6 +81,7 @@ class SubmissionFeedbackTest {
         CrashReporter.note("generate provider=private")
         CrashReporter.note("private filename")
         CrashReporter.note("FGS.acquire owners=2")
+        CrashReporter.note("FGS.denied private details")
         try {
             CrashReporter.writeReport(context, error)
             val raw = File(context.filesDir, "crash/pending.json").readText()
@@ -101,6 +102,7 @@ class SubmissionFeedbackTest {
             assertTrue(trace.contains("example.Job.send(SourceFile:42)"))
             assertTrue(trace.contains("Caused by: java.io.IOException"))
             assertTrue(report.getJSONArray("breadcrumbs").toString().contains("FGS.acquire"))
+            assertTrue(report.getJSONArray("breadcrumbs").toString().contains("FGS.denied"))
             assertFalse(report.has("traceFormat"))
         } finally {
             CrashReporter.clear(context)

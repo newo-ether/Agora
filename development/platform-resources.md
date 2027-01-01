@@ -51,6 +51,13 @@ when cleanup fails. If checkpoint settlement or a terminal transaction fails ear
 still releases the lease. A rejected start leaves the run active without a lease. Task and Loop
 workers retain their existing WorkManager ownership.
 
+Keep
+the initial promotion synchronous. A platform start denial after the request
+stops the exact delivered command.
+Retire the instance without restarting from the old owners. Owners still
+release normally and a later fresh request can attempt a new start. Record
+only fixed event tags. Preserve unexpected promotion errors for diagnosis.
+
 A regular WebUI service start posts the foreground notification before waiting for the app.
 Check the durable enable switch and presence of a password before requesting a listener.
 Repeated starts share the same wait and subscription. The notification Stop belongs to that

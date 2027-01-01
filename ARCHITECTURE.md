@@ -88,6 +88,10 @@ single global mutable slot:
   transitions.
 - `ConversationGenerationMirror` projects only the selected conversation's live state
   into UI flows.
+- The optional generation service owns its foreground notification and lease count.
+  A platform denial retires that service without restarting
+  on outstanding owners. Generation settlement still releases each owner once.
+  See [platform resources](development/platform-resources.md).
 - `ConversationExecutionCoordinator` serializes the main foreground/background generation lease
   per conversation while allowing different conversations to proceed independently.
 - UI/persistence tokens and Run/pass guards reject some stale callbacks.

@@ -43,7 +43,7 @@ object CrashReporter {
     private val eventTags = setOf(
         "generate", "FGS.acquire", "FGS.start", "FGS.startForegroundService",
         "FGS.stop", "FGS.release", "FGS.onCreate", "FGS.startForeground",
-        "FGS.onStartCommand", "FGS.onDestroy", "FGS.destroy", "FGS.stopSelfResult", "FGS.onTimeout",
+        "FGS.onStartCommand", "FGS.onDestroy", "FGS.destroy", "FGS.stopSelfResult", "FGS.onTimeout", "FGS.denied",
     )
 
     /** Append a timestamped breadcrumb to the diagnostic trail (thread-safe, bounded). */

@@ -7,6 +7,22 @@ import org.junit.Test
 
 class AgoraForegroundServiceLeaseTest {
     @Test
+    fun deniedPromotion_stopsExactCommandAndSkipsRestartUntilAnotherRequest() {
+        val leases = ForegroundOwnerLeases()
+        leases.acquire("first")
+        leases.stopByPlatform()
+        assertEquals(ForegroundServiceLeaseAction.Stop(19), leases.serviceCommandReceived(19))
+        assertEquals(ForegroundServiceLeaseAction.Stop(20), leases.serviceCommandReceived(20))
+        leases.serviceDestroyed()
+        assertEquals(ForegroundServiceLeaseAction.None, leases.completeServiceDestroyed())
+        assertEquals(ForegroundServiceLeaseAction.Start, leases.acquire("second").action)
+        assertTrue(leases.release("first").accepted)
+        assertFalse(leases.release("first").accepted)
+        assertEquals(ForegroundServiceLeaseAction.None, leases.serviceCommandReceived(21))
+        assertEquals(ForegroundServiceLeaseAction.Stop(21), leases.release("second").action)
+    }
+
+    @Test
     fun distinctOwners_startOnceAndOnlyLastReleaseStopsRunningService() {
         val leases = ForegroundOwnerLeases()
 
