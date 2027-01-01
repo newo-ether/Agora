@@ -10,6 +10,7 @@ import kotlinx.serialization.json.*
 internal class RemoteToolFailure(
     val code: String,
     val next: String = "none",
+    val reason: String? = null,
 ) : Exception(code)
 
 internal fun invalid(): Nothing = throw RemoteToolFailure("invalid_arguments")

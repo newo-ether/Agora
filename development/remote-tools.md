@@ -173,3 +173,11 @@ No_update means the verified anchor was at the head. Optional wait_ms on
 the initial incremental request adds at most five seconds of cancellable
 polling after a verified no-update. Recheck authorization on each poll.
 The prompt covers this bounded operation once. No background watch survives.
+
+Prepare long drafts in the caller before fetching get_conversation.
+When a state is issued, state_expires_at gives the UTC deadline. Enforce
+the existing 120-second lifetime with monotonic time before and after
+confirmation. Report state_expired, state_changed or state_unavailable as
+a safe reason under stale_target. Missing, evicted and consumed references
+share one reason. Never renew, change turns or replay automatically.
+No server-side drafts or storage of pending text are introduced.

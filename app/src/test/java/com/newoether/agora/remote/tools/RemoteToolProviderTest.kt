@@ -272,6 +272,24 @@ class RemoteToolProviderTest {
         assertEquals(JsonNull, next["next_cursor"])
     }
 
+    @Test fun expiredChangedAndConsumedStatesNeverRenewOrSend() = runTest {
+        val state = RemoteInputState("id", "signature", 100)
+        fun reason(saved: RemoteInputState?, now: Long) =
+            (runCatching { saved.verifyState("id", "different", now) }.exceptionOrNull() as RemoteToolFailure).reason
+        assertEquals("state_expired", reason(state, 100))
+        assertEquals("state_changed", reason(state, 99))
+        assertEquals("state_unavailable", reason(null, 99))
+        start(backgroundScope)
+        browse()
+        val info = inspect()
+        assertTrue(java.time.Instant.parse(info.string("state_expires_at")).isAfter(java.time.Instant.now()))
+        val fields = sendArgs()
+        page = page.copy(runtime = RemoteRuntime("idle", completedTurnId = "changed"))
+        val error = call("send_message", fields, "stale_target")
+        assertEquals("state_changed", error.getValue("error").jsonObject.string("reason"))
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
+    }
+
     @Test fun incrementalReadSeparatesNoUpdateAppendAndInvalidAnchor() = runTest {
         start(backgroundScope, settings.copy(read = RemotePolicy.ALLOW))
         browse()

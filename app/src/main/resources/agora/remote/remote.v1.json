@@ -673,6 +673,11 @@
             "minLength": 1,
             "maxLength": 160,
             "description": "Subagent name from the authorized listing when available. Never use it as a conversation reference."
+          },
+          "state_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC expiry of state_id. A change of turn, target or grant can invalidate it sooner."
           }
         },
         "required": [
@@ -927,7 +932,7 @@
     },
     {
       "name": "send_message",
-      "description": "Send plain text once to an existing conversation. Use idle for an idle conversation or steer for an explicitly supported running turn. Check the receipt instead of resending on uncertainty.",
+      "description": "Send plain text once to an existing conversation. Use idle for an idle conversation or steer for an explicitly supported running turn. Check the receipt instead of resending on uncertainty. Draft the complete text first, then obtain a fresh state_id and verify the target and turn before submission. Never change turns or retry automatically.",
       "permission": "send",
       "input_schema": {
         "oneOf": [
@@ -1388,6 +1393,15 @@
               "check_operation"
             ],
             "description": "Suggested next step. Never retry a write automatically."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "state_expired",
+              "state_changed",
+              "state_unavailable"
+            ],
+            "description": "A safe reason for stale_target when an input state was checked. Never resend automatically."
           }
         },
         "required": [

@@ -40,7 +40,19 @@ internal data class RemotePageRef(
     val anchor: String? = null, val fence: String? = null, val recent: List<String> = emptyList(),
 )
 
-internal data class RemoteInputState(val conversation: String, val signature: String)
+internal data class RemoteInputState(
+    val conversation: String, val signature: String, val deadline: Long = System.nanoTime() + 120_000_000_000L,
+)
+
+internal fun RemoteInputState?.verifyState(id: String, current: String, now: Long = System.nanoTime()) {
+    val reason = when {
+        this == null || id != conversation -> "state_unavailable"
+        now - deadline >= 0 -> "state_expired"
+        signature != current -> "state_changed"
+        else -> return
+    }
+    throw RemoteToolFailure("stale_target", "refresh", reason)
+}
 
 internal class RemoteToolHandles {
     val discovered = ToolReferences<Set<String>>(128)
@@ -143,6 +155,7 @@ internal class RemoteToolProvider(
                         put("code", reason.code)
                         put("message", "Remote: " + reason.code.replace('_', ' ') + ".")
                         put("next", reason.next)
+                        reason.reason?.let { put("reason", it) }
                     })
                 }.toString()
                 ToolExecutionResult(text, structuredContent = text, isError = true)

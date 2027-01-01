@@ -174,7 +174,8 @@ internal class RemoteToolSession(
         put("send_modes", JsonArray(listOfNotNull(mode?.let(::JsonPrimitive))))
         put("active_turn_id", turn?.let { turnRef(id, it) })
         put("state_id", mode?.let {
-            newRemoteRef("state").also { key -> refs.states.put(key, RemoteInputState(id, live.signature), 120) }
+            put("state_expires_at", Instant.now().plusSeconds(120).toString())
+            newRemoteRef("state").also { key -> refs.states.put(key, RemoteInputState(id, live.signature), 300) }
         })
     }
 
@@ -295,7 +296,7 @@ internal class RemoteToolSession(
         } else {
             if (args.string("text").isBlank()) invalid()
             if (live.mode != args.string("mode")) throw RemoteToolFailure("busy", "refresh")
-            if (refs.states.get(args.string("state_id"), consume) != RemoteInputState(id, live.signature)) stale()
+            refs.states.get(args.string("state_id"), consume).verifyState(id, live.signature)
         }
     }
 
