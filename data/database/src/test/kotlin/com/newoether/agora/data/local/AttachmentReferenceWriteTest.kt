@@ -105,9 +105,12 @@ class AttachmentReferenceWriteTest {
         raw.execSQL("DROP TRIGGER sync_hint_run")
         for (event in listOf("INSERT", "UPDATE", "DELETE")) {
             raw.execSQL("DROP TRIGGER sync_hint_message_$event")
+            for (table in listOf("conversations", "runs", "messages")) {
+                raw.execSQL("DROP TRIGGER proof_${table}_$event")
+            }
         }
         // Detail and identity triggers belong to tables removed below.
-        for (table in listOf("members", "lifecycle", "removed", "details", "facts", "roots", "draft_clock", "run_hints")) {
+        for (table in listOf("proofs", "members", "lifecycle", "removed", "details", "facts", "roots", "draft_clock", "run_hints")) {
             raw.execSQL("DROP TABLE sync_$table")
         }
     }
