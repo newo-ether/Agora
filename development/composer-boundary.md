@@ -31,7 +31,9 @@ and its selection. Never put undo history or partial text into that parcel. A
 larger draft stays in the existing per-owner controller and draft store. On
 recreation hydrate the field before observing edits, so an empty initial field
 cannot overwrite that draft. Exercise both sizes with `ComposerBundleTest` and
-reopen the Room fixture in `ProcessTextComposerRecoveryTest`.
+reopen the Room fixture in `ProcessTextComposerRecoveryTest`. Flush pending text
+when the Activity stops without waiting for the typing debounce. Keep the
+owner check so a delayed write cannot land in another conversation.
 
 ## Integration and interfaces
 
