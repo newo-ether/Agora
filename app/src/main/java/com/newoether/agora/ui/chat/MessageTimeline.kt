@@ -51,6 +51,7 @@ internal class MessageTimeline(
 }
 
 internal class MessageRun(
+    val sendEdits: com.newoether.agora.viewmodel.SendEditBinding? = null,
     val isLoading: Boolean = false,
     val isStopping: Boolean = false,
     val isSwitching: Boolean = false,

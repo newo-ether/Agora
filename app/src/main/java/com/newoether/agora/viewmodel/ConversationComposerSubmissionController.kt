@@ -69,6 +69,8 @@ internal class ConversationComposerSubmissionController(
     private val peerDraft: PeerNewChatScope? = null,
     private val onSyncReviewRequired: () -> Unit = {},
 ) {
+    val sendEdits = SendEditBinding()
+
     private class OwnerSubmission {
         val state = MutableStateFlow(ConversationComposerSubmissionSnapshot())
         var request: FrozenRequest? = null
@@ -81,6 +83,7 @@ internal class ConversationComposerSubmissionController(
     private class FrozenRequest(
         val id: Long,
         val target: ForegroundSendTarget,
+        val cancelEdit: (() -> Unit)?,
         val text: String,
         val attachmentIds: List<String>,
         /** Attachments that ride alongside the message without ever entering the composer draft. */
@@ -152,6 +155,7 @@ internal class ConversationComposerSubmissionController(
             FrozenRequest(
                 id = nextRequestId.incrementAndGet(),
                 target = target,
+                cancelEdit = sendEdits.capture(ownerId),
                 text = text,
                 attachmentIds = attachmentIds.toList(),
                 inlineAttachments = inlineAttachments.toList(),
@@ -297,6 +301,9 @@ internal class ConversationComposerSubmissionController(
                 markStage(if (acceptance is SendAcceptance.Direct) "accepted-direct" else "accepted-queued")
                 markStage("clear-accepted-draft")
                 request.accepted = acceptance
+                if (acceptance.conversationId == request.ownerId) {
+                    request.cancelEdit?.let { cancel -> scope.launch { cancel() } }
+                }
                 clearAccepted(owner, request)
                 markStage(if (request.acceptedAndCleared.get()) "draft-cleared" else "draft-clear-pending")
             }

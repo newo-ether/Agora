@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -177,7 +177,7 @@ internal fun UserMessageBubble(
     navigationHighlight: Boolean = false,
     textColor: Color,
     contextAlpha: Modifier,
-    isEditing: Boolean,
+    editState: TextFieldState?,
     sizeAnimationReady: Boolean,
     isLoading: Boolean,
     isEditingAllowed: Boolean,
@@ -203,7 +203,7 @@ internal fun UserMessageBubble(
     val clipboardManager = LocalClipboardManager.current
     val haptics = LocalAgoraHaptics.current
     val allowSpatialTransitions = LocalAgoraMotionPolicy.current.allowSpatialTransitions
-    val showEditor = isEditing && message.source == null
+    val showEditor = editState != null && message.source == null
     val editEnabled = isEditingAllowed && message.source == null
     val subagentResult = remember(message.source, message.text) {
         message.source?.subagentResultDisplay(message.text)
@@ -251,8 +251,7 @@ internal fun UserMessageBubble(
                     },
                 )
         ) {
-            if (showEditor) {
-                val editState = rememberTextFieldState(message.text)
+            if (showEditor && editState != null) {
                 val editScrollState = rememberScrollState()
                 // Same inset as the read-only bubble, so the text stays put when editing starts;
                 // the field keeps only a bottom gap above its indicator line.

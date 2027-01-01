@@ -205,7 +205,7 @@ internal fun MessageItem(
                 navigationHighlight = layout.navigationHighlight,
                 textColor = textColor,
                 contextAlpha = contextAlpha,
-                isEditing = isEditing,
+                editState = if (isEditing) editor.draft else null,
                 sizeAnimationReady = layout.userBubbleSizeAnimationReady,
                 isLoading = isLoading || permissions?.pending == true,
                 isEditingAllowed = isEditingAllowed,
@@ -216,7 +216,7 @@ internal fun MessageItem(
                     if (!status.retainedExit) editor.submit(id, text, actions::edit)
                 },
                 onCancelEdit = editor::cancel,
-                onStartEdit = { if (!status.retainedExit) editor.start(message.id) },
+                onStartEdit = { if (!status.retainedExit) editor.start(message.id, displayMessage.text) },
                 onSelectText = { showUserTextSelection = true },
                 onSwitchBranch = actions::switch,
                 onMediaClick = media.open,

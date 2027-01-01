@@ -18,6 +18,14 @@ after outside dismissal of that same popup. Explicit selection allows immediate
 reopening. Retain the current [layout and interaction rules](application-ui.md)
 and [shared components](ui-components.md).
 
+An ordinary composer Send captures only the visible conversation’s current
+inline edit. Direct and queued acceptance cancel that exact edit immediately,
+even if clearing the composer needs a retry. Rejection, navigation, later
+edits, queue drain and regeneration never cancel another draft. Remote uses
+the corresponding client receipt, including a later confirmed queue entry.
+An unconfirmed attempt retains the edit. Opening Edit again starts with the
+stored bubble text. Only confirmation inside the editor can create a branch.
+
 ## Integration and interfaces
 
 - [ChatApp](../app/src/main/java/com/newoether/agora/ui/chat/ChatApp.kt) binds [ComposerDraft](../app/src/main/java/com/newoether/agora/ui/chat/bottombar/ComposerDraft.kt) to the selected owner, its snapshot and the

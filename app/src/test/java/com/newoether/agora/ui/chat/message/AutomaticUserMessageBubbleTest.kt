@@ -92,7 +92,7 @@ class AutomaticUserMessageBubbleTest {
             backgroundColor = MaterialTheme.colorScheme.primaryContainer,
             textColor = MaterialTheme.colorScheme.onPrimaryContainer,
             contextAlpha = Modifier,
-            isEditing = isEditing,
+            editState = if (isEditing) androidx.compose.foundation.text.input.TextFieldState(message.text) else null,
             sizeAnimationReady = false,
             isLoading = isLoading,
             isEditingAllowed = isEditingAllowed,

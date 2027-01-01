@@ -172,7 +172,7 @@ class NativeImageAvailabilityTest {
             backgroundColor = MaterialTheme.colorScheme.primaryContainer,
             textColor = MaterialTheme.colorScheme.onPrimaryContainer,
             contextAlpha = Modifier,
-            isEditing = false,
+            editState = null,
             sizeAnimationReady = false,
             isLoading = false,
             isEditingAllowed = false,

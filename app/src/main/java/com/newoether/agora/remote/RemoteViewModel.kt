@@ -539,5 +539,10 @@ internal class RemoteViewModel(
             else snapshot.attempts + (owner to attempt.copy(draftEdited = true))
         mutableState.value = snapshot.copy(drafts = snapshot.drafts + (owner to text), attempts = attempts)
     }
-    fun send() = settingsMutation.afterSettings { submission.send() }
+    fun send(owner: String? = state.value.owner, onAccepted: (() -> Unit)? = null) {
+        val selection = lifetime.selection
+        settingsMutation.afterSettings {
+            if (owner == state.value.owner && selection == lifetime.selection) submission.send(onAccepted)
+        }
+    }
 }

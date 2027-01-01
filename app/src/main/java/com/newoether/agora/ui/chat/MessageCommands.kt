@@ -1,5 +1,6 @@
 package com.newoether.agora.ui.chat
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -112,11 +113,26 @@ internal class MessageEditor(private val scope: CoroutineScope) {
 
     private var revision = 0L
 
-    fun start(id: String) {
-        if (editingId != id) revision++
+    var draft: TextFieldState? by mutableStateOf(null)
+        private set
+
+    fun start(id: String, original: String = "") {
+        if (editingId == id) return
+        revision++
+        draft = TextFieldState(original)
         editingId = id
     }
-    fun cancel() { editingId = null }
+
+    fun cancel() {
+        editingId = null
+        draft = null
+    }
+
+    fun captureCancel(): (() -> Unit)? {
+        val field = draft ?: return null
+        val text = field.text.toString()
+        return { if (field === draft && field.text.toString() == text) cancel() }
+    }
 
     fun submit(id: String, text: String, edit: suspend (String, String) -> Boolean) {
         if (pendingId != null) return

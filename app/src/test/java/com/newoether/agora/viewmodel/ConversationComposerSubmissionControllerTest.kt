@@ -28,6 +28,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -487,6 +488,47 @@ class ConversationComposerSubmissionControllerTest {
 
         assertEquals(1L, fixture.controller.state("owner").value.acceptedVersion)
         coVerify(exactly = 1) { fixture.composers.clearAccepted("owner", false, 1L, any(), any(), any(), any()) }
+    }
+
+    @Test fun ordinaryAcceptanceCancelsOnlyTheCapturedInlineDraft() = runTest {
+        for (receipt in listOf(SendAcceptance.Direct("a", "conversation"), SendAcceptance.Queued("b", "conversation"))) {
+            val editor = com.newoether.agora.ui.chat.MessageEditor(this)
+            editor.start("old", "original")
+            editor.draft!!.edit { replace(0, length, "discard me") }
+            val fixture = Fixture(this, acceptance = receipt, acceptanceCallbacks = 2, clearSucceeded = false)
+            fixture.controller.sendEdits.bind("conversation", editor::captureCancel)
+            assertTrue(fixture.controller.submit("conversation", "new", emptyList()))
+            runCurrent()
+            assertEquals(listOf("send:new:"), fixture.events.filter { it.startsWith("send:") })
+            assertNull(editor.editingId)
+            assertNull(editor.draft)
+            assertNull(editor.pendingId)
+            editor.start("old", "original")
+            assertEquals("original", editor.draft!!.text.toString())
+        }
+    }
+
+    @Test fun rejectedSendsAndLateReceiptsPreserveEdits() = runTest {
+        for (scenario in listOf("rejected", "refused", "switched", "reopened", "changed", "other")) {
+            val editor = com.newoether.agora.ui.chat.MessageEditor(this)
+            editor.start("old", "keep")
+            val fixture = Fixture(this, captureAllowed = scenario != "refused",
+                acceptance = if (scenario == "rejected") null else SendAcceptance.Queued("a", "conversation"))
+            val binding = fixture.controller.sendEdits
+            val release = binding.bind(if (scenario == "other") "other" else "conversation", editor::captureCancel)
+            fixture.controller.submit("conversation", "new", emptyList())
+            val other = com.newoether.agora.ui.chat.MessageEditor(this)
+            other.start("old", "another")
+            when (scenario) {
+                "switched" -> { binding.bind("other", other::captureCancel); release() }
+                "reopened" -> { editor.cancel(); editor.start("old", "keep") }
+                "changed" -> editor.draft!!.edit { replace(0, length, "changed") }
+            }
+            runCurrent()
+            assertEquals(scenario, "old", editor.editingId)
+            assertEquals(scenario, if (scenario == "changed") "changed" else "keep", editor.draft!!.text.toString())
+            assertEquals(scenario, "another", other.draft!!.text.toString())
+        }
     }
 
     private class Fixture(

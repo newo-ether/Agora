@@ -26,6 +26,7 @@ import com.newoether.agora.ui.components.AgoraExposedDropdownMenu
 
 // Input and menu lifetimes are scoped separately to the draft and current grant.
 internal class RemoteDraftInput(text: String) {
+    val sendEdits = com.newoether.agora.viewmodel.SendEditBinding()
     val field = TextFieldState(text)
     val focus = FocusRequester()
 }
@@ -92,7 +93,7 @@ internal fun RemoteInputBar(
     val voiceCanSend = send.voiceCanSend
     val voice = rememberComposerVoice(owner, active && !submitting, field, attachments, voiceCanSend) {
         vm.editDraft(owner, field.text.toString())
-        if (vm.state.value.owner == owner) vm.send()
+        if (vm.state.value.owner == owner) vm.send(owner, input.sendEdits.capture(owner))
     }
     RemoteImagePaste(
         owner, vm, active && state.capabilities.uploads && !submitting &&
@@ -143,7 +144,7 @@ internal fun RemoteInputBar(
                                 vm.stop(state.runningTurn)
                             } else {
                                 vm.editDraft(owner, field.text.toString())
-                                vm.send()
+                                vm.send(owner, input.sendEdits.capture(owner))
                             }
                         }
                     }

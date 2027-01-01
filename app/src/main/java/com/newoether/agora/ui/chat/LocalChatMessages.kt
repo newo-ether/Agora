@@ -103,6 +103,7 @@ internal fun LocalChatMessages(
             ),
             // Freeze only the open conversation, never a background generation.
             run = MessageRun(
+                sendEdits = viewModel.conversationComposerSubmission.sendEdits,
                 isLoading = isLoading,
                 isCompacting = isCompacting,
                 compactPreview = viewModel.compactUi.compactPreview,

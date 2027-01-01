@@ -87,6 +87,10 @@ internal fun MessageList(
     val streamingTailController = viewport.scroll.streamingTailController
     val mutationScope = rememberCoroutineScope()
     val editor = remember(conversationId) { MessageEditor(mutationScope) }
+    DisposableEffect(editor, run.sendEdits) {
+        val release = conversationId?.let { run.sendEdits?.bind(it, editor::captureCancel) }
+        onDispose { release?.invoke() }
+    }
     val registry = remember { SegmentAppearanceRegistry() }
     val autoExpansion = remember(conversationId) { GroupedSegmentAutoExpansionController() }
     var listRootY by remember(state) { mutableFloatStateOf(0f) }

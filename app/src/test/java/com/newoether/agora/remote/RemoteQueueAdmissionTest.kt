@@ -49,6 +49,35 @@ class RemoteQueueAdmissionTest {
         }
     }
 
+    @Test fun onlyConfirmedOrdinarySendCancelsTheOriginalEditOnce() = runTest {
+        with(Fixture(backgroundScope)) {
+            val editor = com.newoether.agora.ui.chat.MessageEditor(backgroundScope)
+            editor.start("old", "unused edit")
+            accepted()
+            submission.send(editor.captureCancel())
+            runCurrent()
+            assertEquals(RemoteDelivery.ACCEPTED, attempt.delivery)
+            assertNull(editor.editingId)
+            editor.start("old", "original")
+            page(queued())
+            assertEquals("original", editor.draft!!.text.toString())
+            assertEquals("same text", attempt.text)
+        }
+        with(Fixture(backgroundScope)) {
+            val editor = com.newoether.agora.ui.chat.MessageEditor(backgroundScope)
+            editor.start("old", "keep")
+            coEvery { client.sendReceipt(any(), any(), any(), any()) } coAnswers {
+                RemoteSendReceipt(clientId = thirdArg(), kind = "submitted_observed", state = "unconfirmed")
+            }
+            submission.send(editor.captureCancel())
+            runCurrent()
+            assertEquals(RemoteDelivery.UNKNOWN, attempt.delivery)
+            assertEquals("keep", editor.draft!!.text.toString())
+            page(queued())
+            assertNull(editor.editingId)
+        }
+    }
+
     @Test fun onlyTheMatchingQueueEntryReleasesTheComposerAcrossAllSources() = runTest {
         for (source in RemoteSource.entries) with(Fixture(backgroundScope, source)) {
             accepted()

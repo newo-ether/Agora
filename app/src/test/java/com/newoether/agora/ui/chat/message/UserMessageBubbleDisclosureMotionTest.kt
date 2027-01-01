@@ -49,7 +49,7 @@ class UserMessageBubbleDisclosureMotionTest {
                                 backgroundColor = MaterialTheme.colorScheme.primaryContainer,
                                 textColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 contextAlpha = Modifier,
-                                isEditing = false,
+                                editState = null,
                                 sizeAnimationReady = sizeAnimationReady,
                                 isLoading = false,
                                 isEditingAllowed = true,

@@ -165,6 +165,7 @@ internal fun RemoteConversation(
                                 media = MessageMedia(onMediaClick),
                                 overscrollEffect = historyOverscroll,
                                 run = MessageRun(
+                                    sendEdits = input.sendEdits.takeIf { frame.owner == interactiveOwner },
                                     isLoading = frame.loading, isSwitching = frame.switching, streamingMessage = frame.streaming,
                                     isStopping = stopping && frame.owner == owner,
                                     regenerationTransition = viewport.replacement?.takeIf { frame.owner == owner },

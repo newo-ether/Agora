@@ -30,7 +30,10 @@ internal class RemoteSubmission(
 
     private var pendingResume: Job? = null
 
+    private var pendingEdit: Pair<String, () -> Unit>? = null
+
     fun resetPresentation() {
+        pendingEdit = null
         pendingResume?.cancel()
         pendingResume = null
         replyWait.clear()
@@ -61,7 +64,7 @@ internal class RemoteSubmission(
         }
     }
 
-    fun send() {
+    fun send(onAccepted: (() -> Unit)? = null) {
         val snapshot = mutableState.value
         if (!visible() || snapshot.controlling || snapshot.controlPending || snapshot.isStopping || snapshot.settingsPending ||
             settingsConflict(snapshot) || !snapshot.canSubmit) return
@@ -87,6 +90,7 @@ internal class RemoteSubmission(
             }?.stub?.id,
             receiptKind = if (snapshot.selectedAdapter.verifiedSource?.usesClaudeMod == true && !snapshot.isDraft) "submitted_observed" else "")
         replyWait.clear()
+        pendingEdit = onAccepted?.let { attempt.clientId to it }
         mutableState.value = mutableState.value.copy(attempts = snapshot.attempts + (owner to attempt))
         fun stillSubmitting(): Boolean {
             val current = mutableState.value.attempts[owner]
@@ -189,6 +193,7 @@ internal class RemoteSubmission(
                     catch (_: Exception) { /* Keep the original unconfirmed outcome. */ }
                 }
                 if (!stillSubmitting()) return@launch
+                if (rejected && pendingEdit?.first == attempt.clientId) pendingEdit = null
                 val failure = report("send_failed", error, false)
                 if (!sameSource(snapshot, client)) return@launch
                 val current = mutableState.value.attempts[owner]
@@ -222,6 +227,12 @@ internal class RemoteSubmission(
     fun publishPage(snapshot: RemoteState, receipts: List<RemoteInputReceipt>) {
         val settled = reconcile(snapshot, receipts)
         mutableState.value = replyWait.project(settled, selectionEpoch())
+        val attempt = settled.attempts[settled.owner] ?: return
+        val (clientId, cancel) = pendingEdit ?: return
+        if (clientId == attempt.clientId && (attempt.delivery == RemoteDelivery.ACCEPTED || attempt.releasesComposer)) {
+            pendingEdit = null
+            cancel()
+        }
     }
 
     // Never use the displayed text: another device or the next send can have the same draft.
