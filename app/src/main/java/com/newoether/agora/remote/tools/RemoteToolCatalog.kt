@@ -60,6 +60,7 @@ internal object RemoteToolCatalog {
         schema["anyOf"]?.let { options -> if (options.jsonArray.none { accepts(it.jsonObject, value) }) return false }
         schema["oneOf"]?.let { choices -> return choices.jsonArray.count { accepts(it.jsonObject, value) } == 1 }
         schema["not"]?.let { if (accepts(it.jsonObject, value)) return false }
+        if (schema.keys == setOf("not")) return true
         schema["const"]?.let { return it == value }
         schema["enum"]?.let { return value in it.jsonArray }
         if (value is JsonObject) schema["dependentRequired"]?.jsonObject?.forEach { (key, fields) ->
