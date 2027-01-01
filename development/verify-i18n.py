@@ -239,6 +239,10 @@ def main():
                   if key.startswith(("string/remote_card_", "plurals/remote_card_"))}
         desktop_remote = {key: text for key, text in tools.items() if key.startswith("remote_card_")}
         require(remote == desktop_remote, lang + " mismatched remote operation labels")
+        for op in operations | {"search", "call"}:
+            active = tools.get("remote_card_active_" + op, "")
+            require(active.endswith("…") and "·" not in active and "•" not in active,
+                    lang + " needs a direct progress summary for " + op)
         for key in remote_keys - remote.keys():
             issues.append(lang + " missing " + key)
         title = strings.get("string/models_show_provider_name")

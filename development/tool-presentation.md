@@ -214,6 +214,8 @@ same localized title, lifecycle, summary and detail owners; neither changes prot
 
 Apply [streaming lookup](#search-and-call-title-lookup) to `remote_call_tool` using
 root `name` and the [bundled operations](../app/src/main/resources/agora/remote/remote.v1.json).
+In every locale, use a direct progress phrase ending in an ellipsis. Never
+concatenate a generic progress label, a separator and the card title.
 The search title is independent of the call title. Persist the operation ID as display
 metadata; recover it from original arguments for older rows. A replay must work offline.
 
