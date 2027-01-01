@@ -62,6 +62,23 @@ class ForegroundPromotionTest {
 
     @Test
     @Config(sdk = [35])
+    fun unrelatedSecurityFailureIsNotTreatedAsBackgroundDenial() {
+        val controller = Robolectric.buildService(AgoraForegroundService::class.java)
+        val failure = SecurityException("fixture")
+        shadowOf(controller.get()).setThrowInStartForeground(failure)
+        try {
+            controller.create()
+            org.junit.Assert.fail("Missing foreground service type permission must surface")
+        } catch (error: RuntimeException) {
+            assertTrue(generateSequence<Throwable>(error) { it.cause }.any { it === failure })
+        } finally {
+            controller.destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    @Config(sdk = [35])
     fun dataSyncTimeoutStopsServiceSynchronouslyWithLiveOwner() {
         val controller = Robolectric.buildService(AgoraForegroundService::class.java)
         val service = controller.get()
