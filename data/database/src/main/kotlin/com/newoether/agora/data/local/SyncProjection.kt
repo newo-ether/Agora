@@ -11,6 +11,10 @@ import androidx.room.PrimaryKey
 )])
 data class SyncDraftClock(@PrimaryKey val conversationId: String, val backupAt: Long, val sharedAt: Long)
 
+// Only a matching transaction fence can publish an acknowledged pair of inventory headers.
+@Entity(tableName = "sync_proofs")
+data class SyncProof(@PrimaryKey val root: String, val pair: String, val fence: String, val headers: String = "")
+
 // A projection token is private to the local DB. It is never a receipt or a wire identity.
 @Entity(tableName = "sync_run_hints", foreignKeys = [ForeignKey(
     entity = RunEntity::class, parentColumns = ["id"], childColumns = ["runId"],

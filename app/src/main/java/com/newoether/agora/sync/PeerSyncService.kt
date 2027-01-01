@@ -249,6 +249,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
                 canReceiveFull = { store.canReceiveFull(pair, it) },
                 generationActive = { store.generationActive(pair, it) },
                 inventory = inventory,
+                proofs = ReopenProof(watch, pair),
                 offer = { root, known -> store.exportOffer(pair, root, known) { failures[root] = it } },
             )
             val v6 = libraries.upgraded(pair)

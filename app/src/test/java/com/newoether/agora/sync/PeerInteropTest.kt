@@ -106,6 +106,7 @@ class PeerInteropTest {
                                 canReceiveFull = { defer != "sharing" && room.store.canReceiveFull(pair, it) },
                                 generationActive = { defer == "busy" || room.store.generationActive(pair, it) },
                                 inventory = inventory,
+                                proofs = if (missing == null) ReopenProof(room.proofs, pair) else null,
                                 offer = if (missing != null) null else { key, known ->
                                     room.store.exportOffer(pair, key, known)
                                 },

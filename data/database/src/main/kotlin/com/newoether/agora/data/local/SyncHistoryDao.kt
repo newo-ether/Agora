@@ -127,6 +127,16 @@ private const val ANSWER_BINDING = """
 
 @Dao
 interface SyncHistoryDao : SyncLifecycleDao {
+    @Query("SELECT * FROM sync_proofs WHERE pair=:pair AND root=:root")
+    suspend fun proof(pair: String, root: String): SyncProof?
+
+    @Upsert
+    suspend fun arm(proof: SyncProof)
+
+    @Query("""UPDATE sync_proofs SET headers=:headers WHERE root=:root AND pair=:pair AND fence=:fence
+        AND EXISTS (SELECT 1 FROM sync_members WHERE root=:root AND member=:root)""")
+    suspend fun seal(pair: String, root: String, fence: String, headers: String): Int
+
     @Query("SELECT text FROM messages WHERE id=:id AND participant='MODEL'")
     suspend fun answerText(id: String): String?
 

@@ -16,14 +16,23 @@ import com.newoether.agora.model.sync.SyncChat
 import java.util.UUID
 
 // Host with RobolectricTestRunner, Config(sdk=[35],application=Application::class), SQLiteMode.Mode.NATIVE.
-class RoomRunner(name: String, val pair: String) : AutoCloseable {
+class RoomRunner(name: String, val pair: String, private val lab: java.io.File? = null) : AutoCloseable {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    val incoming = java.io.File(context.noBackupFilesDir, "peer-incoming/$pair")
+    val incoming = java.io.File(lab ?: context.noBackupFilesDir, "peer-incoming/$pair")
     private val file = "sync-test-${UUID.randomUUID()}-${name.filter(Char::isLetterOrDigit)}.db"
+    init {
+        lab?.resolve("phone.db")?.takeIf { it.exists() }?.copyTo(context.getDatabasePath(file))
+    }
     private fun open() = Room.databaseBuilder(context, ChatDatabase::class.java, file)
+        .addMigrations(com.newoether.agora.data.local.migration.MIGRATION_59_60)
         .addCallback(object : androidx.room.RoomDatabase.Callback() {
             override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 com.newoether.agora.data.local.migration.installSyncInvalidation(db)
+                com.newoether.agora.data.local.migration.installSyncProofs(db)
+            }
+
+            override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                com.newoether.agora.data.local.migration.verifySyncProofTriggers(db)
             }
         }).build()
     private var database = open()
@@ -31,6 +40,7 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
     suspend fun answerId(root: String, wire: String) =
         checkNotNull(database.syncHistoryDao().answerByWire(pair, root, wire)).localId
 
+    val proofs get() = database.syncHistoryDao()
     val lifecycle get() = PeerLifecycle(database, context)
 
     suspend fun evictDelivered(root: String) {
@@ -77,6 +87,29 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
             ))
         }
         return store.share(pair, id)
+    }
+
+    suspend fun removeProofSchema(upgrade: Boolean) {
+        database.withTransaction {
+            val db = database.openHelper.writableDatabase
+            if (upgrade) {
+                db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'proof_*'").use {
+                    buildList { while (it.moveToNext()) add(it.getString(0)) }
+                }.forEach { db.execSQL("DROP TRIGGER $it") }
+                db.execSQL("DROP TABLE sync_proofs")
+                db.version = 59
+            } else db.execSQL("DROP TRIGGER proof_messages_UPDATE")
+        }
+        reopen()
+    }
+
+    suspend fun editMessage(root: String) {
+        val id = store.shared(pair).entries.single { it.value == root }.key
+        database.withTransaction {
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE messages SET text='edited' WHERE conversationId=?", arrayOf(id),
+            )
+        }
     }
 
     suspend fun addFamily(root: String) {
@@ -134,6 +167,7 @@ class RoomRunner(name: String, val pair: String) : AutoCloseable {
 
     override fun close() {
         database.close()
+        if (lab != null) context.getDatabasePath(file).copyTo(lab.resolve("phone.db"), overwrite = true)
         context.deleteDatabase(file)
     }
 }

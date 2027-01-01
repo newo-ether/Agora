@@ -460,6 +460,11 @@ revalidates the offer under the grant lock. Re-read the committed state for
 the reply. A delivery status or drawer preview cannot authorize a mutation.
 New Chat keeps its own draft policy.
 
+[Peer history](development/cross-device-sync.md#unchanged-conversations-after-process-restart)
+uses Room 60 transaction triggers to invalidate per-family inventory proofs.
+`PeerProtocol` checks live authorization before reuse. Only identical,
+acknowledged file-free manifests can take the short path across restarts.
+
 ### Voice calls
 
 For streaming capture, `StreamingVadStateMachine` buffers audio before speech

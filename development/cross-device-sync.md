@@ -170,6 +170,43 @@ against that offer and a fresh local projection, and rechecking permission
 and file availability. Otherwise use the regular receive and merge path.
 An incoming history always uses complete records, never sender-only headers.
 
+### Unchanged conversations after process restart
+
+Room 60 and Desktop SQLite 11 add an initially empty, local `sync_proofs` table.
+No pairing change, new frame or feature negotiation is required. Every session
+still authenticates, exchanges lifecycle changes, checks the live grant and
+generation state, and verifies fresh signed receipts per root. A hit sends
+the two ordinary inventory headers. No message rows, Run index or manifest
+body are needed on either side when both peers recognize those headers.
+
+A proof binds one roster and root to both signed scope and edit identifiers.
+The v1 checksum covers this identity and the four identifiers. Change its
+version when projection semantics change. Only full, file-free conversations
+qualify. An empty wire member list is normal for one owner with no Plan.
+The owner must have a durable membership row. Android verifies its sent
+receipt and the peer's identical manifest against a fresh local echo.
+Desktop verifies the incoming offer and matches its digest against the
+acknowledged local export. Each adapter arms a random token before the
+decisive local projection and can publish only while that token survives.
+Native conversation, message, Run, membership, content binding and grant
+writes invalidate the affected family in the same transaction. Rollback
+restores the prior token. No timestamp, message count or UI state proves
+equality.
+
+Missing, damaged, obsolete and invalidated proofs take the existing Run
+path. Files always retain the normal availability and repair checks.
+A peer that requests data still gets the usual signed records, manifest and
+requested Runs after re-projection. If the offered identity changed while
+waiting, abort that exchange and retry from current state. Never grant access
+from a cached identifier or replace local history with a cache entry.
+
+The sibling Desktop checkout owns the repeatable two-process lab.
+Run `./development/bench-peer-reopen.ps1 -AndroidRoot ../Agora -Samples 3`
+from AgoraDesktop. It checks 12 unchanged conversations after worker exit,
+then changes one conversation offline and verifies only that root needs
+projection. See `ReopenBenchTest` for the timing boundaries and
+`ReopenProofTest` for migration, corruption, write races and revocation.
+
 ### Version 5 history checkpoints
 
 Keep the pair and use signed hello 5 and generation inventory 5 together.
@@ -178,8 +215,8 @@ under the private pair directory, scoped by root incarnation. Index entries
 cover all wire fields, including exact text and detail bytes. Persist the
 sender index only after signature and edit verification. Publish the receiver
 index after the database commit and all offered media succeed. An exact
-replay can skip the join after restart only with a matching edit, a fresh
-identical local manifest, current authorization and all files present.
+replay without a valid proof can skip the join after restart only with a
+matching edit, a fresh identical manifest, current authorization and all files present.
 An absent or damaged index is a cache miss. A peer can always request a
 previously confirmed Run again. Never trim native rows or use wall time
 as proof of delivery.
