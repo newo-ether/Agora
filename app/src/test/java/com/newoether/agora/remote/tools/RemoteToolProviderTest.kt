@@ -160,7 +160,7 @@ class RemoteToolProviderTest {
         assertEquals(parent, member.string("parent_conversation_id"))
         assertFalse("parent_conversation_id" in call("list_conversations", route).toString())
         page = page.copy(access = access.copy(capabilities = RemoteCapabilities()))
-        call("list_conversations", fields, "not_authorized")
+        call("list_conversations", fields, "unsupported")
     }
 
     @Test fun titleQueryFillsAcrossSparseCatalogPagesAndBindsTheFilter() = runTest {
@@ -397,7 +397,7 @@ class RemoteToolProviderTest {
         every { client.adapters } returns listOf(source)
         coEvery { client.historyBodies(any(), null, null, any()) } returns RemoteBodyPage(page.copy(nextCursor = "next"))
         coEvery { client.historyBodies(any(), "next", null, any()) } returns RemoteBodyPage(page.copy(access = access.copy(capabilities = RemoteCapabilities())))
-        call("read_messages", conversation, "not_authorized")
+        call("read_messages", conversation, "unsupported")
         coEvery { client.historyBodies(any(), "next", null, any()) } returns RemoteBodyPage(page.copy(nextCursor = "next"))
         call("read_messages", conversation, "stale_cursor")
         listOf("[]", """["user","user"]""", """["tool"]""", """["user",1]""", "null").forEach {
@@ -416,32 +416,74 @@ class RemoteToolProviderTest {
         answer = { false }
         call("send_message", sendArgs(), "confirmation_denied")
         answer = { store.save(store.state.value, settings.copy(enabled = false)) }
-        call("send_message", sendArgs(), "not_authorized")
+        call("send_message", sendArgs(), "disabled")
         assertTrue(provider.definitions(ctx).isEmpty())
         coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()); client.stop(any(), any()) }
     }
 
-    @Test fun noImplicitGrantsOrCrossRunDiscovery() = runTest {
+    @Test fun crossRunReceiptNeedsNoSearchAndStillChecksOwnerAndCurrentPolicy() = runTest {
+        start(backgroundScope, settings.copy(send = RemotePolicy.ALLOW))
+        browse()
+        val op = call("send_message", sendArgs())
+        assertTrue(prompts.isEmpty())
+        val id = """"operation_id":"${op.string("operation_id")}""""
+        ctx = ctx.copy(effect = effect.copy(runId = "another", ownerToken = 2L))
+        revision.value++
+        assertTrue(store.save(store.state.value, store.state.value.settings.copy(read = RemotePolicy.DENY)))
+        assertEquals(op.string("operation_id"), lookup(op).string("operation_id"))
+        call("read_messages", conversation, "not_authorized")
+        ctx = ctx.copy(effect = effect.copy(conversationId = "foreign"))
+        call("get_operation", id, "operation_expired")
+        ctx = ctx.copy(effect = effect)
+        assertTrue(store.save(store.state.value, settings.copy(send = RemotePolicy.DENY)))
+        call("get_operation", id, "not_authorized")
+        assertTrue(store.save(store.state.value, settings.copy(deviceKeys = emptySet())))
+        call("get_operation", id, "not_authorized")
+        assertTrue(store.save(store.state.value, settings))
+        call("get_operation", id, "stale_target")
+        ctx = ctx.copy(revision = store.revision())
+        call("get_operation", id, "operation_expired")
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+    }
+
+    @Test fun unrelatedEditsPreserveConsentButRevocationRetiresWriteState() = runTest {
+        start(backgroundScope)
+        browse()
+        val args = sendArgs()
+        assertTrue(store.save(store.state.value, settings.copy(send = RemotePolicy.DENY)))
+        call("send_message", args, "not_authorized")
+        assertTrue(store.save(store.state.value, settings))
+        call("send_message", args, "stale_target")
+        ctx = ctx.copy(effect = effect.copy(runId = "another"))
+        answer = { store.save(store.state.value, settings.copy(read = RemotePolicy.DENY)) }
+        call("send_message", sendArgs())
+        assertEquals(1, prompts.size)
+        coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
+    }
+
+    @Test fun noImplicitGrantsAndOptionalCrossRunDiscovery() = runTest {
         start(backgroundScope)
         assertEquals(2, provider.definitions(ctx).size)
         assertEquals(SessionToolGroup.REMOTE, SessionToolGroup.of(provider))
         val tools = ToolAdmission(conversationId = "phone", actions = InteractiveToolGrants(remoteRevision = ctx.revision))
         assertTrue(provider.definitionsFor(tools.forConversation(null, true)).isEmpty())
-        call("list_devices", error = "not_authorized")
+        call("list_devices").singleRow()
         browse()
-        ctx = ctx.copy(effect = effect.copy(runId = "next"))
-        call("get_conversation", conversation, "not_authorized")
-        search()
+        ctx = ctx.copy(effect = effect.copy(runId = "next", ownerToken = 2L))
+        inspect()
         page = page.copy(access = access.copy(canonicalSessionRef = "changed"))
         call("get_conversation", conversation, "stale_target")
         ctx = ctx.copy(effect = effect.copy(conversationId = "foreign"))
-        search()
-        call("get_conversation", conversation, "not_authorized")
+        call("get_conversation", conversation, "not_found")
         enabled = false
-        call("list_devices", error = "not_authorized")
+        call("list_devices", error = "disabled")
         enabled = true
         revision.value++
-        call("list_devices", error = "not_authorized")
+        call("list_devices").singleRow()
+        ctx = ctx.copy(effect = null)
+        call("list_devices", error = "invalid_context")
+        ctx = RemoteToolAccess(null, effect)
+        call("list_devices", error = "invalid_context")
     }
 
     @Test fun unknownReplyIsRecordedAndNeverResent() = runTest {
@@ -492,7 +534,7 @@ class RemoteToolProviderTest {
             try { awaitCancellation() } finally { ended.complete(Unit) }
         }
         val args = sendArgs()
-        val job = launch { call("send_message", args, "not_authorized") }
+        val job = launch { call("send_message", args, "disabled") }
         entered.await()
         assertTrue(store.save(store.state.value, settings.copy(enabled = false)))
         job.join()

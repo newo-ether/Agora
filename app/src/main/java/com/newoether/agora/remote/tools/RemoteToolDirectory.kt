@@ -82,8 +82,11 @@ internal class RemoteToolDirectory(
         }.awaitAll()
     }
 
+    suspend fun requirePairing(pairing: String) =
+        connections.load().singleOrNull { it.toolPairingKey == pairing && pairing.isNotBlank() } ?: stale()
+
     private suspend fun route(pairing: String, adapterId: String, scope: String?): Triple<ToolDevice, RemoteAdapter, FiloClient> {
-        val saved = connections.load().singleOrNull { it.toolPairingKey == pairing && pairing.isNotBlank() } ?: stale()
+        val saved = requirePairing(pairing)
         val (device, client) = connect(saved)
         val adapter = device.sources.singleOrNull { it.id == adapterId && it.verifiedSource != null } ?: stale()
         if (adapter.nativeScopeId.isBlank() || scope != null && remoteKey(adapter.nativeScopeId) != scope) stale()
@@ -129,6 +132,7 @@ internal class RemoteToolDirectory(
             it.matchesScope(path.nativeScopeId) && it.canonicalSessionRef == target.canonical
         } ?: stale()
         val grant = access.capabilities.intersect(source.capabilities)
+        if (!grant.history) throw RemoteToolFailure("unsupported")
         return VerifiedRemote(device, source, base.scoped(path.copy(binding = access.binding)), page, grant, result.fields)
     }
 }

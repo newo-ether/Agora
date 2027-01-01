@@ -55,18 +55,12 @@ internal fun RemoteInputState?.verifyState(id: String, current: String, now: Lon
 }
 
 internal class RemoteToolHandles {
-    val discovered = ToolReferences<Set<String>>(128)
     val conversations = ToolReferences<ToolSessionRow>(2048)
     val pages = ToolReferences<RemotePageRef>(256)
     val anchors = ToolReferences<String>(2048)
     val texts = ToolReferences<RemoteTextRef>(256)
     val states = ToolReferences<RemoteInputState>(256)
     val mutations = Mutex()
-
-    @Synchronized
-    fun discover(run: String, names: Set<String>) {
-        discovered.put(run, discovered.get(run).orEmpty() + names, 3600)
-    }
 }
 
 internal class RemoteToolProvider(
@@ -79,14 +73,16 @@ internal class RemoteToolProvider(
 ) : ScopedToolProvider<RemoteToolAccess>(ToolProjection.remote) {
     private val handles = RemoteToolHandles()
 
-    private suspend fun awaitConsent(request: RemoteConsent, revision: String) = coroutineScope {
+    private suspend fun awaitConsent(request: RemoteConsent, check: () -> Unit) = coroutineScope {
         val revoked = async(start = CoroutineStart.UNDISPATCHED) {
-            combine(store.state, store.connections.revision) { _, _ -> store.revision() }.first { it != revision }
+            combine(store.state, store.connections.revision) { _, _ ->
+                try { check(); null } catch (failure: RemoteToolFailure) { failure }
+            }.first { it != null }
         }
         val response = async { confirm(request) }
         try {
             select {
-                revoked.onAwait { denied() }
+                revoked.onAwait { throw requireNotNull(it) }
                 response.onAwait { it }
             }
         } finally {
@@ -111,25 +107,30 @@ internal class RemoteToolProvider(
     override suspend fun executeOneShotResult(name: String, arguments: String, ctx: RemoteToolAccess): ToolExecutionResult =
         withContext(Dispatchers.Default) {
             try {
-                val effect = ctx.effect ?: denied()
-                val revision = ctx.revision ?: denied()
+                val effect = ctx.effect ?: throw RemoteToolFailure("invalid_context")
+                val args = RemoteToolCatalog.parse(name, arguments)
+                val action = if (name == RemoteToolCatalog.CALL) args.string("name") else name
+                val initial = store.state.value
+                val settings = initial.settings
+                val pairingRevision = store.connections.revision.value
                 fun checkAccess() {
-                    if (revision != store.revision() || !enabledForChat(effect.conversationId)) denied()
+                    val now = store.state.value
+                    if (!now.settings.enabled || !enabledForChat(effect.conversationId))
+                        throw RemoteToolFailure("disabled")
+                    if (now.settings.deviceKeys.isEmpty() || now.settings.policy(action) == RemotePolicy.DENY) denied()
+                    if (ctx.revision == null) throw RemoteToolFailure("invalid_context")
+                    if (ctx.revision != store.revision() || now.scopeRevision != initial.scopeRevision ||
+                        pairingRevision != store.connections.revision.value || now.epoch(action) != initial.epoch(action)) stale()
                 }
                 checkAccess()
-                val args = RemoteToolCatalog.parse(name, arguments)
-                val settings = store.state.value.settings
-                val run = remoteKey(revision, effect.conversationId, effect.runId, effect.ownerToken.toString())
                 val data = if (name == RemoteToolCatalog.SEARCH) {
                     val matches = RemoteToolCatalog.search(args.string("query"), settings)
-                    handles.discover(run, matches.keys)
                     buildJsonObject { put("tools", JsonArray(matches.values.toList())) }
                 } else {
-                    val action = args.string("name")
-                    if (action !in handles.discovered.get(run).orEmpty() || settings.policy(action) == RemotePolicy.DENY) denied()
                     val session = RemoteToolSession(
-                        effect, revision, settings, directory, handles, receipts,
-                        { awaitConsent(it, revision) }, ::checkAccess, sourceName,
+                        effect, requireNotNull(ctx.revision), initial, directory, handles, receipts,
+                        { awaitConsent(it, ::checkAccess) }, ::checkAccess, sourceName,
+                        { store.state.value.settings.policy(it) },
                     )
                     session.call(action, args.getValue("arguments").jsonObject)
                 }

@@ -56,7 +56,25 @@ internal data class RemoteToolSettings(
 }
 
 @Serializable
-internal data class RemotePreferences(val revision: String, val settings: RemoteToolSettings)
+internal data class RemotePreferences(
+    val revision: String,
+    val settings: RemoteToolSettings,
+    val scopeRevision: String = revision,
+    val actionRevisions: Map<String, String> = emptyMap(),
+) {
+    fun epoch(action: String) = actionRevisions[action] ?: scopeRevision
+
+    fun updated(next: RemoteToolSettings): RemotePreferences {
+        val id = UUID.randomUUID().toString()
+        if (settings.enabled != next.enabled || settings.deviceKeys != next.deviceKeys)
+            return RemotePreferences(id, next)
+        val epochs = actionRevisions.toMutableMap()
+        for (action in listOf("read_messages", "send_message", "stop_turn")) {
+            if (settings.policy(action) != next.policy(action)) epochs[action] = id
+        }
+        return RemotePreferences(id, next, scopeRevision, epochs)
+    }
+}
 
 internal fun File.savePrivateRecord(text: String) {
     val pending = File(parentFile, "$name.new")
@@ -124,15 +142,17 @@ internal class RemoteToolStore(
 
     suspend fun awaitReady() = loaded.await()
 
+    // Keep the former startup suffix for existing receipts. Pairing edits are
+    // checked during dispatch and no longer change unrelated receipt owners.
     fun revision(): String? = current.value.takeIf {
-        it.settings.enabled && it.settings.deviceKeys.isNotEmpty() && it.revision.isNotBlank()
-    }?.let { it.revision + ":" + connections.revision.value }
+        it.settings.enabled && it.settings.deviceKeys.isNotEmpty() && it.scopeRevision.isNotBlank()
+    }?.let { it.scopeRevision + ":0" }
 
     suspend fun save(expected: RemotePreferences, settings: RemoteToolSettings): Boolean = withContext(Dispatchers.IO) {
         awaitReady()
         mutex.withLock {
             if (current.value != expected) return@withLock false
-            val fresh = RemotePreferences(UUID.randomUUID().toString(), settings)
+            val fresh = expected.updated(settings)
             try {
                 file.savePrivateRecord(json.encodeToString(fresh))
                 current.value = fresh

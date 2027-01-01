@@ -51,9 +51,9 @@ token, scope, title, server binding or timestamp enters a definition.
 1. `remote_search_tools` accepts a required query. Empty lists eligible operations.
    Match exact names and English or localized intent words. Search is local.
    Each hit includes name, description, permission and input_schema.
-2. `remote_call_tool` accepts an exact discovered name and arguments as an object.
-   Require discovery in this run, then validate the specific closed schema and
-   current authorization. Unknown fields, coercions and invented handles fail.
+2. `remote_call_tool` accepts an exact bundled name and arguments as an object.
+   Discovery only lists schemas. Known operations can be called directly across
+   runs. Validate the closed schema and current settings at dispatch. Unknown fields, coercions and invented handles fail.
    Return `{"ok":true,"data":{...}}` or `{"ok":false,"error":{"code":"stale_turn","message":"The target turn changed.","next":"refresh"}}`.
 
 The [tool card](tool-presentation.md#remote-router-presentation) shows the exact
@@ -93,7 +93,14 @@ Follow its operation_id with get_operation. Never infer the target from title al
 Use the ordinary ToolAdmission, provider projection, session tool switch, dispatcher
 and interactive approval paths. Only admit manual local phone conversations.
 Exclude child, Task, Loop, WebUI, delegated, tool-free and low-context passes.
-Revalidate the captured revision, current pairings and policy. With the switch
+Revalidate admitted scope, selected pairing, action and live grant. Scope changes
+retire handles. Policy edits retire affected in-flight approvals and write tokens
+without invalidating unrelated operations or receipts. Recheck the original
+action policy before revealing a receipt. Do not bind discovery to a run.
+Use `not_authorized` for user policy or scope denial, `disabled` for a disabled
+switch, `invalid_context` for missing local admission, `not_found` for foreign
+references, `stale_target` for expired targets and `unsupported` for missing
+native capabilities. Never disclose a foreign receipt. With the switch
 off or no selection advertise nothing. With only directory privileges return four operations.
 The enabled defaults expose all eight operations. MCP discovery and server switches stay independent.
 

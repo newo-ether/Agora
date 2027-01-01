@@ -10,17 +10,19 @@ import kotlinx.serialization.json.*
 internal class RemoteToolSession(
     private val effect: RunEffectIdentity,
     revision: String,
-    private val settings: RemoteToolSettings,
+    private val preferences: RemotePreferences,
     private val directory: RemoteToolDirectory,
     private val refs: RemoteToolHandles,
     private val receipts: RemoteToolReceipts,
     private val confirm: suspend (RemoteConsent) -> Boolean,
     private val checkAccess: () -> Unit,
     private val sourceName: (String) -> String,
+    private val currentPolicy: (String) -> RemotePolicy,
 ) {
+    private val settings = preferences.settings
     private val owner = remoteKey(effect.conversationId, revision)
     private fun deviceRef(id: String) = "dev_" + remoteKey(owner, id)
-    private fun turnRef(id: String, turn: String) = "turn_" + remoteKey(owner, id, turn)
+    private fun turnRef(id: String, turn: String) = "turn_" + remoteKey(owner, id, turn, preferences.epoch("stop_turn"))
     private fun ref(target: RemoteTarget) = "conv_" +
         remoteKey(owner, target.pairing, target.adapter, target.scope, target.id, target.canonical)
 
@@ -32,9 +34,9 @@ internal class RemoteToolSession(
                 checkAccess()
                 val token = item.jsonPrimitive.content
                 val target = refs.conversations.get(token)?.target ?: stale()
-                if (ref(target) != token || target.pairing !in settings.deviceKeys) denied()
+                if (ref(target) != token) throw RemoteToolFailure("not_found")
+                if (target.pairing !in settings.deviceKeys) denied()
                 val live = directory.inspect(target, statusOnly = true)
-                if (!live.grant.history) denied()
                 buildJsonObject {
                     put("conversation_id", token)
                     put("status", live.status)
@@ -44,7 +46,8 @@ internal class RemoteToolSession(
         }
         val conversation = args.string("conversation_id")
         val row = refs.conversations.get(conversation) ?: stale()
-        if (ref(row.target) != conversation || row.target.pairing !in settings.deviceKeys) denied()
+        if (ref(row.target) != conversation) throw RemoteToolFailure("not_found")
+        if (row.target.pairing !in settings.deviceKeys) denied()
         return when (action) {
             "get_conversation" -> describe(row, directory.inspect(row.target))
             "read_messages" -> messages(row, args)
@@ -76,13 +79,14 @@ internal class RemoteToolSession(
         val parentId = args.optional("parent_conversation_id")
         val pos = bookmark(remoteKey(owner, action, device, source, filter, parentId.orEmpty()), args)
         val selected = settings.deviceKeys.filterTo(mutableSetOf()) { device.isEmpty() || deviceRef(it) == device }
-        if (selected.isEmpty()) denied()
+        if (selected.isEmpty()) throw RemoteToolFailure("not_found")
         if (action == "list_conversations") {
-            val pairing = selected.singleOrNull() ?: denied()
+            val pairing = selected.singleOrNull() ?: invalid()
             val parent = parentId?.let { token ->
                 val target = refs.conversations.get(token)?.target ?: stale()
-                if (ref(target) != token || target.pairing != pairing || target.adapter != source) denied()
-                if (!directory.inspect(target).grant.history) denied()
+                if (ref(target) != token || target.pairing != pairing || target.adapter != source)
+                    throw RemoteToolFailure("not_found")
+                directory.inspect(target)
                 target
             }
             if (filter.isNotEmpty() || parent != null) {
@@ -98,7 +102,7 @@ internal class RemoteToolSession(
                 }, identity = { ref(it.target) }) { row ->
                     conversationItem(if (parent == null) row else row.copy(authorizedParent = parent))
                 }
-                if (parent != null && !directory.inspect(parent).grant.history) denied()
+                if (parent != null) directory.inspect(parent)
                 return page(result.items, result.next, scanLimited = result.limited)
             }
             val batch = directory.sessions(pairing, source, pos.nativeCursor)
@@ -190,7 +194,7 @@ internal class RemoteToolSession(
         put("active_turn_id", turn?.let { turnRef(id, it) })
         put("state_id", mode?.let {
             put("state_expires_at", Instant.now().plusSeconds(120).toString())
-            newRemoteRef("state").also { key -> refs.states.put(key, RemoteInputState(id, live.signature), 300) }
+            newRemoteRef("state").also { key -> refs.states.put(key, RemoteInputState(id, live.sendSignature()), 300) }
         })
     }
 
@@ -227,11 +231,9 @@ internal class RemoteToolSession(
             if (text == null) it else it.copy(nativeCursor = text.cursor, fence = text.fence)
         }
         val first = directory.inspect(row.target, pos.nativeCursor, filter, count, query = query)
-        if (!first.grant.history) denied()
         ask(row, first, "read_messages", count.toString())
         val live = if (settings.read == RemotePolicy.ASK)
             directory.inspect(row.target, pos.nativeCursor, filter, count, query = query) else first
-        if (!live.grant.history) denied()
         if (live.signature != first.signature || live.adapter.bodyHistory != first.adapter.bodyHistory) stale()
         val sends = if ("user" in roles) receipts.sends(owner, row.target) else emptyList()
         val nativeTime = live.adapter.bodyHistory || live.adapter.source?.usesCodexMessages == false
@@ -246,7 +248,6 @@ internal class RemoteToolSession(
                     val chunk = if (cursor == pos.nativeCursor) head
                         else directory.inspect(row.target, cursor, filter, count, head, query = query)
                     checkAccess()
-                    if (!chunk.grant.history) denied()
                     val batch = chunk.page
                     val fence = remoteKey(batch.access?.binding.orEmpty(), chunk.adapter.bodyHistory.toString())
                     val bodies = batch.visibleBodies(roles, text != null).mapNotNull {
@@ -295,13 +296,14 @@ internal class RemoteToolSession(
                 delay(500)
                 checkAccess()
                 val head = directory.inspect(row.target, null, filter, count)
-                if (!head.grant.history) denied()
                 if (head.page.access?.binding != live.page.access?.binding) stale()
                 value = collect(head)
             }
             value
         } ?: initial
     }
+
+    private fun VerifiedRemote.sendSignature() = remoteKey(signature, preferences.epoch("send_message"))
 
     private fun verifyMutation(target: RemoteTarget, live: VerifiedRemote, action: String, args: JsonObject, consume: Boolean) {
         val id = ref(target)
@@ -313,8 +315,11 @@ internal class RemoteToolSession(
             if (!live.grant.stop) throw RemoteToolFailure("unsupported")
         } else {
             if (args.string("text").isBlank()) invalid()
+            if (args.string("mode") == "idle" && !live.grant.idleSend ||
+                args.string("mode") == "steer" && live.grant.activeSend != "native-steer")
+                throw RemoteToolFailure("unsupported")
             if (live.mode != args.string("mode")) throw RemoteToolFailure("busy", "refresh")
-            refs.states.get(args.string("state_id"), consume).verifyState(id, live.signature)
+            refs.states.get(args.string("state_id"), consume).verifyState(id, live.sendSignature())
         }
     }
 
@@ -365,7 +370,8 @@ internal class RemoteToolSession(
 
     private suspend fun operation(id: String): JsonObject {
         val saved = receipts.lookup(owner, id)
-        if (saved.target.pairing !in settings.deviceKeys || settings.policy(saved.action) == RemotePolicy.DENY) denied()
+        if (saved.target.pairing !in settings.deviceKeys || currentPolicy(saved.action) == RemotePolicy.DENY) denied()
+        directory.requirePairing(saved.target.pairing)
         if (saved.status in setOf("rejected", "delivered", "finished", "stopped")) return receipt(saved)
         val live = try { directory.inspect(saved.target) }
         catch (e: CancellationException) { throw e }
@@ -375,6 +381,8 @@ internal class RemoteToolSession(
     }
 
     private fun receipt(operation: RemoteOperation) = buildJsonObject {
+        checkAccess()
+        if (currentPolicy(operation.action) == RemotePolicy.DENY) denied()
         put("operation_id", operation.id); put("conversation_id", operation.conversation)
         refs.conversations.get(operation.conversation)?.takeIf { it.target == operation.target }
             ?.agentName?.let { put("agent_name", it) }

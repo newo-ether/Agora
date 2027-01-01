@@ -5,7 +5,7 @@
   "entrypoints": [
     {
       "name": "remote_search_tools",
-      "description": "Discover authorized Remote operations for devices, harnesses, conversations, messages, stops and receipts. Search before calling. An empty query lists all available operations.",
+      "description": "Discover authorized Remote operations for devices, harnesses, conversations, messages, stops and receipts. Search is optional and grants no access. An empty query lists all available operations.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -23,7 +23,7 @@
     },
     {
       "name": "remote_call_tool",
-      "description": "Execute one operation returned by remote_search_tools. Use exact references from this local conversation. Authorization and live state are checked again at dispatch.",
+      "description": "Execute a known Remote operation directly, or use remote_search_tools to look up its schema. Use exact references from this local conversation. Authorization and live state are checked again at dispatch.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -31,12 +31,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 48,
-            "description": "Exact operation name returned by remote_search_tools during this run."
+            "description": "Exact bundled operation name. No prior search is required."
           },
           "arguments": {
             "type": "object",
             "additionalProperties": true,
-            "description": "A JSON object matching the discovered input_schema, not an encoded string."
+            "description": "A JSON object matching the operation input_schema, not an encoded string."
           }
         },
         "required": [

@@ -501,6 +501,10 @@ approval and in-memory receipt presentation without becoming routing keys.
 Filo owns the remote turn. Tool access never drives the browser.
 MCP and Remote share a bounded router argument reader for streaming card titles.
 RemoteToolSession pages visible text through negotiated Filo body reads or bounded legacy history scans. Display paging stays separate.
+RemoteToolProvider validates the closed catalog on every call. Search is optional.
+RemoteToolStore separates scope and action epochs from settings edit revisions.
+RemoteToolSession binds opaque references and receipts to the calling conversation
+and scope, with separate send and stop epochs for mutation checks.
 RemoteToolProvider supplies the catalog operation as display metadata, independent
 of dispatch. Android and WebUI share [title rendering](development/tool-presentation.md).
 Keep configuration, tool access and live execution resources separate. A new
