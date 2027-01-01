@@ -53,7 +53,7 @@ class RemoteToolProviderTest {
         coEvery { client.sessions(any()) } returns RemoteSessionPage(listOf(
             row, row.copy(id = "second-native", title = "other", access = access.copy(canonicalSessionRef = "other"))), null)
         coEvery { client.conversation(any(), any()) } answers { page }
-        coEvery { client.historyBodies(any(), any(), any(), any()) } answers { page }
+        coEvery { client.historyBodies(any(), any(), any(), any()) } answers { RemoteBodyPage(page) }
         coEvery { client.sendReceipt(any(), any(), any(), any()) } answers {
             clientId = thirdArg()
             RemoteSendReceipt(clientId = clientId, kind = "submitted_observed", state = "submitted")
@@ -228,12 +228,12 @@ class RemoteToolProviderTest {
         coEvery { client.historyBodies("native", any(), null, any()) } answers {
             calls++
             val n = secondArg<String?>()?.toInt() ?: 0
-            if (n >= gap) page else page.copy(nextCursor = (n + 1).toString(), messages = listOf(
+            RemoteBodyPage(if (n >= gap) page else page.copy(nextCursor = (n + 1).toString(), messages = listOf(
                 page.messages.first().copy(phase = "commentary"), page.messages.last().copy(error = true),
                 page.messages.last().copy(activity = RemoteActivity("thought")),
                 page.messages.last().copy(activity = RemoteActivity("tool", "shell")),
-                page.messages.last().copy(compaction = "completed"), page.messages.first().copy(text = " "),
-            ))
+                page.messages.last().copy(compactDetail = "completed"), page.messages.first().copy(text = " "),
+            )))
         }
         val read = call("read_messages", """$conversation,"roles":["assistant"]""")
         assertEquals("reply", read.singleRow().string("text"))
@@ -289,7 +289,7 @@ class RemoteToolProviderTest {
         assertEquals("user", call("read_messages", "$search,$cursor").singleRow().string("role"))
         every { client.adapters } returns listOf(source.copy(bodyHistory = true))
         coEvery { client.searchBodies("native", null, "user", 8, "literal") } returns
-            page.copy(messages = listOf(page.messages.first().copy(text = "literal")), bodySearch = true, bodyRoles = "user")
+            RemoteBodyPage(page.copy(messages = listOf(page.messages.first().copy(text = "literal"))), RemoteBodyFields(bodySearch = true, bodyRoles = "user"))
         val hit = call("read_messages", """$conversation,"query":"literal","roles":["user"]""")
         assertEquals("literal", hit.singleRow().string("text"))
     }
@@ -303,7 +303,7 @@ class RemoteToolProviderTest {
         val fields = """"conversation_ids":$ids"""
         call("get_conversation", fields, "stale_target")
         coEvery { client.historyBodies("second-native", null, null, 1) } returns
-            page.copy(access = access.copy(canonicalSessionRef = "other"))
+            RemoteBodyPage(page.copy(access = access.copy(canonicalSessionRef = "other")))
         val result = call("get_conversation", fields)
         val items = result.getValue("items").jsonArray
         assertEquals(ids, JsonArray(items.map { it.jsonObject.getValue("conversation_id") }))
@@ -389,16 +389,16 @@ class RemoteToolProviderTest {
         browse()
         every { client.adapters } returns listOf(source.copy(bodyHistory = true))
         coEvery { client.historyBodies("native", null, "user", 8) } returns
-            page.copy(messages = page.messages.take(1), bodyRoles = "user")
+            RemoteBodyPage(page.copy(messages = page.messages.take(1)), RemoteBodyFields(bodyRoles = "user"))
         assertEquals("hello", call("read_messages", """$conversation,"roles":["user"]""").singleRow().string("text"))
         coEvery { client.historyBodies("native", null, "user", 8) } throws IOException()
         call("read_messages", """$conversation,"roles":["user"]""", "offline")
         coVerify(exactly = 0) { client.conversation(any(), any()) }
         every { client.adapters } returns listOf(source)
-        coEvery { client.historyBodies(any(), null, null, any()) } returns page.copy(nextCursor = "next")
-        coEvery { client.historyBodies(any(), "next", null, any()) } returns page.copy(access = access.copy(capabilities = RemoteCapabilities()))
+        coEvery { client.historyBodies(any(), null, null, any()) } returns RemoteBodyPage(page.copy(nextCursor = "next"))
+        coEvery { client.historyBodies(any(), "next", null, any()) } returns RemoteBodyPage(page.copy(access = access.copy(capabilities = RemoteCapabilities())))
         call("read_messages", conversation, "not_authorized")
-        coEvery { client.historyBodies(any(), "next", null, any()) } returns page.copy(nextCursor = "next")
+        coEvery { client.historyBodies(any(), "next", null, any()) } returns RemoteBodyPage(page.copy(nextCursor = "next"))
         call("read_messages", conversation, "stale_cursor")
         listOf("[]", """["user","user"]""", """["tool"]""", """["user",1]""", "null").forEach {
             call("read_messages", """$conversation,"roles":$it""", "invalid_arguments")

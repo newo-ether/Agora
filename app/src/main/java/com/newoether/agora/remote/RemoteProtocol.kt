@@ -54,7 +54,6 @@ internal data class RemoteMessage(
     val retry: RemoteRetry? = null,
     @kotlinx.serialization.Transient val displayResult: Boolean = false,
     val compactDetail: String? = null,
-    val compaction: String? = null,
 )
 @Serializable
 internal data class RemoteRetry(val attempt: Int, val maximum: Int)
@@ -95,9 +94,6 @@ internal data class RemoteConversationPage(
     @kotlinx.serialization.Transient val displayBytes: Long = 0,
     val access: RemoteSessionAccess? = null,
     val agents: List<RemoteChildAgent>? = null,
-    val bodyRoles: String? = null, val scanLimited: Boolean = false,
-    val bodySearch: Boolean = false,
-    val textCursors: Map<String, String> = emptyMap(),
 )
 /** Input confirmed by the native owner, independent of bounded presentation pages. */
 @Serializable

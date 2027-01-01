@@ -63,7 +63,7 @@ internal fun RemoteConversationPage.visibleBodies(roles: Set<String>, continuati
     val visible = nodes.filter { it.visibleInTimeline() && it.activity == null && it.compaction == null }
         .mapTo(mutableSetOf()) { it.id }
     return messages.asReversed().filter {
-        it.role in roles && it.activity == null && it.phase != "commentary" && it.compaction == null &&
+        it.role in roles && it.activity == null && it.phase != "commentary" &&
             it.compactDetail == null && !it.error && it.errorCode.isNullOrEmpty() && it.textOffset == 0 &&
             (it.text.isNotBlank() || continuation && it.text.isNotEmpty()) && (nodes.isEmpty() || it.id in visible)
     }

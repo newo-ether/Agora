@@ -41,6 +41,7 @@ internal data class VerifiedRemote(
     val client: FiloClient,
     val page: RemoteConversationPage,
     val grant: RemoteCapabilities,
+    val fields: RemoteBodyFields = RemoteBodyFields(),
 )
 
 /** Independent of screen selection and viewed markers. A cached descriptor is display-only. */
@@ -119,14 +120,15 @@ internal class RemoteToolDirectory(
             ?: route(target.pairing, target.adapter, target.scope)
         val path = RemoteAccessPath(source.id, null, source.nativeScopeId)
         val client = base.scoped(path)
-        val page = if (statusOnly) client.historyBodies(target.id, null, null, 1)
-            else if (roles == null) client.conversation(target.id, cursor)
+        val result = if (statusOnly) client.historyBodies(target.id, null, null, 1)
+            else if (roles == null) RemoteBodyPage(client.conversation(target.id, cursor))
             else if (source.bodyHistory && query != null) client.searchBodies(target.id, cursor, roles, limit, query)
             else client.historyBodies(target.id, cursor, roles.takeIf { source.bodyHistory }, limit)
+        val page = result.page
         val access = page.access?.takeIf {
             it.matchesScope(path.nativeScopeId) && it.canonicalSessionRef == target.canonical
         } ?: stale()
         val grant = access.capabilities.intersect(source.capabilities)
-        return VerifiedRemote(device, source, base.scoped(path.copy(binding = access.binding)), page, grant)
+        return VerifiedRemote(device, source, base.scoped(path.copy(binding = access.binding)), page, grant, result.fields)
     }
 }

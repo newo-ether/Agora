@@ -250,8 +250,8 @@ internal class RemoteToolSession(
                     val batch = chunk.page
                     val fence = remoteKey(batch.access?.binding.orEmpty(), chunk.adapter.bodyHistory.toString())
                     val bodies = batch.visibleBodies(roles, text != null).mapNotNull {
-                        val message = if (query == null || batch.bodySearch) it else it.excerpt(query) ?: return@mapNotNull null
-                        RemoteBody(message, fence, cursor, batch.textCursors[it.id])
+                        val message = if (query == null || chunk.fields.bodySearch) it else it.excerpt(query) ?: return@mapNotNull null
+                        RemoteBody(message, fence, cursor, chunk.fields.textCursors[it.id])
                     }
                     if (after != null) {
                         val index = bodies.indexOfFirst { it.messageId(owner, id) == after }
@@ -260,8 +260,8 @@ internal class RemoteToolSession(
                             if (bodies[index].anchor(id, filter) != expected) invalid = true
                         }
                         if (invalid || reached) FilteredBatch(if (invalid) emptyList() else bodies.take(index), null, fence)
-                        else FilteredBatch(bodies, batch.nextCursor, fence, batch.scanLimited)
-                    } else if (text == null) FilteredBatch(bodies, batch.nextCursor, fence, batch.scanLimited)
+                        else FilteredBatch(bodies, batch.nextCursor, fence, chunk.fields.scanLimited)
+                    } else if (text == null) FilteredBatch(bodies, batch.nextCursor, fence, chunk.fields.scanLimited)
                     else {
                         val current = bodies.singleOrNull { it.message.id == text.id } ?: stalePage()
                         if (text.revision != null && current.revision() != text.revision) stalePage()
