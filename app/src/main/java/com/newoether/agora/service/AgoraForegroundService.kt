@@ -494,10 +494,11 @@ class AgoraForegroundService : Service() {
         }
     }
 
-    override fun onTimeout(type: Int, reason: Int) {
-        CrashReporter.note("FGS.onTimeout type=$type reason=$reason")
-        DebugLog.w(TAG, "Foreground service timed out: type=$type reason=$reason")
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        foregroundStarted = false
+        ownerLeases.stopByPlatform()
         stopSelf()
+        CrashReporter.note("FGS.onTimeout")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

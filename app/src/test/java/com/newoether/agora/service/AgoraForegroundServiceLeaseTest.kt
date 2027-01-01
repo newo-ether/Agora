@@ -23,6 +23,21 @@ class AgoraForegroundServiceLeaseTest {
     }
 
     @Test
+    fun timeout_noRestartForExistingOwnersEvenIfAnotherArrivesDuringDestruction() {
+        val leases = ForegroundOwnerLeases()
+        leases.acquire("first")
+        leases.serviceCommandReceived(42)
+        leases.stopByPlatform()
+        leases.serviceDestroyed()
+        assertEquals(ForegroundServiceLeaseAction.None, leases.acquire("second").action)
+        assertEquals(ForegroundServiceLeaseAction.None, leases.completeServiceDestroyed())
+        assertEquals(ForegroundServiceLifecycleState.STOPPED, leases.lifecycleState())
+        assertTrue(leases.release("second").accepted)
+        assertTrue(leases.release("first").accepted)
+        assertEquals(0, leases.size())
+    }
+
+    @Test
     fun distinctOwners_startOnceAndOnlyLastReleaseStopsRunningService() {
         val leases = ForegroundOwnerLeases()
 

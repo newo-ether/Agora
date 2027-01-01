@@ -53,8 +53,8 @@ workers retain their existing WorkManager ownership.
 
 Keep
 the initial promotion synchronous. A platform start denial after the request
-stops the exact delivered command.
-Retire the instance without restarting from the old owners. Owners still
+stops the exact delivered command. A dataSync timeout stops immediately.
+Both retire the instance without restarting from the old owners. Owners still
 release normally and a later fresh request can attempt a new start. Record
 only fixed event tags. Preserve unexpected promotion errors for diagnosis.
 

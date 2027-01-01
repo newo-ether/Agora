@@ -59,4 +59,23 @@ class ForegroundPromotionTest {
             AgoraForegroundService.release(owner)
         }
     }
+
+    @Test
+    @Config(sdk = [35])
+    fun dataSyncTimeoutStopsServiceSynchronouslyWithLiveOwner() {
+        val controller = Robolectric.buildService(AgoraForegroundService::class.java)
+        val service = controller.get()
+        val owner = "timeout-fixture"
+        try {
+            assertTrue(AgoraForegroundService.acquire(service, owner))
+            controller.create()
+            service.onStartCommand(null, 0, 11)
+            service.onTimeout(11, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            assertTrue(shadowOf(service).isStoppedBySelf)
+        } finally {
+            controller.destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            AgoraForegroundService.release(owner)
+        }
+    }
 }
