@@ -403,33 +403,13 @@ internal fun SegmentDetailSheet(
                                 )
                             }
                         } else if (usesVirtualizedSingleMarkdown) {
-                            DetailContentReveal(
+                            SelectableMarkdownDetail(
+                                text = seg.content,
+                                renderContext = markdownRenderContext,
+                                listState = lazyDetailListState,
                                 revealKey = "${message.id}:$selectedLiveIndex",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .noOpBringIntoView(),
-                            ) { revealModifier, onReady ->
-                                LazyTextSelectionContainer(
-                                    list = lazyDetailListState,
-                                    document = seg.content,
-                                    modifier = revealModifier.fillMaxSize(),
-                                ) {
-                                    LazyMarkdownTextContent(
-                                        text = seg.content,
-                                        renderContext = markdownRenderContext,
-                                        listState = lazyDetailListState,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(
-                                            start = 24.dp,
-                                            top = 4.dp,
-                                            end = 24.dp,
-                                            bottom = smoothSheetBottomPadding(),
-                                        ),
-                                        onReady = onReady,
-                                        imageDocument = "segment:$selectedLiveIndex",
-                                    )
-                                }
-                            }
+                                imageDocument = "segment:$selectedLiveIndex",
+                            )
                         } else {
                             // Tool and grouped details use one conventional scroll owner. An
                             // actively streaming Markdown document must retain its incremental
@@ -629,6 +609,43 @@ internal fun SegmentDetailSheet(
                         } else {
                             WithChatFontSize(content = detailPageContent)
                         }
+        }
+    }
+}
+
+@Composable
+private fun SelectableMarkdownDetail(
+    text: String,
+    renderContext: ChatMarkdownRenderContext,
+    listState: LazyListState,
+    revealKey: String,
+    imageDocument: String,
+) {
+    DetailContentReveal(
+        revealKey = revealKey,
+        modifier = Modifier
+            .fillMaxSize()
+            .noOpBringIntoView(),
+    ) { revealModifier, onReady ->
+        LazyTextSelectionContainer(
+            list = listState,
+            document = text,
+            modifier = revealModifier.fillMaxSize(),
+        ) {
+            LazyMarkdownTextContent(
+                text = text,
+                renderContext = renderContext,
+                listState = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 24.dp,
+                    top = 4.dp,
+                    end = 24.dp,
+                    bottom = smoothSheetBottomPadding(),
+                ),
+                onReady = onReady,
+                imageDocument = imageDocument,
+            )
         }
     }
 }
