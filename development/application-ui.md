@@ -10,6 +10,13 @@ The minimum supported Android version is Android 8.0 (API 26). Android 7 (API 24
 supported. The default Mi Outfit family retains one variable font resource with its five explicit
 weights; every supported platform must apply those variation settings.
 
+## Design before implementation
+
+Every UI change follows [Before any UI change](ui-components.md#before-any-ui-change).
+Settle interaction, layout, visual reference and transitions in the page contract first.
+Reuse shared controls. When a feature-local control solves a second screen's need, extract
+the shared behavior and use it in both places. Apply the same rule to the embedded WebUI.
+
 ## Global English UI title capitalization
 English title-like UI copy must use conventional Title Case. This is a hard UI constraint, not a
 page-specific preference. It applies to page and sheet titles, section and group headings, setting
@@ -989,6 +996,12 @@ corner, and every item's press and hover highlight is clipped to a `24 dp` corne
 capsule at the `48 dp` item height. The highlight is inset `8 dp` from the menu sides, matching the
 `8 dp` Material leaves above the first and below the last item, and item content padding drops
 from `12 dp` to `4 dp` so item text stays where it was.
+
+This rule also covers two-option menus in field headers, including IP / URL and Tailcat in
+Conch and Remote. A rounded trigger alone is insufficient. Verify all four popup corners and
+the first and last item highlights in light and dark themes. Before commit, run
+`DropdownOwnershipTest` to reject direct Material calls outside the shared component.
+
 ## 31. Dialog and sheet option highlight
 Option rows in dialogs and bottom sheets use the dropdown item highlight: `Modifier.optionClickable`
 (`ui/components/AgoraOptionHighlight.kt`) clips the press and hover ripple to the same `24 dp`

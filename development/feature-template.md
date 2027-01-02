@@ -17,6 +17,20 @@ subsection. Keep the contract current when a decision changes.
 | --- | --- | --- | --- |
 | Initial state and owner | User action or callback | Result and next state | Unrelated identities and data |
 
+### UI decisions before implementation
+
+For any visible or interactive change, follow [Before any UI change](ui-components.md#before-any-ui-change).
+Complete these decisions for the affected states. A short annotated sketch and an existing
+component reference can cover several rows.
+
+| Decision | Record before coding |
+| --- | --- |
+| Entry and actions | Trigger, available actions, feedback, completion, Back, cancel and recovery |
+| Layout | Content order, groups, alignment, spacing, action anchors, resizing and overflow |
+| Visual reference | Approved screen, theme roles, text and icon sizes, shapes, transitions and reduced motion |
+| Shared control | Existing owner, shared variant or extraction, original and new callers, feature-specific inputs |
+| Acceptance | Reference comparison, state changes, input and accessibility checks, regression cases for each caller |
+
 ## 2. Interface
 
 Name the existing owner and source path. Write the proposed signature, message

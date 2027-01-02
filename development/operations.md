@@ -15,7 +15,7 @@ implementing it. A read-only question does not authorize a patch.
 | Feature or behavior change | Follow [the feature workflow](extension-guide.md) and [template](feature-template.md) in order. Define the user-visible outcome before the API. | Registered contract, current integration example and tests for success and failure. |
 | Defect | Identify the violated rule and reproduce at the responsible boundary. | A failing case that now passes and a check for neighboring behavior. |
 | Refactor or rename | Record preserved outputs, identities, concurrency barriers, references and compatibility. Identify any intentional change. | Compare before and after, including negative cases. Update paths, consumers, reflection and architecture inventory. |
-| UI, motion or accessibility | Consult the [component catalog](ui-components.md). Reuse the existing primitive or document a missing capability. | Check narrow and wide layouts, input modes, focus, localized text, motion, state restoration and interaction on the actual view. |
+| UI, motion or accessibility | Follow [Before any UI change](ui-components.md#before-any-ui-change). Define interaction, layout, visual reference, motion and component reuse before coding. | Check narrow and wide layouts, input modes, focus, localized text, motion, state restoration and interaction on the actual view. |
 | Storage, schema, sync or import | Check old readers, versions, permission, transaction scope and data retention. Work on isolated copies or synthetic stores. | Migration, round trip, interrupted write, retry, rollback and no unintended writes or sharing. |
 | Dependencies, build, CI or generation | Inspect the responsible configuration, versions, platform matrix, generated inputs and external effects. Obtain authority for new dependencies or environment changes. | Reproducible check from the documented entry point. Never commit credentials, local machine paths or generated build output. |
 | Documentation or localization | Find the normative source, references and maintained translations. Keep history clearly labeled. | Resolve links, verify examples and check rendering for the affected audience. |
@@ -109,6 +109,9 @@ Before resuming, verify the handoff against live files, branch and running jobs.
 - Scope and product contract, affected surfaces and intentional differences.
 - Interface owner, inputs, outputs, concurrency and rollback invariants.
 - Architecture, API, component, parity and manual updates checked.
+- For UI changes, link the design decisions and reference screen. Record the shared component
+  reused or extracted, affected callers and verified layout, state transitions and focus behavior.
+  Include the reason for any one-off control and list pending visual checks.
 - Commands and results for focused, full, UI, compatibility and link checks.
 - Files and commits, skipped environments, known risks, pending work and the
   next safe action. Distinguish a local commit from a push, install or release.

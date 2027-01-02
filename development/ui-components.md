@@ -7,6 +7,33 @@ The [application UI contract](application-ui.md) owns global behavior and
 specific feature contract for availability, copy, persistence and failure cases.
 An existing approved screen is the reference for density, placement and transitions.
 
+## Before any UI change
+
+This applies to new screens, small fixes, state changes, popups, and shared WebUI.
+Before writing UI code, record these decisions in the owning feature or page contract.
+For a small fix, link the existing rule and describe just the intended difference.
+
+1. **Interaction.** Trace the user's route from entry to completion. Specify what each action
+   does, which controls are available, what stays visible, and how focus, Back, cancel, retry
+   and dismissal work. Include pending, empty, failed and restored states when applicable.
+2. **Layout.** Choose an approved screen in the app for comparison. Sketch or describe the
+   content hierarchy, grouping, alignment, action placement, spacing and responsive behavior.
+   Resolve long translations, larger text, keyboard insets and narrow widths before coding.
+3. **Appearance and motion.** Match the reference's typography, visual hierarchy, colors,
+   icon sizes, corner shapes, highlights and transition behavior. Define which elements stay
+   anchored while state changes. Keep input responsive, avoid jumps, clipping and stale frames,
+   and honor reduced motion.
+4. **Reuse.** Search this catalog and the existing screens for the same interaction. Use the
+   shared component first. When a screen-local control fits another surface, extract the common
+   layout, styling, interaction and accessibility behavior into the shared UI layer and migrate
+   both callers together. Keep feature decisions and data with each caller. Prefer a small variant
+   or content slot over a second implementation. Record the concrete constraint for any exception.
+
+Before committing, compare the changed view with its reference, including the transition into
+and out of each changed state. Exercise the original and new callers of an extracted control.
+Check both themes, supported inputs, sizing, localization and accessibility. Record actual
+results and any visual checks still pending in [the closeout](operations.md#required-closeout-for-every-task).
+
 ## Page index
 
 | Surface | Start here | Reuse and preserve |
@@ -102,7 +129,7 @@ same visibility condition as its 80 dp bottom clearance.
 | --- | --- | --- |
 | Category | `SettingsGroupColumn` and `SettingsGroup` in `SettingsScreen.kt` | Let the column provide 24 dp between groups. Group rows use 24 dp outer corners, 5 dp inner corners and 2 dp gaps. For lazy content reuse `SettingsGroupLabel` and `SettingsGroupRow` with visible index and count. |
 | Destination or status | `SettingsItem` in `SettingsScreen.kt` | Supply icon, headline, supporting line and optional meaningful trailing slot. Use the built-in 16 dp side padding, medium bodyLarge title and bodyMedium supporting text. Put counts below the title. |
-| Add or nested editor | `SettingsAddItem` or `SettingsIconContent` in `SettingsScreen.kt` | Add owns the centered icon, label, minimum height and ripple. The icon column wraps a field or slider with top-aligned leading icon and aligned content. |
+| Add or nested editor | `SettingsAddItem` or `SettingsIconContent` in `SettingsScreen.kt` | Add owns the centered icon, label, minimum height and ripple. Align the icon with the first measured heading via `Modifier.settingsHeading()` on the title. Its measured top counts toward the 16 dp inset even beside a taller action. Multi-field cards keep the first heading as their anchor. |
 | Pick one | `SettingsChoiceItem.kt` | Use string keys and resource IDs for a static menu. Use the typed overload for formatted values such as sidebar widths. Supply stable unique keys, localized labels and the selected key. A shorter selected label can differ from the menu label. |
 | Enable one option | `SettingsSwitchItem.kt` | Supply title, description, icon, checked state, availability and one callback. The entire row owns the switch semantics and toggles once. The trailing switch reflects the supplied value. A disabled row cannot submit a change. |
 | Visible alternatives | `PillTabSwitcher.kt` and `SettingsSelectionPill.kt` | Use tabs for mutually exclusive sections as in Usage, SSH authentication and MCP. Supply an index and localized labels. Use individual pills for the selectable options in recommended models, prompt documents and peer sync. |
@@ -187,7 +214,7 @@ disappears so the user can turn reuse off. These decisions belong at the call si
 * Start with `SettingsControlsTest`, `SettingsPhoneUsePresentationTest`,
   `SettingsImageQualityTest`, `SettingsSubagentPageTest` and `WebSearchPageTest`
   under `app/src/test/java/com/newoether/agora/ui/settings/`. Also run the
-  applicable `AgoraDropdownMenuFontSizeTest`, `SecretFieldVisibilityTest`,
+  applicable `DropdownOwnershipTest`, `SettingsHeadingTest`, `AgoraDropdownMenuFontSizeTest`, `SecretFieldVisibilityTest`,
   `AgoraMotionPolicyTest` and feature suites. Keep visual acceptance separate
   from automated test results.
 

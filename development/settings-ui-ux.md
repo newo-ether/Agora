@@ -6,7 +6,31 @@ This document defines the visual, interaction, copy, and asset-import rules for
 Agora settings surfaces. New settings pages and revisions to existing pages
 must follow the same contract.
 
+## Field headings and dropdowns
+
+Align the leading 24 dp icon to the **vertical center of the first measured heading row**.
+Include trailing controls in the measurement. Preserve the 16 dp gap. Keep subsequent fields,
+supporting lines, errors and inputs out of the calculation. Never hard-code a top offset to
+compensate for a particular font or button. Use `Modifier.settingsHeading()` on the title
+inside `SettingsIconContent`. `McpLabeledField` supplies this automatically.
+
+The first label keeps the same 16 dp visual top inset with or without a trailing selector.
+Count the space above the centered label inside a taller action row toward that inset.
+For a 24 dp label in a 48 dp row, use 4 dp above the row plus 12 dp inside it. Reserve at
+least 4 dp above the control, keep its full touch target and preserve input and group gaps.
+Use the measured label position so wrapping and larger text retain their natural height.
+
+All dropdowns follow [Dropdown shape](application-ui.md#30-dropdown-shape), including switches
+between IP / URL and Tailcat. Use the shared 24 dp rounded menu and item shapes with 8 dp
+highlight insets. Check Type, Name, Server URL, Tailcat address and API Key on Add and Edit
+Device, plus Remote manual entry. Verify icon, title and selector centers, opening and dismissing
+the menu, enlarged text, narrow layouts and RTL. A second field must not move the first icon.
+
 ## Mandatory design discipline
+
+- Apply [Before any UI change](ui-components.md#before-any-ui-change) to every Settings change.
+  Plan the full interaction and layout first. Extract reusable controls from the original page
+  and switch both consumers to the shared implementation in the same change.
 
 - Do not invent or substitute a page-specific UI style merely to produce a
   visible implementation, complete a checklist, or pass a superficial review.
