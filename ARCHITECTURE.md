@@ -476,6 +476,9 @@ acknowledged file-free manifests can take the short path across restarts.
 Both speech recognition (Sherpa JNI) and Smart Turn use one Maven ONNX Runtime per ABI.
 The pinned Linux build owns the JNI binaries. Local and CI assembly must reject stale
 static AARs and embedded runtime copies before packaging.
+Release builds use R8 code and resource shrinking together. Keep explicit resource references
+for app-owned assets. If introducing dynamic name lookup, declare the necessary keep rules
+and compare packaged locale coverage, fonts, media and offline capabilities with shrink off.
 
 For streaming capture, `StreamingVadStateMachine` buffers audio before speech
 confirmation and applies stricter detection during playback. Smart Turn evaluates
