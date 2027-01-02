@@ -32,6 +32,18 @@ Image dimensions, ordering, unavailable occurrences and the exact files used for
 requests follow [image processing](image-processing.md). Embedded inference shares a single
 [local model queue](local-model-runtime.md).
 
+### Smart Turn model ownership
+
+Only a listening duplex session requests [Pipecat Smart Turn v3.2 CPU](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93)
+(BSD-2-Clause). No request occurs on startup, settings, dictation or Android system STT.
+No audio, account credentials or chat state accompany the public HTTPS model request.
+The session observer owns cancellation and localized download/fallback notices.
+Serialize access to the private no-backup file, verify 8,679,182 bytes and the pinned
+SHA-256 on every open and publish a fully verified sibling temporary file by atomic rename.
+A cancelled transfer is discarded. Another call retries a missing or corrupt file.
+Silero remains packaged. Listening and hangup never wait for networking or ORT initialization.
+A detector closed during loading rejects and closes the late session.
+
 ## Speech profile edits
 
 Recognition and synthesis use separate stores and share the record comparison in

@@ -73,7 +73,7 @@ internal class DuplexVoiceEngine(
     private val vadDetector = AdaptiveVoiceActivityDetector(
         playbackEnterMarginDb = bargeInSensitivity.playbackMarginDb,
     )
-    private val smartTurn = SmartTurnDetector(appContext)
+    val smartTurn = SmartTurnDetector()
     private val smartTurnExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "agora-smart-turn").apply { isDaemon = true }
     }
@@ -125,7 +125,7 @@ internal class DuplexVoiceEngine(
     }
 
     /**
-     * Initializes audio focus, hardware AEC/NS, Silero VAD, and Smart Turn v3.2 off the main thread.
+     * Initializes audio focus, hardware AEC/NS and Silero VAD off the main thread.
      * Throws [SpeechRecognitionException] if the microphone cannot be acquired.
      */
     @SuppressLint("MissingPermission")
@@ -134,8 +134,6 @@ internal class DuplexVoiceEngine(
         val myGen = sessionGen.incrementAndGet()
         try {
             requestDuplexFocus()
-            // Warm up Smart Turn v3.2 during the loading spinner so the first turn pause is snappy.
-            smartTurn.warmUp()
             val createdVad = Vad(
                 assetManager = appContext.assets,
                 config = VadModelConfig(

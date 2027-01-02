@@ -140,7 +140,7 @@ Choose which tool groups a conversation can use. The model can call tools over s
 
 ## Voice and media
 
-**Voice Chat** combines speech recognition and read-aloud. Interrupt a spoken reply to take the next turn, or use dictation and playback separately. Choose Android speech services, remote APIs or downloaded ONNX models for offline speech. With live vision enabled, a camera or screen frame can accompany your spoken turn.
+**Voice Chat** combines speech recognition and read-aloud. Interrupt a spoken reply to take the next turn, or use dictation and playback separately. Choose Android speech services, remote APIs or downloaded ONNX models for offline speech. The first duplex call downloads [Smart Turn v3.2 CPU](https://huggingface.co/pipecat-ai/smart-turn-v3) (Pipecat, BSD-2-Clause, 8.7 MB) in the background. Offline calls still use built-in voice detection. With live vision enabled, a camera or screen frame can accompany your spoken turn.
 
 **Attachments** let you send images, select [PDF pages](https://newo-ether.github.io/Agora/pdf-import/) or sample still frames from a video. Use [image transcription](https://newo-ether.github.io/Agora/transcription/) to provide text descriptions to a model without vision. Configure [image generation and editing](https://newo-ether.github.io/Agora/image-generation/) separately with a compatible OpenAI or Gemini endpoint.
 

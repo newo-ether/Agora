@@ -479,7 +479,9 @@ static AARs and embedded runtime copies before packaging.
 
 For streaming capture, `StreamingVadStateMachine` buffers audio before speech
 confirmation and applies stricter detection during playback. Smart Turn evaluates
-candidate endpoints. `VoiceTurnAssembler` serializes recognition, joins speech
+candidate endpoints only when ready. After duplex capture reaches listening, the session
+observer prepares the verified private model off the audio path. Silero and the existing
+silence deadline remain active throughout. See [voice resources](development/platform-resources.md). `VoiceTurnAssembler` serializes recognition, joins speech
 that resumes during transcription and withholds incomplete turns on failure.
 `VoiceChatController` coordinates the playback hold, transcript classification
 and decision to resume reading or send the interruption. System speech recognition

@@ -3,7 +3,11 @@ package com.newoether.agora.speech
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import android.content.Context
+import com.newoether.agora.R
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.newoether.agora.util.DebugLog
 import java.io.Closeable
 import java.nio.FloatBuffer
@@ -17,26 +21,40 @@ internal data class SmartTurnResult(
 )
 
 /**
- * Runs Pipecat's bundled `smart-turn-v3.2-cpu.onnx` model via ONNX Runtime to distinguish an
+ * Runs Pipecat's cached `smart-turn-v3.2-cpu.onnx` model via ONNX Runtime to distinguish an
  * intentional end-of-turn pause from a mid-sentence hesitation.
  *
- * If the native runtime or asset fails to load on a device, every call degrades cleanly to
+ * If the native runtime or model fails to load on a device, every call degrades cleanly to
  * `completed = false` so Voice Chat falls back to Silero VAD silence timing rather than stalling.
  */
 internal class SmartTurnDetector(
-    context: Context,
     private val threshold: Float = DEFAULT_THRESHOLD,
 ) : Closeable {
-    private val appContext = context.applicationContext
     private val lock = Any()
     private var env: OrtEnvironment? = null
-    private var session: OrtSession? = null
+    @Volatile private var session: OrtSession? = null
     private var inputName: String = DEFAULT_INPUT_NAME
-    private var loadFailed = false
+    private var closed = false
 
-    /** Preloads the ONNX session off the main thread during Voice Chat startup. */
-    fun warmUp(): Boolean = synchronized(lock) {
-        ensureSessionLocked() != null
+    suspend fun prepare(
+        directory: () -> File,
+        store: SmartTurnModelStore = SmartTurnModelStore.shared,
+        notify: (Int) -> Unit,
+    ) {
+        val ready = try {
+            val root = withContext(Dispatchers.IO) { directory() }
+            val file = store.obtain(root) {
+                notify(R.string.voice_chat_smart_turn_download)
+            }
+            withContext(Dispatchers.IO) { open(file) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+        if (!ready) notify(R.string.voice_chat_smart_turn_fallback)
     }
 
     /**
@@ -44,9 +62,10 @@ internal class SmartTurnDetector(
      * reached a natural conversational turn boundary.
      */
     fun predictEndOfTurn(samples16k: FloatArray): SmartTurnResult {
+        if (session == null) return SmartTurnResult(0f, false, fallback = true)
         val features = WhisperFeatureExtractor.extract(samples16k, doNormalize = true)
         return synchronized(lock) {
-            val activeSession = ensureSessionLocked()
+            val activeSession = session
             val activeEnv = env
             if (activeSession == null || activeEnv == null) {
                 return@synchronized SmartTurnResult(probability = 0f, completed = false, fallback = true)
@@ -75,32 +94,31 @@ internal class SmartTurnDetector(
         }
     }
 
-    private fun ensureSessionLocked(): OrtSession? {
-        session?.let { return it }
-        if (loadFailed) return null
-        return try {
-            val modelBytes = appContext.assets.open(ASSET_PATH).use { it.readBytes() }
-            val ortEnv = OrtEnvironment.getEnvironment()
-            val options = OrtSession.SessionOptions().apply {
-                setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
-                setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 2))
-                setInterOpNumThreads(1)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            }
-            val created = options.use { ortEnv.createSession(modelBytes, it) }
-            inputName = created.inputNames.firstOrNull() ?: DEFAULT_INPUT_NAME
-            env = ortEnv
-            session = created
-            created
-        } catch (t: Throwable) {
-            loadFailed = true
-            DebugLog.w(TAG, "Cannot initialize Smart Turn v3.2 session", t)
-            null
+    // Initialization can outlive a cancelled call. Never hold the prediction/release lock here.
+    private fun open(file: File): Boolean {
+        val ortEnv = OrtEnvironment.getEnvironment()
+        val created = OrtSession.SessionOptions().use { options ->
+            options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL)
+            options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 2))
+            options.setInterOpNumThreads(1)
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            ortEnv.createSession(file.absolutePath, options)
         }
+        synchronized(lock) {
+            if (!closed && session == null) {
+                inputName = created.inputNames.firstOrNull() ?: DEFAULT_INPUT_NAME
+                env = ortEnv
+                session = created
+                return true
+            }
+        }
+        created.close()
+        return false
     }
 
     override fun close() {
         synchronized(lock) {
+            closed = true
             runCatching { session?.close() }
             session = null
             env = null
@@ -108,7 +126,6 @@ internal class SmartTurnDetector(
     }
 
     internal companion object {
-        const val ASSET_PATH = "speech/smart-turn-v3.2-cpu.onnx"
         const val DEFAULT_INPUT_NAME = "input_features"
         const val DEFAULT_THRESHOLD = 0.5f
         private const val TAG = "SmartTurnDetector"

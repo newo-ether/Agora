@@ -212,7 +212,7 @@ class VoiceChatController internal constructor(
     /**
      * Starts a Voice Chat session for [ownerId]. Caller must already hold `RECORD_AUDIO`.
      * Transitions immediately to [VoiceChatPhase.CONNECTING] so the UI can show the loading
-     * spinner while hardware AEC, Silero VAD, and Smart Turn v3.2 initialize off-main.
+     * spinner while hardware AEC and Silero VAD initialize off-main.
      */
     fun start(ownerId: String): Boolean {
         if (!isAvailable.value) {
@@ -285,7 +285,7 @@ class VoiceChatController internal constructor(
                             live = true
                             applyLiveCallSettings(callPreferences.settings.value)
                             _uiState.update { it.copy(phase = VoiceChatPhase.LISTENING) }
-                            startSessionObservers(mySession)
+                            startSessionObservers(mySession, engine)
                         } finally {
                             if (!live) engineSlot.discard(engine)
                         }
@@ -602,12 +602,17 @@ class VoiceChatController internal constructor(
         }
     }
 
-    private fun startSessionObservers(mySession: Int) {
+    private fun startSessionObservers(mySession: Int, duplex: DuplexVoiceEngine? = null) {
         observerJob?.cancel()
         synchronized(turnLock) { speechQueue.beginSession(conversation.messages.value) }
         connectChime.play { sessionSeq.get() == mySession }
         speechGate.settle()
         observerJob = scope.launch {
+            if (duplex != null) launch {
+                duplex.smartTurn.prepare({ appContext.noBackupFilesDir }) { notice ->
+                    if (sessionSeq.get() == mySession) emitSnackbar(appContext.getString(notice))
+                }
+            }
             // 1. Track conversation migration (New Chat -> persisted conversationId) and auto-hangup on switch.
             launch {
                 conversation.currentConversationId.collect { currentId ->
