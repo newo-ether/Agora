@@ -29,6 +29,13 @@ For a small fix, link the existing rule and describe just the intended differenc
    both callers together. Keep feature decisions and data with each caller. Prefer a small variant
    or content slot over a second implementation. Record the concrete constraint for any exception.
 
+**Unavailable settings switches.** Keep the card surface, leading icon, title and
+supporting text at their normal theme colors and opacity. Only the switch track
+and thumb use disabled colors. Keep one accessible switch for the row. When
+unavailable, block activation from the row, keyboard and assistive actions.
+Never dim the card or its content to convey switch availability. Verify both
+themes, including the reason for unavailability and recovery.
+
 Before committing, compare the changed view with its reference, including the transition into
 and out of each changed state. Exercise the original and new callers of an extracted control.
 Check both themes, supported inputs, sizing, localization and accessibility. Record actual
