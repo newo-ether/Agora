@@ -57,7 +57,7 @@ internal class RemoteToolDirectory(
     )
 
     private suspend fun connect(saved: RemoteConnection): Pair<ToolDevice, FiloClient> = checks.withPermit {
-        val base = createClient(saved.address, saved.token)
+        val base = createClient(saved.endpoint, saved.token)
         withTimeoutOrNull(8_000) { base.connect() } ?: offline()
         val device = saved.device().copy(sources = base.adapters.orEmpty(), online = true, checkedAt = Instant.now().toString())
         cache[saved.toolPairingKey] = device

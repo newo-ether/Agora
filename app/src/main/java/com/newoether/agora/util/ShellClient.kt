@@ -290,10 +290,15 @@ internal fun describeConchRequestFailure(
     }
 
 class ShellClient(
-    private val serverUrl: String,
+    serverUrl: String,
     private val apiKey: String,
     cachedPublicKey: String = ""
 ) {
+    private val tunnel = serverUrl.startsWith("tc")
+    private val serverUrl = Tailcat.endpoint(serverUrl, 14216)
+    internal val transport = if (!tunnel) ConchNetwork.client else ConchNetwork.client.newBuilder()
+        .also { Tailcat.configure(it, serverUrl, 14216) }.build()
+
     private var serverPublicKey: org.bouncycastle.crypto.params.X25519PublicKeyParameters? = null
     private var securityVerified = false
     private var currentAesKey: ByteArray? = null
@@ -320,7 +325,7 @@ class ShellClient(
             val challenge = ShellCrypto.generateNonce()
             val response = ConchNetwork.getTextResponse(
                 "$serverUrl/public-key?challenge=$challenge",
-                emptyMap()
+                emptyMap(), transport
             )
             if (!response.isSuccessful) {
                 val detail = response.body.take(240).ifBlank { "empty response" }
@@ -440,7 +445,7 @@ class ShellClient(
         encryptedPostOnce(path, payload, callTimeoutMillis)
     }
 
-    internal val canDelegateTransfer get() = securityVerified && apiKey.isNotBlank()
+    internal val canDelegateTransfer get() = !tunnel && securityVerified && apiKey.isNotBlank()
 
     internal fun sealTransferRead(probe: Boolean, payload: String): kotlinx.serialization.json.JsonObject {
         check(canDelegateTransfer)
@@ -460,7 +465,7 @@ class ShellClient(
                     payload,
                     mapOf("Content-Type" to "application/json"),
                     callTimeoutMillis,
-                    replaySafe = ConchNetwork.isReadOnly(path),
+                    transport = transport, replaySafe = ConchNetwork.isReadOnly(path),
                     maxRetries = if (ConchNetwork.isReadOnly(path)) 0 else ConchNetwork.MAX_RETRIES,
                 )
             } catch (e: Exception) {
@@ -499,7 +504,7 @@ class ShellClient(
                 encryptedBody,
                 headers,
                 callTimeoutMillis,
-                replaySafe = ConchNetwork.isReadOnly(path),
+                transport = transport, replaySafe = ConchNetwork.isReadOnly(path),
                 maxRetries = if (ConchNetwork.isReadOnly(path)) 0 else ConchNetwork.MAX_RETRIES,
             )
         } catch (e: Exception) {

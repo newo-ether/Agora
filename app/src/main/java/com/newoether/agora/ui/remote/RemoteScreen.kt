@@ -361,7 +361,7 @@ private fun RemoteDevices(state: RemoteState, vm: RemoteViewModel, onBack: () ->
                         },
                         supportingContent = {
                             Column {
-                                Text(device.address, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (device.address.startsWith("tailcat:")) "Tailcat" else device.address, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         leadingContent = { Icon(Icons.Rounded.Devices, null) },
@@ -406,7 +406,7 @@ internal fun RemoteAddDevice(state: RemoteState, vm: RemoteViewModel, active: Bo
     val initial = remember { vm.editorConnection() }
     var name by remember { mutableStateOf(remoteDeviceName(initial?.name.orEmpty())) }
     var customName by remember { mutableStateOf(name.isNotBlank()) }
-    var address by remember { mutableStateOf(initial?.address.orEmpty()) }
+    var address by remember { mutableStateOf(initial?.endpoint.orEmpty()) }
     var token by remember { mutableStateOf(initial?.token.orEmpty()) }
     var guideVisible by remember { mutableStateOf(false) }
     var closed by remember { mutableStateOf(false) }
@@ -425,7 +425,8 @@ internal fun RemoteAddDevice(state: RemoteState, vm: RemoteViewModel, active: Bo
         title = stringResource(if (state.editedDeviceId == null) R.string.remote_add_device else R.string.remote_edit_device),
         onBack = { if (ownsEditor()) { closed = true; onBack() } },
         actions = { IconButton(onClick = { if (ownsEditor()) { onForward(); vm.saveDevice(address, token, name) } },
-            enabled = ownsEditor() && !state.restoring && !state.saving && address.isNotBlank() && token.isNotBlank()) {
+            enabled = ownsEditor() && !state.restoring && !state.saving && address.isNotBlank() && token.isNotBlank() &&
+                (!address.startsWith("tc") || com.newoether.agora.util.Tailcat.valid(address))) {
             Icon(Icons.Rounded.Save, stringResource(R.string.save))
         } },
     ) {
@@ -462,8 +463,8 @@ internal fun RemoteAddDevice(state: RemoteState, vm: RemoteViewModel, active: Bo
             }
         }, {
             SettingsIconContent(Icons.Rounded.Link) {
-                McpLabeledField(label = stringResource(R.string.remote_address), value = address,
-                    onValueChange = { if (ownsEditor()) address = it }, keyboardType = KeyboardType.Uri,
+                com.newoether.agora.ui.settings.TailcatField(label = stringResource(R.string.remote_address), value = address,
+                    onValueChange = { if (ownsEditor()) address = it },
                     supportingText = stringResource(R.string.remote_connection_hint),
                     placeholder = stringResource(R.string.remote_address_placeholder))
             }

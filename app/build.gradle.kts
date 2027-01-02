@@ -246,8 +246,34 @@ tasks.whenTaskAdded {
     }
 }
 
-// Reject legacy static AARs even when Gradle is run outside the bootstrap scripts.
 val ndkHome = androidComponents.sdkComponents.ndkDirectory
+val tunnelOutput = layout.buildDirectory.dir("generated/tailcat")
+val buildTailcat = tasks.register<Exec>("buildTailcat") {
+    val module = rootProject.file("native/tailcat")
+    workingDir(module)
+    inputs.dir(module)
+    val target = tunnelOutput.get().file("arm64-v8a/libagoratc.so").asFile
+    outputs.file(target)
+    environment("GOOS", "android")
+    environment("GOARCH", "arm64")
+    environment("CGO_ENABLED", "1")
+    doFirst {
+        target.parentFile.mkdirs()
+        val compiler = ndkHome.get().dir("toolchains/llvm/prebuilt").asFile.listFiles().orEmpty()
+            .flatMap { host -> listOf("", ".cmd").map { host.resolve("bin/aarch64-linux-android26-clang$it") } }
+            .first { it.isFile }
+        environment("CC", "\"" + compiler.invariantSeparatorsPath + "\"")
+    }
+    commandLine("go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-tags",
+        module.resolve("tags.txt").readText().trim(), "-buildmode=c-shared", "-ldflags=-s -w -buildid=",
+        "-o", target.absolutePath, ".")
+}
+android.sourceSets.getByName("main").jniLibs.directories.add(tunnelOutput.get().asFile.path)
+tasks.named("preBuild") { dependsOn(buildTailcat) }
+
+android.sourceSets.getByName("main").assets.srcDir(rootProject.file("native/licenses"))
+
+// Reject legacy static AARs even when Gradle is run outside the bootstrap scripts.
 val verifySharedSherpa = tasks.register("verifySharedSherpa") {
     inputs.file(sherpaAar)
     doLast {

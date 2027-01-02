@@ -152,7 +152,7 @@ internal class ConchBackend(override val device: ShellDeviceConfig) : Backend {
         if (!client.fetchPublicKey() && apiKey.isNotBlank()) {
             return jsonError(
                 "shell_exec",
-                client.lastError ?: "Conch public-key exchange failed for $url",
+                client.lastError ?: "Conch public-key exchange failed for ${com.newoether.agora.util.Tailcat.label(url)}",
                 server = deviceName,
             )
         }
@@ -172,7 +172,7 @@ internal class ConchBackend(override val device: ShellDeviceConfig) : Backend {
                     prepared.headers,
                     scope = HttpClient.boundStreamScope(),
                     callClient = okhttp3.Call.Factory { request ->
-                        com.newoether.agora.util.ConchNetwork.client.newCall(
+                        client.transport.newCall(
                             request.newBuilder()
                                 .tag(com.newoether.agora.util.NetworkRequestProgress::class.java, progress).build(),
                         )
@@ -187,7 +187,7 @@ internal class ConchBackend(override val device: ShellDeviceConfig) : Backend {
             return jsonError(
                 "shell_exec",
                 com.newoether.agora.util.describeConchRequestFailure(
-                    url,
+                    com.newoether.agora.util.Tailcat.label(url),
                     "/execute request",
                     e,
                 ),

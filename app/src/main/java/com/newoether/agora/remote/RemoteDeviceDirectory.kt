@@ -124,7 +124,7 @@ internal class RemoteDeviceDirectory(
         storing = scope.launch {
             try {
                 val restored = connections.load().map { connection ->
-                    createClient(connection.address, connection.token) to connection
+                    createClient(connection.endpoint, connection.token) to connection
                 }
                 val retained = restored.mapTo(mutableSetOf()) { it.first.address }
                 mutableClients.keys.toList().forEach { id ->
@@ -197,7 +197,8 @@ internal class RemoteDeviceDirectory(
                 if (previous != null && previous != id && id in mutableClients) throw FiloConfigurationException()
                 val savedName = name?.trim()
                     ?: state.value.devices.firstOrNull { it.id == (previous ?: id) }?.name.orEmpty()
-                val connection = RemoteConnection(savedName, id, token.trim(), cacheId = java.util.UUID.randomUUID().toString())
+                val connection = RemoteConnection(savedName, id, token.trim(), cacheId = java.util.UUID.randomUUID().toString(),
+                    tunnel = address.trim().takeIf { id.startsWith("tailcat:") }.orEmpty())
                 connections.save(connection, previous)
                 val replaced = previous ?: id
                 val detached = detach(replaced, keepDrafts = replaced == id)

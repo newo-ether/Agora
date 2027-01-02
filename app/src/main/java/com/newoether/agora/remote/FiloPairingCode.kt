@@ -12,6 +12,15 @@ internal object FiloPairingCode {
     private val encoder = Base64.getUrlEncoder().withoutPadding()
 
     fun parse(text: String): RemoteConnection? {
+        if (text.startsWith("agora-filo-v2.") && text.length <= 512) {
+            val parts = text.removePrefix("agora-filo-v2.").split('.', limit = 5)
+            if (parts.size != 4 || !com.newoether.agora.util.Tailcat.valid(parts[0]) ||
+                !token.matches(parts[1]) || (parts[2].toLongOrNull() ?: return null) -
+                    System.currentTimeMillis() / 1000 !in 1L..90L) return null
+            val name = (decode(parts[3]) ?: return null).toString(Charsets.UTF_8)
+            if (name.length > 64 || name.any { !it.isLetterOrDigit() && it !in "-_." }) return null
+            return RemoteConnection(name, parts[0], parts[1])
+        }
         if (text.length > 512 || !text.startsWith(PREFIX)) return null
         val parts = text.removePrefix(PREFIX).split('.', limit = 5)
         if (parts.size != 4 || !token.matches(parts[2])) return null

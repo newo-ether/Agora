@@ -183,7 +183,7 @@ internal class RemoteNotificationService : Service() {
                         paired.forEach { connection ->
                             launch monitorDevice@{
                                 val client = try {
-                                    FiloClient(connection.address, connection.token)
+                                    FiloClient(connection.endpoint, connection.token)
                                 } catch (_: FiloConfigurationException) {
                                     return@monitorDevice
                                 }

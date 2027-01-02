@@ -92,7 +92,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
     val historyChanges: SharedFlow<Unit> = changes
     @Volatile private var profile: PhoneProfile? = null
     // Use the enrolled identities. No device names are sent over the network.
-    val desktopAddress: String? get() = profile?.host
+    val desktopAddress: String? get() = profile?.host?.let(com.newoether.agora.util.Tailcat::label)
     val phoneTag: String? get() = profile?.keys?.id?.hex()?.take(8)?.uppercase()
     private var job: Job? = null
     private val connection = PeerConnection()
@@ -144,7 +144,7 @@ internal class PeerSyncService(context: Context, database: ChatDatabase, private
         }
     }
 
-    fun destination(invitation: String): String? = runCatching { Invitation.parse(invitation.trim()).host }.getOrNull()
+    fun destination(invitation: String): String? = runCatching { com.newoether.agora.util.Tailcat.label(Invitation.parse(invitation.trim()).host) }.getOrNull()
 
     private fun persist(paired: PhoneProfile) {
         val sealed = SecretCrypto.encrypt(Base64.getEncoder().encodeToString(paired.serialize()))

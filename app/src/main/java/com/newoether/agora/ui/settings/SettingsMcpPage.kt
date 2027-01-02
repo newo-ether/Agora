@@ -572,14 +572,19 @@ internal fun McpLabeledField(
     password: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
     placeholder: String? = null,
+    labelAction: (@Composable () -> Unit)? = null,
 ) {
     var secretVisible by rememberSecretVisible()
     Column(modifier) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            labelAction?.invoke()
+        }
         Box(modifier = Modifier.noOpBringIntoView().padding(top = 8.dp)) {
             OutlinedTextField(
                 value = value,

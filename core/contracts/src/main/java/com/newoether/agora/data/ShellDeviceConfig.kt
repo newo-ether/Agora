@@ -29,4 +29,6 @@ data class ShellDeviceConfig(
     val sshHostKey: String = "",
     // Older devices were always available when Shell was on.
     val enabled: Boolean = true,
-)
+) {
+    override fun toString() = "ShellDeviceConfig(redacted)"
+}

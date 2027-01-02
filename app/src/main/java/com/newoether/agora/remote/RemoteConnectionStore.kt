@@ -14,13 +14,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal fun tailcatDeviceId(value: String) =
+    "tailcat:" + com.newoether.agora.util.ShellCrypto.sha256Hex(value.toByteArray())
+
 @Serializable
 internal class RemoteConnection(
     val name: String, val address: String, val token: String,
     val viewedTurns: Map<String, String> = emptyMap(),
     // Legacy records have no discriminator. Each explicit save starts a new disk cache namespace.
     val cacheId: String = "",
-)
+    val tunnel: String = "",
+) {
+    val endpoint: String get() = tunnel.ifEmpty { address }
+}
 
 internal class RemoteStorageException : IOException("Remote connection storage unavailable")
 
@@ -47,7 +53,7 @@ internal class RemoteConnectionStore(
             val replaced = previousAddress ?: connection.address
             write(if (saved.any { it.address == replaced }) {
                 saved.map { if (it.address == replaced) RemoteConnection(
-                    connection.name, connection.address, connection.token, it.viewedTurns + connection.viewedTurns, connection.cacheId,
+                    connection.name, connection.address, connection.token, it.viewedTurns + connection.viewedTurns, connection.cacheId, connection.tunnel,
                 ) else it }
             } else saved + connection)
             edits.value++
@@ -60,7 +66,7 @@ internal class RemoteConnectionStore(
             // Save/remove may have committed while a visible turn was waiting for local IO.
             val connection = saved.singleOrNull { it.address == address && it.cacheId == cacheId } ?: return@withLock
             write(saved.map { if (it === connection) RemoteConnection(
-                it.name, it.address, it.token, it.viewedTurns + (sessionId to turnId), it.cacheId,
+                it.name, it.address, it.token, it.viewedTurns + (sessionId to turnId), it.cacheId, it.tunnel,
             ) else it })
         }
     }
@@ -78,7 +84,12 @@ internal class RemoteConnectionStore(
             if (!SecretCrypto.isEncrypted(it.token)) throw RemoteStorageException()
             val token = decrypt(it.token)
             if (!token.matches(Regex("[a-fA-F0-9]{64}"))) throw RemoteStorageException()
-            RemoteConnection(it.name, it.address, token, it.viewedTurns, it.cacheId)
+            val route = if (it.tunnel.isEmpty()) "" else decrypt(it.tunnel)
+            if (it.address.startsWith("tailcat:") || route.isNotEmpty()) {
+                if (!SecretCrypto.isEncrypted(it.tunnel) || !com.newoether.agora.util.Tailcat.valid(route) ||
+                    tailcatDeviceId(route) != it.address) throw RemoteStorageException()
+            }
+            RemoteConnection(it.name, it.address, token, it.viewedTurns, it.cacheId, route)
         }.also { entries ->
             if (entries.map { it.address }.distinct().size != entries.size) throw RemoteStorageException()
         }
@@ -86,9 +97,14 @@ internal class RemoteConnectionStore(
 
     private fun write(connections: List<RemoteConnection>) = storageOperation {
         val encoded = json.encodeToString(connections.map {
+            if (it.address.startsWith("tc") || (it.address.startsWith("tailcat:") || it.tunnel.isNotEmpty()) &&
+                (!com.newoether.agora.util.Tailcat.valid(it.tunnel) || tailcatDeviceId(it.tunnel) != it.address))
+                throw RemoteStorageException()
             val ciphertext = encrypt(it.token)
             if (!SecretCrypto.isEncrypted(ciphertext)) throw RemoteStorageException()
-            RemoteConnection(it.name, it.address, ciphertext, it.viewedTurns, it.cacheId)
+            val secret = if (it.tunnel.isEmpty()) "" else encrypt(it.tunnel)
+            if (it.tunnel.isNotEmpty() && !SecretCrypto.isEncrypted(secret)) throw RemoteStorageException()
+            RemoteConnection(it.name, it.address, ciphertext, it.viewedTurns, it.cacheId, secret)
         }).toByteArray(Charsets.UTF_8)
         val parent = file.parentFile ?: throw RemoteStorageException()
         Files.createDirectories(parent.toPath())

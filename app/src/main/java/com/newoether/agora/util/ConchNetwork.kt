@@ -65,8 +65,8 @@ internal object ConchNetwork {
     /** Unknown execution outcomes must never trigger transparent replay. */
     val streamCalls: Call.Factory get() = client
 
-    fun getTextResponse(url: String, headers: Map<String, String>): ConchTextResponse =
-        execute(Request.Builder().url(url).get(), headers, CONTROL_LIMIT, 30_000)
+    fun getTextResponse(url: String, headers: Map<String, String>, transport: okhttp3.OkHttpClient = client): ConchTextResponse =
+        execute(Request.Builder().url(url).get(), headers, CONTROL_LIMIT, 30_000, client = transport)
 
     fun postTextResponse(
         url: String,
@@ -76,9 +76,10 @@ internal object ConchNetwork {
         replaySafe: Boolean = false,
         maxRetries: Int = MAX_RETRIES,
         wait: ((Int, String?, () -> Boolean) -> Unit)? = null,
+        transport: okhttp3.OkHttpClient = client,
     ): ConchTextResponse = execute(
         Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())),
-        headers, RESPONSE_LIMIT, callTimeoutMillis ?: 130_000, replaySafe, maxRetries, wait,
+        headers, RESPONSE_LIMIT, callTimeoutMillis ?: 130_000, replaySafe, maxRetries, wait, transport,
     )
 
     private fun execute(
@@ -89,6 +90,7 @@ internal object ConchNetwork {
         replaySafe: Boolean = builder.build().method == "GET",
         maxRetries: Int = MAX_RETRIES,
         wait: ((Int, String?, () -> Boolean) -> Unit)? = null,
+        client: okhttp3.OkHttpClient,
     ): ConchTextResponse {
         require(timeoutMillis > 0)
         headers.forEach { (name, value) -> builder.header(name, value) }

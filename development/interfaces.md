@@ -99,3 +99,19 @@ Use the [settings route map](settings-capabilities.md) and the
 Review the [architecture gate](architecture-enforcement.md) when moving a boundary.
 
 All UI changes must pass the [English capitalization rules by role](operations.md#english-capitalization-by-ui-role) and the full localization gate before commit.
+
+## Optional Tailcat transport
+
+The per-device selector keeps IP/URL as default. SSH and legacy pairing
+stay unchanged. A masked Tailcat address is a secret independent of API keys.
+Use a compact region-index address with PSK, never DNS, redirects, proxies,
+logs or tool output. Keep the credential in the private device profile.
+Only explicit use starts networking. No IP fallback on errors.
+Conch 14216 and Filo 7435 use their existing authenticated protocols.
+Do not delegate a Tailcat endpoint to a file-transfer peer.
+Desktop offers LAN or Tailcat for pairing. Android recognizes the invitation
+and connects to Desktop on virtual 39453 with the same pinned TLS, comparison
+and approval. Cancel closes pending connections. Old Filo lacks the route
+and requires an update and explicit configuration.
+Test missing capability, malformed codes, private state, cancellation and
+old LAN flows separately from active tunnel and relay/direct path evidence.

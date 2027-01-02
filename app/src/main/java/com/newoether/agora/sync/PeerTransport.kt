@@ -43,10 +43,12 @@ internal object PeerTransport {
         val context = SSLContext.getInstance("TLSv1.3").apply {
             init(managers, arrayOf(PinnedDesktop(pin)), null)
         }
-        raw.connect(InetSocketAddress(host, 39453), 5000)
+        val tunnel = host.startsWith("tc")
+        if (tunnel) com.newoether.agora.util.Tailcat.connect(raw, host, 39453) { raw.connect(it, 3000) }
+        else raw.connect(InetSocketAddress(host, 39453), 5000)
         raw.tcpNoDelay = true
         raw.soTimeout = 12000
-        val socket = context.socketFactory.createSocket(raw, host, 39453, true) as SSLSocket
+        val socket = context.socketFactory.createSocket(raw, if (tunnel) "peer.invalid" else host, 39453, true) as SSLSocket
         val offered = if (!pairing && answers) arrayOf("agora-peer/1+media", alpn) else arrayOf(alpn)
         socket.sslParameters = socket.sslParameters.apply {
             protocols = arrayOf("TLSv1.3")

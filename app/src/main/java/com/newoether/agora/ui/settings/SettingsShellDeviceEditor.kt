@@ -106,12 +106,14 @@ internal fun SettingsShellDeviceEditor(
     fun normalizedDraft() = normalizedShellDraft(draft, portInput)
     val nameAvailable = isShellDeviceNameAvailable(draft, existingDevices)
     val nameError = saveRejected || (draft.name.isNotBlank() && !nameAvailable)
-    val canSave = ownsEditor() && nameAvailable && !saving && !importingKey && !verification.verifying &&
+    val validRoute = draft.type == "ssh" || !draft.serverUrl.trim().startsWith("tc") ||
+        (com.newoether.agora.util.Tailcat.valid(draft.serverUrl.trim()) && draft.apiKey.isNotBlank())
+    val canSave = validRoute && ownsEditor() && nameAvailable && !saving && !importingKey && !verification.verifying &&
         (draft.type != "ssh" || draft.sshAuthMode != SSH_AUTH_PRIVATE_KEY || draft.sshPrivateKey.isNotBlank())
 
     fun saveDraft() {
         val nameIsAvailable = isShellDeviceNameAvailable(draft, existingDevices)
-        if (!ownsEditor() || !nameIsAvailable || saving || importingKey || verification.verifying ||
+        if (!validRoute || !ownsEditor() || !nameIsAvailable || saving || importingKey || verification.verifying ||
             (draft.type == "ssh" && draft.sshAuthMode == SSH_AUTH_PRIVATE_KEY && draft.sshPrivateKey.isBlank())) return
         saving = true
         authError = null
@@ -423,13 +425,12 @@ private fun ShellConnectionGroup(
             } else {
                 add {
                     SettingsIconContent(Icons.Rounded.Link) {
-                        McpLabeledField(
+                        TailcatField(
                             label = stringResource(R.string.shell_device_url),
                             modifier = Modifier.testTag("shell-field-url"),
                             value = draft.serverUrl,
                             onValueChange = { update(draft.copy(serverUrl = it)) },
                             placeholder = stringResource(R.string.shell_device_url_hint),
-                            keyboardType = KeyboardType.Uri,
                         )
                     }
                 }

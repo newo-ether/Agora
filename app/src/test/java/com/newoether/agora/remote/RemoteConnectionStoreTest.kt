@@ -28,6 +28,27 @@ class RemoteConnectionStoreTest {
         String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)))
     })
 
+    @Test fun tailcatDraftAndSecretRoundTrip() = runBlocking {
+        val route = "tc" + "x".repeat(152)
+        val now = System.currentTimeMillis() / 1000
+        fun parse(exp: Long) = FiloPairingCode.parse("agora-filo-v2.$route.$token.$exp.UEM")
+        assertNull(parse(now - 5))
+        assertNull(parse(now + 120))
+        assertNull(FiloPairingCode.parse("agora-filo-v2.tc/.$token.${now + 50}.UEM"))
+        val draft = requireNotNull(parse(now + 60))
+        assertEquals("PC", draft.name)
+        assertTrue(route == draft.endpoint)
+        val file = File(temporary.root, "connections.json")
+        val id = tailcatDeviceId(route)
+        store(file).save(RemoteConnection("PC", id, token, cacheId = "new", tunnel = route))
+        store(file).markViewed(id, "new", "session", "turn")
+        assertFalse(file.readText().contains(route))
+        assertFalse(file.readText().contains(token))
+        assertTrue(store(file).load().single().endpoint == route)
+        store(file).remove(id)
+        assertTrue(store(file).load().isEmpty())
+    }
+
     @Test fun aNewStoreRestoresEncryptedConnectionsAndRemoval() = runBlocking {
         val file = File(temporary.root, "connections.json")
         store(file).save(RemoteConnection("Computer", "http://computer:7435/", token))

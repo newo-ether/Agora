@@ -226,7 +226,7 @@ internal class ShellToolProvider(
                     put("type", d.type)
                     when (d.type) {
                         "ssh" -> { put("host", d.sshHost); put("port", d.sshPort) }
-                        else -> put("url", d.serverUrl)
+                        else -> put("url", com.newoether.agora.util.Tailcat.label(d.serverUrl))
                     }
                 })
             }

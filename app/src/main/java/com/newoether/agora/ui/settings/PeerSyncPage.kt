@@ -178,13 +178,17 @@ private fun PeerIcon(icon: ImageVector) = Icon(icon, null, tint = MaterialTheme.
 @Composable
 private fun PeerJoin(peer: PeerSyncService) {
     val emitSnackbar = LocalSnackbarMessage.current
+    var revealed by com.newoether.agora.ui.components.rememberSecretVisible()
     var invitation by remember { mutableStateOf("") }
     val invalid = stringResource(R.string.peer_invalid)
     val host = remember(invitation) { if (invitation.isBlank()) null else peer.destination(invitation) }
     SettingsGroup(stringResource(R.string.peer_pair), items = listOf(
         {
-            PairingScanItem(true, stringResource(R.string.peer_lan), { emitSnackbar(it) }) {
-                if (it.startsWith("agora-pair-v1.")) invitation = it else emitSnackbar(invalid)
+            PairingScanItem(true, stringResource(R.string.tc_scan), { emitSnackbar(it) }) {
+                if (it.startsWith("agora-pair-v1.") || it.startsWith("agora-pair-v2.")) {
+                    revealed = false
+                    invitation = it
+                } else emitSnackbar(invalid)
             }
         },
         {
@@ -202,6 +206,13 @@ private fun PeerJoin(peer: PeerSyncService) {
                 )
                 OutlinedTextField(
                     value = invitation,
+                    visualTransformation = com.newoether.agora.ui.components.secretVisualTransformation(revealed),
+                    trailingIcon = {
+                        com.newoether.agora.ui.components.SecretVisibilityToggle(revealed) { revealed = !revealed }
+                    },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                    ),
                     onValueChange = { invitation = it.trim().take(4096) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),

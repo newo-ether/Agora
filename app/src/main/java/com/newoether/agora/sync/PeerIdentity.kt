@@ -28,6 +28,7 @@ internal fun nonce() = ByteArray(32).also(random::nextBytes)
 internal fun device(keys: Fields) = hash(domain("device", keys))
 
 internal data class Invitation(val fields: Fields, val host: String, val expires: Long) {
+    override fun toString() = "Invitation(redacted)"
     val owner = bytes(fields[1])
     val desktop = fields(fields[2], 3)
     val digest = hash(pack(fields))
@@ -37,18 +38,23 @@ internal data class Invitation(val fields: Fields, val host: String, val expires
 
     companion object {
         fun parse(token: String): Invitation {
-            require(token.startsWith(PREFIX) && token.length <= 2048)
-            val body = Base64.getUrlDecoder().decode(token.removePrefix(PREFIX))
-            require(PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(body) == token)
+            val tunnel = token.startsWith("agora-pair-v2.")
+            val prefix = if (tunnel) "agora-pair-v2." else PREFIX
+            require(token.startsWith(prefix) && token.length <= 2048)
+            val body = Base64.getUrlDecoder().decode(token.removePrefix(prefix))
+            require(prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(body) == token)
             val invite = fields(unpack(body), 6)
-            expect(invite[0], 1)
+            expect(invite[0], if (tunnel) 2 else 1)
             bytes(invite[3])
             val hostPort = fields(fields(invite[5], 1).single(), 2)
             expect(hostPort[1], 39453)
             val host = hostPort[0] as String
-            val octets = host.split(".")
-            require(octets.size == 4 && octets.all { it.toIntOrNull() in 0..255 && it.toInt().toString() == it })
-            require(octets[0].toInt() in 1..223 && octets[0] != "127" && !host.startsWith("169.254."))
+            if (tunnel) require(com.newoether.agora.util.Tailcat.valid(host))
+            else {
+                val octets = host.split(".")
+                require(octets.size == 4 && octets.all { it.toIntOrNull() in 0..255 && it.toInt().toString() == it })
+                require(octets[0].toInt() in 1..223 && octets[0] != "127" && !host.startsWith("169.254."))
+            }
             return Invitation(invite, host, invite[4] as Long).also {
                 require(it.valid())
                 it.desktop.forEach { key -> bytes(key) }

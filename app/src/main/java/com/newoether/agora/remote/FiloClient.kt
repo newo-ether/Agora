@@ -107,6 +107,7 @@ internal class FiloClient(
     address: String,
     private val token: String,
     private val calls: Call.Factory = OkHttpClient.Builder()
+        .also { com.newoether.agora.util.Tailcat.configure(it, address.trim(), 7435) }
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         // Conch closes idle connections at 120s, so pooled ones must expire earlier. Without this
         // the encrypted path reuses a dead socket and the POST cannot be replayed safely.
@@ -117,12 +118,13 @@ internal class FiloClient(
     private val accessPath: RemoteAccessPath? = null,
     private val transportIdentity: Any = Any(),
 ) {
-    private val endpoint = try { address.trim().toHttpUrl().also {
+    private val endpoint = try { com.newoether.agora.util.Tailcat.endpoint(address.trim(), 7435).toHttpUrl().also {
         require(it.username.isEmpty() && it.password.isEmpty() && it.query == null &&
             it.fragment == null && it.encodedPath == "/")
         require(token.matches(Regex("[a-fA-F0-9]{64}")))
     } } catch (_: IllegalArgumentException) { throw FiloConfigurationException() }
-    val address: String get() = endpoint.toString()
+    private val route = address.trim()
+    val address: String = if (route.startsWith("tc")) tailcatDeviceId(route) else endpoint.toString()
     val attachmentScope by lazy {
         com.newoether.agora.util.ShellCrypto.sha256Hex(remoteIdentity(address, token).toByteArray())
     }
@@ -130,7 +132,7 @@ internal class FiloClient(
     var adapters: List<RemoteAdapter>? = null
         private set
     /** Scoped clients share the existing transport, but capture one immutable request route. */
-    fun scoped(path: RemoteAccessPath): FiloClient = FiloClient(address, token, calls,
+    fun scoped(path: RemoteAccessPath): FiloClient = FiloClient(route, token, calls,
         mutationTimeoutMillis, accessPath = path, transportIdentity = transportIdentity)
     fun sharesTransport(other: FiloClient): Boolean = transportIdentity === other.transportIdentity
     private fun decodeError(text: String): FiloError {

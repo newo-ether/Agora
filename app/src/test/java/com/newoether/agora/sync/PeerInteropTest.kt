@@ -69,13 +69,16 @@ class PeerInteropTest {
         }
         runBlocking {
             // The product scanner rejects loopback addresses. This lab never leaves the host.
-            val encoded = receive("invitation").removePrefix("agora-pair-v1.")
-            val fields = unpack(Base64.getUrlDecoder().decode(encoded))
-            val invite = Invitation(fields, "127.0.0.1", fields[4] as Long)
+            val offer = receive("invitation")
+            val invite = if (System.getenv("AGORA_TEST_TAILCAT") == "1") Invitation.parse(offer) else {
+                val fields = unpack(Base64.getUrlDecoder().decode(offer.removePrefix("agora-pair-v1.")))
+                Invitation(fields, "127.0.0.1", fields[4] as Long)
+            }
             val enrolled = Socket().use { raw ->
                 PeerTransport.enroll(raw, invite) { send("comparison", it) }
             }
             val profile = PhoneProfile.load(enrolled.serialize())
+            if (profile.host.startsWith("tc")) send("transport", com.newoether.agora.util.TailcatNative.path(profile.host, 39453).toString())
             val pair = profile.pair
             send("pair", pair)
             val root = receive("root")

@@ -62,3 +62,5 @@
 # Ktor server: JVM-only debug detection (DevelopmentMode), absent on Android.
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
+
+-keep class com.newoether.agora.util.TailcatNative { *; }

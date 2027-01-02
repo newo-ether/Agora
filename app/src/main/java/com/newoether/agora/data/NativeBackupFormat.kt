@@ -97,7 +97,7 @@ internal data class NativeBackupSecrets(
 )
 
 internal fun ShellDeviceConfig.withoutSecrets(): ShellDeviceConfig =
-    copy(apiKey = "", sshPassword = "", sshPrivateKey = "", sshKeyPassphrase = "")
+    copy(serverUrl = serverUrl.takeUnless { it.startsWith("tc") }.orEmpty(), apiKey = "", sshPassword = "", sshPrivateKey = "", sshKeyPassphrase = "")
 
 internal fun McpServerConfig.withoutSecrets(): McpServerConfig =
     copy(headers = emptyMap())

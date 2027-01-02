@@ -24,6 +24,10 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: native/tailcat/go.mod
+          cache-dependency-path: native/tailcat/go.sum
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -111,6 +115,10 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: native/tailcat/go.mod
+          cache-dependency-path: native/tailcat/go.sum
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -86,7 +86,7 @@ internal fun ConversationSettings.normalizedServiceTier(): ConversationSettings 
 
 internal fun encryptShellDevices(devices: List<ShellDeviceConfig>, json: Json): String {
     val stored = SecretCrypto.encrypt(json.encodeToString(devices))
-    check(devices.none { it.sshPrivateKey.isNotEmpty() || it.sshKeyPassphrase.isNotEmpty() } ||
+    check(devices.none { it.serverUrl.startsWith("tc") || it.sshPrivateKey.isNotEmpty() || it.sshKeyPassphrase.isNotEmpty() } ||
         SecretCrypto.isEncrypted(stored)) { "Could not encrypt SSH private-key credentials" }
     return stored
 }
