@@ -96,11 +96,10 @@ internal object TtsCloudPresets {
             baseUrl = "https://api.elevenlabs.io/v1",
             models = listOf("eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v4"),
             voices = listOf(
-                TtsVoicePreset("JBFqnCBsd6RMkjVDRZzb", "George"),
-                TtsVoicePreset("EXAVITQu4vr4xnSDxMaL", "Sarah"),
+                TtsVoicePreset("6WwXjDDEMyNmFG95zycZ", "Eldrin"),
+                TtsVoicePreset("OZ0L6eISlOejga3XjDFt", "Talia"),
                 TtsVoicePreset("21m00Tcm4TlvDq8ikWAM", "Rachel"),
-                TtsVoicePreset("pNInz6obpgDQGcFmaJgB", "Adam"),
-                TtsVoicePreset("Xb7hH8MSUJpSbSDYk0k2", "Alice"),
+                TtsVoicePreset("BFd5oBc2DDna33pSi4Gf", "Alicia"),
             ),
         ),
         TtsCloudPreset(

@@ -195,7 +195,7 @@ internal object CloudTtsProtocol {
         speed: Float,
         text: String,
     ): Request {
-        val voiceId = voice.ifBlank { "JBFqnCBsd6RMkjVDRZzb" }
+        val voiceId = voice.ifBlank { "6WwXjDDEMyNmFG95zycZ" }
         val payload = buildJsonObject {
             put("text", text)
             put("model_id", model.ifBlank { "eleven_flash_v2_5" })
