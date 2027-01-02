@@ -24,13 +24,14 @@ int open_directory(int parent, const char * name) {
 
 int open_absolute(const std::string & path) {
     if (path.empty() || path.front() != '/') { errno = EINVAL; return -1; }
-    int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    // Android lets an app traverse the directories above its own, but not read them.
+    int fd = open("/", O_PATH | O_DIRECTORY | O_CLOEXEC);
     size_t start = 1;
     while (fd >= 0 && start < path.size()) {
         const size_t end = path.find('/', start);
         const std::string part = path.substr(start, end == std::string::npos ? end : end - start);
         if (part.empty() || part == "." || part == "..") { close(fd); errno = EINVAL; return -1; }
-        const int next = open_directory(fd, part.c_str());
+        const int next = openat(fd, part.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
         const int error = errno;
         close(fd);
         fd = next;
