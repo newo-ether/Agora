@@ -12,9 +12,7 @@ import java.io.File
  * Counts checked against the reference tokenizer.
  *
  * The expectations in `o200k_ref.json` were produced offline with tiktoken 0.12.0 over the same
- * vocabulary file the app ships, so a disagreement here means this implementation is wrong rather
- * than merely different. The vocabulary is read straight from the asset directory, which is the file
- * the APK carries.
+ * canonical vocabulary used to generate the Android asset. Android tests check each packed rank.
  */
 class BpeTokenCountTest {
 
@@ -103,7 +101,7 @@ class BpeTokenCountTest {
     }
 
     private companion object {
-        const val ASSET = "app/src/main/assets/tokenizers/o200k_base.tiktoken"
+        const val ASSET = "app/src/main/tokenizers/o200k_base.tiktoken"
         const val REFERENCE = "app/src/test/resources/tokenizers/o200k_ref.json"
     }
 }

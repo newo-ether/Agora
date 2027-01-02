@@ -69,7 +69,7 @@ those instances instead of building competing stacks.
 | `app/src/play` | Play distribution without Phone Use |
 | `app/src/main/cpp` | llama.cpp chat/embedding JNI and PRoot bridge |
 | `thirdparty` | Vendored/submodule native dependencies |
-| `build-logic` | Android bytecode compatibility transform and repository source-size policy |
+| `build-logic` | Android bytecode compatibility transform, deterministic o200k asset packing and repository source-size policy |
 | `server` | Optional Agora-related server components; not part of the APK runtime |
 | `docs` | User-facing MkDocs documentation |
 

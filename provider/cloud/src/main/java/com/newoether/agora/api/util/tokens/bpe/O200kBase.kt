@@ -13,12 +13,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * afterwards. Until it is in memory, [loadedOrNull] returns null and callers fall back to the offline
  * heuristic; that is why loading it early matters but never blocks anything.
  *
- * The asset is the file tiktoken publishes, unchanged, so it can be compared against upstream by
- * checksum.
+ * PackO200k verifies the upstream checksum before replacing text ranks with record order.
  */
 object O200kBase {
 
-    private const val ASSET_PATH = "tokenizers/o200k_base.tiktoken"
+    private const val ASSET_PATH = "tokenizers/o200k_base.bin"
     private const val TAG = "O200kBase"
 
     @Volatile
@@ -31,7 +30,7 @@ object O200kBase {
 
     /**
      * Loads the vocabulary unless it is already loaded or another caller is loading it. Reading and
-     * parsing three and a half megabytes belongs off the main thread, so it runs on IO.
+     * indexing the packed vocabulary belongs off the main thread, so it runs on IO.
      */
     suspend fun ensureLoaded(context: Context) {
         if (vocabulary != null) return
@@ -47,7 +46,5 @@ object O200kBase {
     }
 
     private fun read(context: Context): BpeVocabulary =
-        context.assets.open(ASSET_PATH).bufferedReader().useLines { lines ->
-            BpeVocabulary.parseTiktoken(lines)
-        }
+        context.assets.open(ASSET_PATH).use(BpeVocabulary::readO200k)
 }

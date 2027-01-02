@@ -59,6 +59,24 @@ class BpeVocabulary private constructor(
 
         private const val EMPTY_SLOT = 0
 
+        /** One unsigned length and its bytes per rank. Reject partial and overlong assets. */
+        fun readO200k(input: java.io.InputStream): BpeVocabulary {
+            val count = 199_998
+            val tokens = ByteArray(1_397_670)
+            val offsets = IntArray(count + 1)
+            val stream = java.io.DataInputStream(input.buffered())
+            var cursor = 0
+            repeat(count) { rank ->
+                val length = stream.readUnsignedByte()
+                require(length > 0 && cursor + length <= tokens.size)
+                stream.readFully(tokens, cursor, length)
+                cursor += length
+                offsets[rank + 1] = cursor
+            }
+            require(cursor == tokens.size && stream.read() == -1)
+            return BpeVocabulary(tokens, offsets, IntArray(count) { it }, indexOf(tokens, offsets, count))
+        }
+
         /**
          * Reads the `.tiktoken` format: one line per token, holding its base64 bytes and its rank.
          *

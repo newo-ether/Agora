@@ -271,3 +271,10 @@ val verifySharedSherpa = tasks.register("verifySharedSherpa") {
     }
 }
 tasks.named("preBuild") { dependsOn(verifySharedSherpa) }
+
+androidComponents.onVariants { variant ->
+    val pack = tasks.register<buildlogic.PackO200k>("packO200k" + variant.name.replaceFirstChar { it.uppercase() }) {
+        vocabulary.set(layout.projectDirectory.file("src/main/tokenizers/o200k_base.tiktoken"))
+    }
+    variant.sources.assets!!.addGeneratedSourceDirectory(pack, buildlogic.PackO200k::assets)
+}
