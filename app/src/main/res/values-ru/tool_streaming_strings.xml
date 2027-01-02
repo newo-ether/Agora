@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Список задач</string>
     <string name="tool_delete_task">Удалить задачу</string>
     <string name="tool_start_loop">Запустить цикл</string>
+    <string name="tool_loop_status">Состояние цикла</string>
     <string name="tool_stop_loop">Остановить цикл</string>
     <string name="tool_automation_failed">Ошибка автоматизации</string>
     <string name="tool_creating_task">Создание задачи…</string>

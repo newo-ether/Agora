@@ -56,6 +56,7 @@ internal enum class ToolKind {
     TASK_LIST,
     TASK_DELETE,
     LOOP_START,
+    LOOP_STATUS,
     LOOP_STOP,
     PHONE,
     ASK_USER,
@@ -411,6 +412,7 @@ internal object ToolPresentationResolver {
         "task_list" -> ToolKind.TASK_LIST
         "task_delete" -> ToolKind.TASK_DELETE
         "loop_start" -> ToolKind.LOOP_START
+        "loop_status" -> ToolKind.LOOP_STATUS
         "loop_stop" -> ToolKind.LOOP_STOP
         "phone_claim", "phone_release", "phone_screenshot", "phone_ui_tree", "phone_tap",
         "phone_long_press", "phone_swipe", "phone_type", "phone_key", "phone_app_launch", "phone_app_list" -> ToolKind.PHONE

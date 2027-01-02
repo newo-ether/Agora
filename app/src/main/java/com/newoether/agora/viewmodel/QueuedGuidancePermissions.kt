@@ -1,6 +1,7 @@
 package com.newoether.agora.viewmodel
 
 import com.newoether.agora.data.ShellDeviceConfig
+import com.newoether.agora.tool.AutomationScope
 import com.newoether.agora.tool.SessionToolGroup
 
 /** Keep the selected request configuration while honoring every input's admitted tool access. */
@@ -58,7 +59,9 @@ private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, a
                 subagentRecommendedModel = actions.subagents.subagentRecommendedModel?.takeIf { it in candidates.orEmpty() },
             ),
             ask = actions.ask.copy(askUserEnabled = allowed { it.actions.ask.askUserEnabled }),
-            automationToolsEnabled = allowed { it.actions.automationToolsEnabled },
+            // A queued replay never owns the direct scheduler claim.
+            automationScope = if (!automaticSource && allowed { it.actions.automationScope == AutomationScope.FULL })
+                AutomationScope.FULL else AutomationScope.NONE,
             mcpToolsEnabled = allowed { it.actions.mcpToolsEnabled },
             remoteRevision = actions.remoteRevision?.takeIf { revision ->
                 !automaticSource && restrictions.all { it.actions.remoteRevision == revision }

@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Listar tarefas</string>
     <string name="tool_delete_task">Excluir tarefa</string>
     <string name="tool_start_loop">Iniciar loop</string>
+    <string name="tool_loop_status">Estado do loop</string>
     <string name="tool_stop_loop">Parar loop</string>
     <string name="tool_automation_failed">Falha na ação de automação</string>
     <string name="tool_creating_task">Criando tarefa…</string>

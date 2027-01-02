@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">작업 목록</string>
     <string name="tool_delete_task">작업 삭제</string>
     <string name="tool_start_loop">루프 시작</string>
+    <string name="tool_loop_status">루프 상태</string>
     <string name="tool_stop_loop">루프 중지</string>
     <string name="tool_automation_failed">자동화 작업 실패</string>
     <string name="tool_creating_task">작업 만드는 중…</string>

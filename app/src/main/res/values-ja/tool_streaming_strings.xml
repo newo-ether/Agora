@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">タスク一覧</string>
     <string name="tool_delete_task">タスクを削除</string>
     <string name="tool_start_loop">ループを開始</string>
+    <string name="tool_loop_status">ループの状態</string>
     <string name="tool_stop_loop">ループを停止</string>
     <string name="tool_automation_failed">自動化操作に失敗しました</string>
     <string name="tool_creating_task">タスクを作成中…</string>

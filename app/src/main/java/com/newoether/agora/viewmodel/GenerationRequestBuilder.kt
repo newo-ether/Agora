@@ -1,5 +1,7 @@
 package com.newoether.agora.viewmodel
 
+import com.newoether.agora.tool.AutomationScope
+
 import com.newoether.agora.data.normalizeWebSearchProvider
 import com.newoether.agora.tool.PhoneGrant
 import com.newoether.agora.tool.SubagentGrant
@@ -561,7 +563,8 @@ class GenerationRequestBuilder(
                     subagentRecommendedModel = settings.models.subagentRecommended.value?.takeIf { it in subagentModelIds },
                 ),
                 ask = AskUserGrant(settings.tools.askUserEnabled.state.value, settings.tools.askUserTimeoutMinutes.state.value),
-                automationToolsEnabled = settings.automation.automationToolsEnabled.state.value,
+                automationScope = if (settings.automation.automationToolsEnabled.state.value) AutomationScope.FULL
+                    else AutomationScope.NONE,
                 mcpToolsEnabled = settings.mcp.enabled.state.value,
                 remoteRevision = if ((fromPhone || preview) && !automationCaller && !lowContextModeEnabled)
                     remoteRevision() else null,

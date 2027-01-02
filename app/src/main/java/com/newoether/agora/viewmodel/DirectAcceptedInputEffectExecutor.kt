@@ -284,7 +284,7 @@ internal class DirectAcceptedInputEffectExecutor(
         private suspend fun commitAndLaunch() {
             if (!state.acquireGenerationAdmission(request.uiToken, executionCoordinator)) return
             markStage("resolve-generation-snapshot")
-            val generationSnapshot = request.generationSnapshot
+            val admitted = request.generationSnapshot
                 ?: requestBuilder.captureAdmissionSnapshot(
                     conversationId = request.conversationId,
                     runId = request.runId,
@@ -293,6 +293,7 @@ internal class DirectAcceptedInputEffectExecutor(
                     conversationSettingsOverride = request.creation.newConversationSettings,
                     automationCaller = request.requestKind == "task" || request.requestKind == "loop",
                 )
+            val generationSnapshot = scopeScheduledTurn(admitted, request.requestKind)
             titleGenerationEnabled = generationSnapshot.titleGenerationEnabled
             markStage("commit-message-graph")
             val graphCommit = graphWriter.commit(

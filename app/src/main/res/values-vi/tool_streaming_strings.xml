@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Liệt kê tác vụ</string>
     <string name="tool_delete_task">Xóa tác vụ</string>
     <string name="tool_start_loop">Bắt đầu vòng lặp</string>
+    <string name="tool_loop_status">Trạng thái vòng lặp</string>
     <string name="tool_stop_loop">Dừng vòng lặp</string>
     <string name="tool_automation_failed">Thao tác tự động hóa thất bại</string>
     <string name="tool_creating_task">Đang tạo tác vụ…</string>

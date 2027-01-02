@@ -84,6 +84,7 @@
     <string name="tool_list_tasks">List Tasks</string>
     <string name="tool_delete_task">Delete Task</string>
     <string name="tool_start_loop">Start Loop</string>
+    <string name="tool_loop_status">Loop status</string>
     <string name="tool_stop_loop">Stop Loop</string>
     <string name="tool_automation_failed">Automation action failed</string>
     <string name="tool_creating_task">Creating task…</string>

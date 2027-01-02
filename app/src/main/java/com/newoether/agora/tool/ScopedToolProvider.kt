@@ -30,7 +30,9 @@ internal class ToolProjection<C> private constructor(
         }
         val phone = ToolProjection { tools, identity, _ -> PhoneAccess(tools.actions.phone, identity) }
         val ask = ToolProjection { tools, identity, _ -> AskUserAccess(tools.actions.ask, tools.conversationId, identity) }
-        val automation = ToolProjection { tools, _, _ -> AutomationAccess(tools.actions.automationToolsEnabled, tools.conversationId) }
+        val automation = ToolProjection { tools, _, _ ->
+            AutomationAccess(tools.actions.automationScope, tools.conversationId)
+        }
         val mcp = ToolProjection { tools, _, _ -> McpAccess(tools.actions.mcpToolsEnabled) }
         val subagent = ToolProjection { tools, identity, child ->
             SubagentAccess(tools.actions.subagents, tools.conversationId, identity, child)

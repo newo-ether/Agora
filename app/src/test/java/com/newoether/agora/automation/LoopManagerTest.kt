@@ -205,6 +205,30 @@ class LoopManagerTest {
     }
 
     @Test
+    fun selfStopDoesNotCancelGenerationOrTouchReplacement() = runTest {
+        val manager = manager()
+        val id = "conversation"
+        stored.value = loop(maxCycles = 3)
+        coEvery {
+            engine.runOnceWithAutomationGuardsHeld(id, "Continue.", "OpenAI:model", null, true, any(), "loop")
+        } coAnswers {
+            assertEquals(stored.value to true, manager.readStatus(id, true))
+            assertEquals(LoopManager.StopResult.Stopped, manager.stopLoop(id, selfOnly = true))
+            assertTrue(cancelled.isEmpty())
+            assertEquals(stored.value to true, manager.readStatus(id, false))
+            manager.startLoop(id, 60_000L, "new timer")
+            assertEquals(LoopManager.StopResult.AlreadyStopped, manager.stopLoop(id, selfOnly = true))
+            assertEquals(null, manager.readStatus(id, true).first?.prompt)
+            assertEquals(stored.value to false, manager.readStatus(id, false))
+            TaskExecutionEngine.Result.Success("answer", "still running")
+        }
+        assertTrue(manager.executeByConversationId(id) is LoopManager.ExecutionResult.Superseded)
+        assertTrue(stored.value!!.active)
+        assertEquals("new timer", stored.value!!.prompt)
+        assertEquals(null to false, manager.readStatus(id, true))
+    }
+
+    @Test
     fun stopDuringGenerationCannotBeOverwrittenByStaleCompletion() = runTest {
         stored.value = loop(maxCycles = 5, revision = 10L)
         coEvery {

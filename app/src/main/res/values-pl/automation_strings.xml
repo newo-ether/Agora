@@ -84,6 +84,7 @@
     <string name="tool_list_tasks">Wylistuj zadania</string>
     <string name="tool_delete_task">Usuń zadanie</string>
     <string name="tool_start_loop">Uruchom pętlę</string>
+    <string name="tool_loop_status">Stan pętli</string>
     <string name="tool_stop_loop">Zatrzymaj pętlę</string>
     <string name="tool_automation_failed">Czynność automatyzacji nie powiodła się</string>
     <string name="tool_creating_task">Tworzenie zadania…</string>

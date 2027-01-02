@@ -373,7 +373,7 @@ class TaskExecutionEngine(
                 contextOverride.applyTo(captured, foregroundServiceManagedExternally)
             } else {
                 captured.withExecutionInputs(
-                    captured.context.copy(actions = captured.context.actions.copy(automationToolsEnabled = false)),
+                    captured.context.copy(actions = captured.context.actions.forAutomation(requestKind)),
                     captured.transcription,
                     foregroundServiceManagedExternally,
                 )

@@ -43,7 +43,7 @@ class SubagentMessageQueueTest {
             conversationId = "parent",
             actions = InteractiveToolGrants(
                 subagents = SubagentGrant(subagentToolsEnabled = true),
-                automationToolsEnabled = true,
+                automationScope = com.newoether.agora.tool.AutomationScope.FULL,
             ),
             shell = ShellGrant(shellEnabled = true),
         )

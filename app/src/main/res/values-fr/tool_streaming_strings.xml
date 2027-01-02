@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Lister les tâches</string>
     <string name="tool_delete_task">Supprimer la tâche</string>
     <string name="tool_start_loop">Démarrer la boucle</string>
+    <string name="tool_loop_status">État de la boucle</string>
     <string name="tool_stop_loop">Arrêter la boucle</string>
     <string name="tool_automation_failed">Échec de l’action d’automatisation</string>
     <string name="tool_creating_task">Création de la tâche…</string>

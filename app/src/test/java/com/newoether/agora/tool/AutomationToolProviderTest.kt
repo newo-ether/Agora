@@ -26,16 +26,16 @@ class AutomationToolProviderTest {
     private val provider = AutomationToolProvider(taskManager, loopManager)
     private val enabledContext = AutomationAccess(
         conversationId = "conversation-1",
-        automationToolsEnabled = true,
+        scope = AutomationScope.FULL,
     )
 
     @Test
     fun definitions_areFeatureGatedAndComplete() {
-        assertTrue(provider.definitions(enabledContext.copy(automationToolsEnabled = false)).isEmpty())
+        assertTrue(provider.definitions(enabledContext.copy(scope = AutomationScope.NONE)).isEmpty())
 
         val definitions = provider.definitions(enabledContext)
         assertEquals(
-            setOf("task_create", "task_list", "task_delete", "loop_start", "loop_stop"),
+            setOf("task_create", "task_list", "task_delete", "loop_start", "loop_status", "loop_stop"),
             definitions.map { it.function.name }.toSet(),
         )
         val create = definitions.single { it.function.name == "task_create" }.function
@@ -61,8 +61,43 @@ class AutomationToolProviderTest {
         assertTrue(provider.handles("task_list"))
         assertTrue(provider.handles("task_delete"))
         assertTrue(provider.handles("loop_start"))
+        assertTrue(provider.handles("loop_status"))
         assertTrue(provider.handles("loop_stop"))
         assertFalse(provider.handles("web_search"))
+    }
+
+    @Test
+    fun loopCycleCanOnlyInspectAndStopItsOwnTimer() = runTest {
+        val cycle = enabledContext.copy(scope = AutomationScope.LOOP_ONLY)
+        assertEquals(setOf("loop_status", "loop_stop"), provider.definitions(cycle).map { it.function.name }.toSet())
+        for (name in listOf("task_list", "task_create", "task_delete", "loop_start", "start_loop")) {
+            assertTrue(provider.execute(name, "{}", cycle).startsWith("Error:"))
+        }
+        for (name in listOf("loop_status", "loop_stop")) {
+            assertTrue(provider.execute(name, """{"conversation_id":"other"}""", cycle).startsWith("Error:"))
+            assertTrue(provider.execute(name, "{}", cycle.copy(conversationId = null)).startsWith("Error:"))
+            val off = AutomationToolProvider(taskManager, loopManager) { false }
+            assertTrue(off.execute(name, "{}", cycle).startsWith("Error:"))
+        }
+        coEvery { loopManager.stopLoop("conversation-1", true) } returns LoopManager.StopResult.Stopped
+        assertEquals("stopped", provider.execute("loop_stop", "{}", cycle).json()["status"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun statusDistinguishesMissingWaitingAndFinalCycle() = runTest {
+        val id = "conversation-1"
+        coEvery { loopManager.readStatus(id, false) } returns (null to false)
+        assertEquals("""{"active":false,"running":false}""".json(), provider.execute("loop_status", "{}", enabledContext).json())
+        val row = LoopEntity(conversationId = id, intervalMs = 30_000L, nextFireAt = 123456L,
+            prompt = null, cycleCount = 1, maxCycles = 2, active = true)
+        coEvery { loopManager.readStatus(id, false) } returns (row to false)
+        val waiting = provider.execute("loop_status", "{}", enabledContext).json()
+        assertEquals("123456", waiting["next_fire_at"].toString())
+        assertEquals("Continue.", waiting["prompt"]?.jsonPrimitive?.content)
+        coEvery { loopManager.readStatus(id, true) } returns (row.copy(active = false, cycleCount = 2) to true)
+        val result = provider.execute("loop_status", "{}", enabledContext.copy(scope = AutomationScope.LOOP_ONLY)).json()
+        assertEquals("""{"active":false,"running":true,"interval_seconds":30,"cycle_count":2,"max_cycles":2,"next_fire_at":null,"prompt":"Continue."}""".json(), result)
+        coVerify(exactly = 0) { loopManager.stopLoop(any(), any()) }
     }
 
     @Test
@@ -70,7 +105,7 @@ class AutomationToolProviderTest {
         val result = provider.execute(
             "task_create",
             """{"name":"Morning","prompt":"Summarize","cron":"0 9 * * *"}""",
-            enabledContext.copy(automationToolsEnabled = false),
+            enabledContext.copy(scope = AutomationScope.NONE),
         )
 
         assertTrue(result.startsWith("Error:"))

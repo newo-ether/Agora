@@ -39,7 +39,7 @@ class AutomationToolProvider(
 ) : ScopedToolProvider<AutomationAccess>(ToolProjection.automation) {
 
     override fun definitions(ctx: AutomationAccess): List<ToolDefinition> {
-        if (!ctx.automationToolsEnabled) return emptyList()
+        if (ctx.scope == AutomationScope.NONE) return emptyList()
         return listOf(
             ToolDefinition(
                 function = ToolFunction(
@@ -92,29 +92,39 @@ class AutomationToolProvider(
             ),
             ToolDefinition(
                 function = ToolFunction(
+                    name = LOOP_STATUS,
+                    description = "Check this chat's loop schedule, progress and prompt. Active means future cycles; running includes the final turn.",
+                    parameters = ToolParameters(properties = emptyMap()),
+                ),
+            ),
+            ToolDefinition(
+                function = ToolFunction(
                     name = STOP_LOOP,
                     description = "Stop future cycles in this chat without interrupting the current turn. No confirmation needed.",
                     parameters = ToolParameters(properties = emptyMap()),
                 ),
             ),
-        )
+        ).filter { ctx.scope != AutomationScope.LOOP_ONLY || it.function.name in LOOP_CONTROLS }
     }
 
     override fun handles(name: String): Boolean = BuiltInToolNames.canonical(name) in TOOL_NAMES
 
     override suspend fun execute(name: String, arguments: String, ctx: AutomationAccess): String {
-        if (!ctx.automationToolsEnabled || !isCurrentlyEnabled()) {
+        if (ctx.scope == AutomationScope.NONE || !isCurrentlyEnabled()) {
             return error("Automation tools are disabled")
         }
         if (name !in TOOL_NAMES) return error("Unknown automation tool: $name")
+        if (ctx.scope == AutomationScope.LOOP_ONLY && name !in LOOP_CONTROLS) return error("Tool unavailable in a loop cycle")
 
         return try {
             val args = Json.parseToJsonElement(arguments.ifBlank { "{}" }).jsonObject
+            if (name in LOOP_CONTROLS && args.isNotEmpty()) return error("$name takes no arguments")
             when (BuiltInToolNames.canonical(name)) {
                 CREATE_TASK -> createTask(args)
                 LIST_TASKS -> listTasks()
                 DELETE_TASK -> deleteTask(args)
                 START_LOOP -> startLoop(args, ctx)
+                LOOP_STATUS -> loopStatus(ctx)
                 STOP_LOOP -> stopLoop(ctx)
                 else -> error("Unknown automation tool: $name")
             }
@@ -224,11 +234,28 @@ class AutomationToolProvider(
         }
     }
 
+    private suspend fun loopStatus(ctx: AutomationAccess): String {
+        val id = ctx.conversationId?.takeIf { it.isNotBlank() }
+            ?: return error("loop_status requires a current conversation")
+        val (loop, running) = loopManager.readStatus(id, ctx.scope == AutomationScope.LOOP_ONLY)
+        return buildJsonObject {
+            put("active", loop?.active == true)
+            put("running", running)
+            if (loop != null) {
+                put("interval_seconds", loop.intervalMs / 1_000L)
+                put("cycle_count", loop.cycleCount)
+                put("max_cycles", loop.maxCycles ?: LoopPolicy.DEFAULT_MAX_CYCLES)
+                put("next_fire_at", loop.nextFireAt.takeIf { loop.active && it > 0L })
+                put("prompt", LoopPolicy.promptForExecution(loop.prompt))
+            }
+        }.toString()
+    }
+
     private suspend fun stopLoop(ctx: AutomationAccess): String {
         val conversationId = ctx.conversationId?.takeIf { it.isNotBlank() }
             ?: return error("loop_stop requires a current conversation")
 
-        return when (loopManager.stopLoop(conversationId)) {
+        return when (loopManager.stopLoop(conversationId, ctx.scope == AutomationScope.LOOP_ONLY)) {
             LoopManager.StopResult.Stopped -> stopLoopJson(conversationId, "stopped")
             LoopManager.StopResult.AlreadyStopped -> stopLoopJson(conversationId, "already_stopped")
             LoopManager.StopResult.NotFound -> error("No Loop exists for conversation: $conversationId")
@@ -280,8 +307,10 @@ class AutomationToolProvider(
         const val LIST_TASKS = "task_list"
         const val DELETE_TASK = "task_delete"
         const val START_LOOP = "loop_start"
+        const val LOOP_STATUS = "loop_status"
         const val STOP_LOOP = "loop_stop"
+        val LOOP_CONTROLS = setOf(LOOP_STATUS, STOP_LOOP)
 
-        val TOOL_NAMES = setOf(CREATE_TASK, LIST_TASKS, DELETE_TASK, START_LOOP, STOP_LOOP)
+        val TOOL_NAMES = setOf(CREATE_TASK, LIST_TASKS, DELETE_TASK, START_LOOP) + LOOP_CONTROLS
     }
 }

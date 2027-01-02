@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Listar tareas</string>
     <string name="tool_delete_task">Eliminar tarea</string>
     <string name="tool_start_loop">Iniciar bucle</string>
+    <string name="tool_loop_status">Estado del bucle</string>
     <string name="tool_stop_loop">Detener bucle</string>
     <string name="tool_automation_failed">Falló la acción de automatización</string>
     <string name="tool_creating_task">Creando tarea…</string>

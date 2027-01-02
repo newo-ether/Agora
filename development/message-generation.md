@@ -711,6 +711,18 @@ Preview may list disabled groups so users can restore them. Only the request fil
 disabled groups before authorization. Ignore progress and repeated results after a
 tool's first completion. Cancellation and ownership checks remain active.
 
+### Conversation Loop controls
+
+With automation enabled globally and for this chat, manual turns can use all Task and Loop tools.
+A scheduled Task has no automation tools. A scheduled Loop can only call `loop_status` and
+`loop_stop` for its own occurrence, both in the foreground and headlessly. Do not infer authority
+from message text. Stopping a timer leaves the current turn intact and cannot stop a replacement.
+The empty-object `loop_status` reads this chat only. `active` means future cycles are scheduled;
+`running` includes the last claimed cycle even when `active` is false. `cycle_count` counts claims.
+When present, the timer includes `interval_seconds`, `max_cycles`, the effective `prompt` and
+`next_fire_at` (Unix milliseconds, provisional while running, null when inactive). With no timer,
+return both flags false and no schedule. The composer still shows active timers only.
+
 ### 8.13b Built-in tool name compatibility
 
 Built-in definitions use namespace_action protocol names: the domain comes first and the detail

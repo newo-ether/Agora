@@ -92,10 +92,21 @@ class LoopManager(
     private val _runningConversationIds = MutableStateFlow<Set<String>>(emptySet())
     val runningConversationIds = _runningConversationIds.asStateFlow()
 
-    fun getLoop(conversationId: String): Flow<LoopEntity?> =
-        taskRepository.getLoop(conversationId)
+    private val claims = mutableMapOf<String, LoopEntity>()
 
-    fun loopForConversation(conversationId: String): Flow<LoopEntity?> = getLoop(conversationId)
+    fun loopForConversation(conversationId: String): Flow<LoopEntity?> = taskRepository.getLoop(conversationId)
+
+    internal suspend fun readStatus(conversationId: String, selfOnly: Boolean): Pair<LoopEntity?, Boolean> =
+        stateMutex.withLock {
+            val timer = taskRepository.getLoop(conversationId).first()
+            val claim = claims[conversationId]
+            // A stopped generation may still be finishing after the timer was replaced.
+            if (selfOnly && (claim == null || claim != timer)) {
+                claim?.copy(active = false, nextFireAt = 0L) to (claim != null)
+            } else {
+                timer to (claim != null && timer?.cycleCount == claim.cycleCount)
+            }
+        }
 
     /** Cancels every queued/running occurrence and removes its alarm before graph import. */
     suspend fun cancelAllExecutionsForImport() {
@@ -165,9 +176,10 @@ class LoopManager(
      * generation. When a cycle is in flight the revision bump alone is sufficient, and the running
      * worker is left to finish; the durable state already says inactive, so it schedules nothing.
      */
-    suspend fun stopLoop(conversationId: String): StopResult = stateMutex.withLock {
+    suspend fun stopLoop(conversationId: String, selfOnly: Boolean = false): StopResult = stateMutex.withLock {
         val existing = taskRepository.getLoop(conversationId).first()
             ?: return@withLock StopResult.NotFound
+        if (selfOnly && claims[conversationId] != existing) return@withLock StopResult.AlreadyStopped
         // A generation belonging to this conversation is mid-flight. Cancelling tagged work would
         // terminate it, which Stop must never do.
         val generationInFlight = conversationId in _runningConversationIds.value
@@ -296,12 +308,15 @@ class LoopManager(
                 } else {
                     0L
                 },
-            ).also { taskRepository.upsertLoop(it) }
+            ).also {
+                taskRepository.upsertLoop(it)
+                claims[conversationId] = it
+                _runningConversationIds.update { ids -> ids + conversationId }
+            }
         } ?: return ExecutionResult.Superseded(
             taskRepository.getLoop(conversationId).first()
         )
 
-        _runningConversationIds.update { it + conversationId }
         val generationResult = try {
             engine.runOnceWithAutomationGuardsHeld(
                 conversationId = conversationId,
@@ -319,7 +334,12 @@ class LoopManager(
         } catch (e: CancellationException) {
             throw e
         } finally {
-            _runningConversationIds.update { it - conversationId }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                stateMutex.withLock {
+                    claims.remove(conversationId)
+                    _runningConversationIds.update { it - conversationId }
+                }
+            }
         }
 
         val updated = stateMutex.withLock {

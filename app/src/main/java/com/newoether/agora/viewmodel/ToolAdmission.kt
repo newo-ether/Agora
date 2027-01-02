@@ -2,6 +2,7 @@ package com.newoether.agora.viewmodel
 
 import com.newoether.agora.model.ConversationPlan
 import com.newoether.agora.tool.AskUserGrant
+import com.newoether.agora.tool.AutomationScope
 import com.newoether.agora.tool.HistorySearchAccess
 import com.newoether.agora.tool.ImageGenerationSettings
 import com.newoether.agora.tool.MemoryAccess
@@ -14,10 +15,17 @@ internal data class InteractiveToolGrants(
     val phone: PhoneGrant = PhoneGrant(),
     val subagents: SubagentGrant = SubagentGrant(),
     val ask: AskUserGrant = AskUserGrant(),
-    val automationToolsEnabled: Boolean = false,
+    val automationScope: AutomationScope = AutomationScope.NONE,
     val mcpToolsEnabled: Boolean = false,
     val remoteRevision: String? = null,
-)
+) {
+    val automationToolsEnabled get() = automationScope != AutomationScope.NONE
+
+    fun forAutomation(kind: String) = copy(
+        automationScope = if (automationToolsEnabled && kind == "loop") AutomationScope.LOOP_ONLY else AutomationScope.NONE,
+        remoteRevision = null,
+    )
+}
 
 /** Plan replay is frozen at admission and can be suppressed independently from tool dispatch. */
 internal data class PlanAccess(
@@ -77,11 +85,29 @@ internal class ChildAdmission(
                 goalEnabled = parent.plans.goalEnabled && child.plans.goalEnabled,
                 planAfterCompact = parent.plans.planAfterCompact && child.plans.planAfterCompact,
             ),
-            actions = parent.actions.copy(subagents = SubagentGrant(), remoteRevision = null),
+            actions = parent.actions.copy(
+                subagents = SubagentGrant(), remoteRevision = null,
+                automationScope = if (parent.actions.automationScope == AutomationScope.LOOP_ONLY) AutomationScope.NONE
+                    else parent.actions.automationScope,
+            ),
             history = HistorySearchAccess(child.conversationId, accessPastConversations = false),
         )
         return captured.withExecutionInputs(tools, transcription, managedExternally)
     }
+}
+
+// Scheduled input always takes the direct route, with or without a foreground client.
+internal fun scopeScheduledTurn(snapshot: GenerationAdmissionSnapshot, kind: String): GenerationAdmissionSnapshot {
+    if (kind != "loop" && kind != "task") return snapshot
+    val tools = snapshot.context
+    val compact = snapshot.automaticCompact
+    val compactTools = compact.generationContext
+    return snapshot.copy(
+        context = tools.copy(actions = tools.actions.forAutomation(kind)),
+        automaticCompact = compact.copy(
+            generationContext = compactTools.copy(actions = compactTools.actions.forAutomation(kind)),
+        ),
+    )
 }
 
 internal fun GenerationAdmissionSnapshot.withExecutionInputs(

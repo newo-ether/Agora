@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">列出任務</string>
     <string name="tool_delete_task">刪除任務</string>
     <string name="tool_start_loop">啟動循環</string>
+    <string name="tool_loop_status">循環狀態</string>
     <string name="tool_stop_loop">停止循環</string>
     <string name="tool_automation_failed">自動化操作失敗</string>
     <string name="tool_creating_task">正在建立任務…</string>

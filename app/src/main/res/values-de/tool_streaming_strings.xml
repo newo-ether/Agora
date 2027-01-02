@@ -4,6 +4,7 @@
     <string name="tool_list_tasks">Aufgaben auflisten</string>
     <string name="tool_delete_task">Aufgabe löschen</string>
     <string name="tool_start_loop">Schleife starten</string>
+    <string name="tool_loop_status">Schleifenstatus</string>
     <string name="tool_stop_loop">Schleife stoppen</string>
     <string name="tool_automation_failed">Automatisierungsaktion fehlgeschlagen</string>
     <string name="tool_creating_task">Aufgabe wird erstellt…</string>

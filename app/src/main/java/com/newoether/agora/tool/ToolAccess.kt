@@ -12,7 +12,9 @@ data class MemoryAccess(val accessSavedMemories: Boolean = true, val accessActiv
 
 data class SkillAccess(val skillReadAccess: Boolean = true, val skillModifyAccess: Boolean = true)
 
-data class AutomationAccess(val automationToolsEnabled: Boolean = false, val conversationId: String? = null)
+enum class AutomationScope { NONE, LOOP_ONLY, FULL }
+
+data class AutomationAccess(val scope: AutomationScope = AutomationScope.NONE, val conversationId: String? = null)
 
 data class McpAccess(val mcpToolsEnabled: Boolean = false)
 

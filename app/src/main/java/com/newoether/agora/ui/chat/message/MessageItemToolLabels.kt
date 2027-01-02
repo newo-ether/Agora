@@ -130,6 +130,7 @@ private fun Resources.toolBaseDisplayName(
     ToolKind.TASK_LIST -> getString(R.string.tool_list_tasks)
     ToolKind.TASK_DELETE -> getString(R.string.tool_delete_task)
     ToolKind.LOOP_START -> getString(R.string.tool_start_loop)
+    ToolKind.LOOP_STATUS -> getString(R.string.tool_loop_status)
     ToolKind.LOOP_STOP -> getString(R.string.tool_stop_loop)
     ToolKind.PHONE -> com.newoether.agora.phone.phoneActionLabel(toolName)?.let(::getString)
         ?: fallbackToolDisplayName(toolName)
@@ -329,6 +330,7 @@ private fun Resources.runningSummary(
         R.string.tool_progress_deleting,
     )
     ToolKind.LOOP_START -> getString(R.string.tool_progress_starting)
+    ToolKind.LOOP_STATUS -> getString(R.string.tool_progress_reading)
     ToolKind.LOOP_STOP -> getString(R.string.tool_progress_stopping)
     ToolKind.PHONE -> getString(com.newoether.agora.phone.phoneSummaryLabel(presentation.toolName, completed = false))
     ToolKind.ASK_USER -> getString(R.string.tool_waiting_for_answers)
@@ -676,6 +678,7 @@ private fun Resources.completedSummary(
         R.string.tool_deleted_task_subject,
         R.string.tool_deleted_task,
     )
+    ToolKind.LOOP_STATUS -> getString(R.string.tool_loop_status)
     ToolKind.LOOP_START -> getString(R.string.tool_started_loop)
     ToolKind.LOOP_STOP -> getString(if (presentation.outcome == "already_stopped")
         R.string.tool_loop_already_stopped else R.string.tool_stopped_loop)
@@ -744,6 +747,7 @@ private fun Resources.failedSummary(
         ToolKind.SHELL_LIST, ToolKind.SHELL_JOB_LIST, ToolKind.TASK_LIST ->
             getString(R.string.tool_list_failed_default)
         ToolKind.LOOP_START -> getString(R.string.tool_loop_start_failed)
+        ToolKind.LOOP_STATUS -> getString(R.string.tool_read_failed_default)
         ToolKind.LOOP_STOP -> getString(R.string.tool_loop_stop_failed)
         ToolKind.PHONE -> reason ?: getString(R.string.tool_call_failed)
         ToolKind.ASK_USER -> getString(R.string.tool_ask_user_failed)

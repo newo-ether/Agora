@@ -83,6 +83,7 @@
     <string name="tool_list_tasks">列出任务</string>
     <string name="tool_delete_task">删除任务</string>
     <string name="tool_start_loop">启动循环</string>
+    <string name="tool_loop_status">循环状态</string>
     <string name="tool_stop_loop">停止循环</string>
     <string name="tool_automation_failed">自动化操作失败</string>
     <string name="tool_creating_task">正在创建任务…</string>

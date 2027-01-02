@@ -4,6 +4,7 @@ import com.newoether.agora.tool.TodoToolProvider
 import com.newoether.agora.tool.WebSearchToolProvider
 import com.newoether.agora.tool.ShellToolProvider
 import com.newoether.agora.tool.ToolProjection
+import com.newoether.agora.tool.AutomationScope
 import com.newoether.agora.tool.MemoryAccess
 import com.newoether.agora.tool.SkillAccess
 import com.newoether.agora.tool.SubagentGrant
@@ -24,7 +25,7 @@ class QueuedGuidancePermissionsTest {
         actions = InteractiveToolGrants(
             subagents = SubagentGrant(subagentToolsEnabled = allowed),
             ask = AskUserGrant(askUserEnabled = allowed),
-            automationToolsEnabled = allowed,
+            automationScope = if (allowed) AutomationScope.FULL else AutomationScope.NONE,
             mcpToolsEnabled = allowed,
         ),
         plans = PlanAccess(todoEnabled = allowed),
@@ -63,6 +64,23 @@ class QueuedGuidancePermissionsTest {
         context.imageEnabled, context.actions.ask.askUserEnabled, context.actions.automationToolsEnabled, context.shell.shellEnabled,
         context.actions.mcpToolsEnabled, context.shell.sandboxEnabled, context.shell.sandboxSharedStorageEnabled,
     )
+
+    @Test fun onlyDirectLoopTurnsCanUseSelfControls() {
+        val ordinary = snapshot("model")
+        assertSame(ordinary, scopeScheduledTurn(ordinary, "chat"))
+        val loop = scopeScheduledTurn(ordinary, "loop")
+        for (tools in listOf(loop.context, loop.automaticCompact.generationContext)) {
+            val access = ToolProjection.automation.select(tools, null, null)
+            assertEquals(AutomationScope.LOOP_ONLY, access.scope)
+            assertNull(tools.actions.remoteRevision)
+        }
+        assertFalse(scopeScheduledTurn(ordinary, "task").context.actions.automationToolsEnabled)
+        assertFalse(scopeScheduledTurn(snapshot("off", context(false)), "loop").context.actions.automationToolsEnabled)
+        val replay = narrowQueuedGuidancePermissions(listOf(queued("timer", loop)), ordinary)
+        assertFalse(replay.context.actions.automationToolsEnabled)
+        val child = ChildAdmission(loop.context, loop.transcription).applyTo(ordinary)
+        assertFalse(child.context.actions.automationToolsEnabled)
+    }
 
     @Test fun parentDeniedPermissionsSurviveLaterTypedSnapshotWithoutChangingSelectedConfiguration() {
         val parent = snapshot("Parent:old", context(false), transcription = ImageTranscription())
