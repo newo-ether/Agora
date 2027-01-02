@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Tailcat 位址</string>
+    <string name="tc_private">位址內含連線憑證，請勿分享。</string>
+    <string name="tc_scan">掃描電腦上的邀請，自動辨識區域網路或 Tailcat。</string>
+</resources>

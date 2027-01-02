@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Tailcat-Adresse</string>
+    <string name="tc_private">Die Adresse enthält Zugangsdaten. Nicht weitergeben.</string>
+    <string name="tc_scan">Einladung scannen, um LAN oder Tailcat automatisch zu erkennen.</string>
+</resources>

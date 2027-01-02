@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Địa chỉ Tailcat</string>
+    <string name="tc_private">Địa chỉ chứa thông tin đăng nhập. Không chia sẻ.</string>
+    <string name="tc_scan">Quét lời mời để tự nhận diện LAN hoặc Tailcat.</string>
+</resources>

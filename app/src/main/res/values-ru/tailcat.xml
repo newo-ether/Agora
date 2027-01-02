@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Адрес Tailcat</string>
+    <string name="tc_private">Адрес содержит данные доступа. Не передавайте его.</string>
+    <string name="tc_scan">Сканируйте приглашение для определения локальной сети или Tailcat.</string>
+</resources>

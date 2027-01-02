@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Endereço Tailcat</string>
+    <string name="tc_private">O endereço contém credenciais. Não o compartilhe.</string>
+    <string name="tc_scan">Leia o convite para detectar LAN ou Tailcat.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Tailcat Address</string>
+    <string name="tc_private">This address contains credentials. Keep it private.</string>
+    <string name="tc_scan">Scan the invitation to detect LAN or Tailcat automatically.</string>
+</resources>

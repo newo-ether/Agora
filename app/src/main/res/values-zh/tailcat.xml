@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Tailcat 地址</string>
+    <string name="tc_private">地址内含连接凭据，请勿分享。</string>
+    <string name="tc_scan">扫描电脑上的邀请，自动识别局域网或 Tailcat。</string>
+</resources>

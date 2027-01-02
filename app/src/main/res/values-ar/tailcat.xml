@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">عنوان Tailcat</string>
+    <string name="tc_private">يحتوي العنوان على بيانات اعتماد. لا تشاركه.</string>
+    <string name="tc_scan">امسح الدعوة للتعرف تلقائيًا على الشبكة المحلية أو Tailcat.</string>
+</resources>

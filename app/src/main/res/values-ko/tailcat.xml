@@ -1,0 +1,5 @@
+<resources>
+    <string name="tc_address">Tailcat 주소</string>
+    <string name="tc_private">인증 정보가 포함된 주소입니다. 공유하지 마세요.</string>
+    <string name="tc_scan">초대 코드를 스캔해 LAN 또는 Tailcat을 자동으로 감지합니다.</string>
+</resources>
