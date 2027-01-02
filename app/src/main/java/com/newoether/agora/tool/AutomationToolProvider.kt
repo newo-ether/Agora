@@ -44,7 +44,7 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = CREATE_TASK,
-                    description = "Create an enabled recurring background task. Use only when the user explicitly asks.",
+                    description = "Schedule a recurring background task outside this chat using cron. Only on explicit user request.",
                     parameters = ToolParameters(
                         properties = mapOf(
                             "name" to ToolProperty("string", "Short descriptive task name."),
@@ -60,14 +60,14 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = LIST_TASKS,
-                    description = "List saved background tasks with ids, schedules, enabled state, and next run times.",
+                    description = "List saved tasks with their IDs, schedules, enabled status, and next run times.",
                     parameters = ToolParameters(properties = emptyMap()),
                 ),
             ),
             ToolDefinition(
                 function = ToolFunction(
                     name = DELETE_TASK,
-                    description = "Delete a saved task. Destructive; use only when the user explicitly asks.",
+                    description = "Delete a scheduled task and its run history. Only on explicit user request.",
                     parameters = ToolParameters(
                         properties = mapOf(
                             "id_or_name" to ToolProperty("string", "Exact task id or unique task name."),
@@ -79,7 +79,7 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = START_LOOP,
-                    description = "Start a Loop in the current conversation.",
+                    description = "Run the prompt at intervals in this chat for monitoring or follow-up. Call loop_stop when done.",
                     parameters = ToolParameters(
                         properties = mapOf(
                             "interval_seconds" to ToolProperty("integer", "Seconds between cycles (${LoopPolicy.MIN_INTERVAL_SECONDS}-${LoopPolicy.MAX_INTERVAL_SECONDS}, up to 7 days)."),
@@ -93,7 +93,7 @@ class AutomationToolProvider(
             ToolDefinition(
                 function = ToolFunction(
                     name = STOP_LOOP,
-                    description = "Stop the Loop attached to the current conversation.",
+                    description = "Stop future cycles in this chat without interrupting the current turn. No confirmation needed.",
                     parameters = ToolParameters(properties = emptyMap()),
                 ),
             ),
