@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">靜音麥克風</string>
     <string name="voice_chat_unmute">取消靜音</string>
     <string name="voice_chat_end">結束語音通話</string>
+    <string name="voice_chat_smart_turn_download">正在下載 Smart Turn（8.7 MB），通話已啟用語音偵測</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn 暫時無法使用，通話將繼續使用語音偵測。下次通話時會重試</string>
     <string name="voice_chat_not_ready">請先開啟並設定語音轉文字與文字轉語音</string>
     <string name="voice_chat_start_failed">無法啟動語音通話：%1$s</string>
     <string name="voice_chat_camera_permission_denied">即時相機需要相機權限</string>

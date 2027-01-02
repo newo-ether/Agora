@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Выключить микрофон</string>
     <string name="voice_chat_unmute">Включить микрофон</string>
     <string name="voice_chat_end">Завершить голосовой чат</string>
+    <string name="voice_chat_smart_turn_download">Загружается Smart Turn (8,7 МБ). Обнаружение речи работает.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn недоступен. Обнаружение речи продолжает работать. Повторим попытку при следующем звонке.</string>
     <string name="voice_chat_not_ready">Сначала включите и настройте распознавание и синтез речи</string>
     <string name="voice_chat_start_failed">Не удалось запустить голосовой чат: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Для живой камеры требуется разрешение на доступ к камере</string>

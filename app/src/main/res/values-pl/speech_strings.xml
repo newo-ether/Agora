@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Wycisz mikrofon</string>
     <string name="voice_chat_unmute">Wyłącz wyciszenie mikrofonu</string>
     <string name="voice_chat_end">Zakończ rozmowę głosową</string>
+    <string name="voice_chat_smart_turn_download">Trwa pobieranie Smart Turn (8,7 MB). Wykrywanie mowy jest aktywne.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn jest niedostępny. Wykrywanie mowy pozostaje aktywne. Ponowimy próbę przy następnym połączeniu.</string>
     <string name="voice_chat_not_ready">Najpierw skonfiguruj rozpoznawanie mowy i syntezę mowy</string>
     <string name="voice_chat_start_failed">Nie udało się rozpocząć rozmowy głosowej: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Do kamery na żywo wymagane jest uprawnienie do aparatu</string>

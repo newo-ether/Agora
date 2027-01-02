@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Tắt tiếng micro</string>
     <string name="voice_chat_unmute">Bật tiếng micro</string>
     <string name="voice_chat_end">Kết thúc trò chuyện thoại</string>
+    <string name="voice_chat_smart_turn_download">Đang tải Smart Turn (8,7 MB). Tính năng phát hiện giọng nói vẫn hoạt động.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn không khả dụng. Tính năng phát hiện giọng nói vẫn hoạt động. Sẽ thử lại ở cuộc gọi tiếp theo.</string>
     <string name="voice_chat_not_ready">Hãy bật và cấu hình cả chuyển giọng nói thành văn bản lẫn đọc văn bản trước</string>
     <string name="voice_chat_start_failed">Không thể bắt đầu trò chuyện thoại: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Cần quyền truy cập camera để dùng camera trực tiếp</string>

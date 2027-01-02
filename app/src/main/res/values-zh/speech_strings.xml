@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">静音麦克风</string>
     <string name="voice_chat_unmute">取消静音</string>
     <string name="voice_chat_end">结束语音通话</string>
+    <string name="voice_chat_smart_turn_download">正在下载 Smart Turn（8.7 MB），通话已启用语音检测</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn 暂不可用，通话继续使用语音检测。下次通话时会重试</string>
     <string name="voice_chat_not_ready">请先开启并配置语音转文字与文字转语音</string>
     <string name="voice_chat_start_failed">无法启动语音通话：%1$s</string>
     <string name="voice_chat_camera_permission_denied">实时摄像头需要相机权限</string>

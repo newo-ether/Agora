@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">マイクをミュート</string>
     <string name="voice_chat_unmute">ミュートを解除</string>
     <string name="voice_chat_end">音声チャットを終了</string>
+    <string name="voice_chat_smart_turn_download">Smart Turn（8.7 MB）をダウンロード中です。音声検出は有効です</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn を利用できないため、音声検出を継続します。次回の通話時に再試行します</string>
     <string name="voice_chat_not_ready">音声入力と音声読み上げの両方を有効にして設定してください</string>
     <string name="voice_chat_start_failed">音声チャットを開始できませんでした: %1$s</string>
     <string name="voice_chat_camera_permission_denied">ライブカメラにはカメラの権限が必要です</string>

@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Couper le microphone</string>
     <string name="voice_chat_unmute">Réactiver le microphone</string>
     <string name="voice_chat_end">Quitter le chat vocal</string>
+    <string name="voice_chat_smart_turn_download">Téléchargement de Smart Turn (8,7 Mo). La détection vocale reste active.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn est indisponible. La détection vocale reste active. Nouvel essai au prochain appel.</string>
     <string name="voice_chat_not_ready">Configurez d\'abord la reconnaissance vocale et la synthèse vocale</string>
     <string name="voice_chat_start_failed">Impossible de démarrer le chat vocal : %1$s</string>
     <string name="voice_chat_camera_permission_denied">L\'autorisation de caméra est requise pour la caméra en direct</string>

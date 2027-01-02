@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">كتم الميكروفون</string>
     <string name="voice_chat_unmute">إلغاء كتم الميكروفون</string>
     <string name="voice_chat_end">إنهاء المحادثة الصوتية</string>
+    <string name="voice_chat_smart_turn_download">جارٍ تنزيل Smart Turn ‏(8.7 م.ب). اكتشاف الصوت نشط.</string>
+    <string name="voice_chat_smart_turn_fallback">يتعذر استخدام Smart Turn. سيظل اكتشاف الصوت نشطًا وسنعيد المحاولة في المكالمة التالية.</string>
     <string name="voice_chat_not_ready">قم بتفعيل وإعداد تحويل الكلام إلى نص وتحويل النص إلى كلام أولاً</string>
     <string name="voice_chat_start_failed">فشل بدء المحادثة الصوتية: %1$s</string>
     <string name="voice_chat_camera_permission_denied">يلزم إذن الكاميرا لاستخدام الكاميرا المباشرة</string>

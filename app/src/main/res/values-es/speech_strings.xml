@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Silenciar micrófono</string>
     <string name="voice_chat_unmute">Activar micrófono</string>
     <string name="voice_chat_end">Finalizar chat de voz</string>
+    <string name="voice_chat_smart_turn_download">Descargando Smart Turn (8,7 MB). La detección de voz sigue activa.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn no está disponible. La detección de voz sigue activa. Se reintentará en la próxima llamada.</string>
     <string name="voice_chat_not_ready">Configura primero voz a texto y texto a voz</string>
     <string name="voice_chat_start_failed">No se pudo iniciar el chat de voz: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Se requiere permiso de cámara para la cámara en directo</string>

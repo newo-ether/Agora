@@ -123,6 +123,8 @@
     <string name="voice_chat_mute">Mikrofon stummschalten</string>
     <string name="voice_chat_unmute">Stummschaltung aufheben</string>
     <string name="voice_chat_end">Sprachchat beenden</string>
+    <string name="voice_chat_smart_turn_download">Smart Turn (8,7 MB) wird heruntergeladen. Die Spracherkennung bleibt aktiv.</string>
+    <string name="voice_chat_smart_turn_fallback">Smart Turn ist nicht verfügbar. Die Spracherkennung bleibt aktiv. Neuer Versuch beim nächsten Anruf.</string>
     <string name="voice_chat_not_ready">Richte zuerst Sprache-zu-Text und Text-zu-Sprache ein</string>
     <string name="voice_chat_start_failed">Sprachchat konnte nicht gestartet werden: %1$s</string>
     <string name="voice_chat_camera_permission_denied">Für die Live-Kamera ist die Kameraberechtigung erforderlich</string>
