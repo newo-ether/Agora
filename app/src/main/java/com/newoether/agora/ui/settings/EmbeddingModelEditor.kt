@@ -330,6 +330,7 @@ internal fun EmbeddingModelEditor(
 private fun FieldTitle(text: String) {
     Text(
         text,
+        modifier = Modifier.settingsHeading(),
         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
         color = MaterialTheme.colorScheme.onSurface,
     )

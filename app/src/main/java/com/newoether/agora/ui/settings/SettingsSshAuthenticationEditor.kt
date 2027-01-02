@@ -199,7 +199,7 @@ internal fun SettingsSshAuthenticationEditor(
         (importError ?: saveError)?.let { error ->
             add {
                 SettingsIconContent(Icons.Rounded.Key) {
-                    Text(stringResource(error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(error), modifier = Modifier.settingsHeading(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
         }

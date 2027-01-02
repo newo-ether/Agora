@@ -70,6 +70,7 @@ internal fun SettingsProxyPage(
                             SettingsIconContent(icon = Icons.Rounded.Lan) {
                                 Text(
                                     stringResource(R.string.proxy_type),
+                                    modifier = Modifier.settingsHeading(),
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -168,6 +169,7 @@ private fun ProxyLabeledField(
     Column(modifier = modifier) {
         Text(
             label,
+            modifier = Modifier.settingsHeading(),
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface
         )

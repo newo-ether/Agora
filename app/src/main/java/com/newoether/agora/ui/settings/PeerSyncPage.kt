@@ -195,6 +195,7 @@ private fun PeerJoin(peer: PeerSyncService) {
             SettingsIconContent(Icons.Rounded.Link) {
                 Text(
                     stringResource(R.string.peer_invite),
+                    modifier = Modifier.settingsHeading(),
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                 )

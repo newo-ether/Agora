@@ -305,6 +305,7 @@ private fun McpServerEditor(
                         SettingsIconContent(icon = Icons.Rounded.SwapHoriz) {
                             Text(
                                 stringResource(R.string.mcp_transport),
+                                modifier = Modifier.settingsHeading(),
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = FontWeight.Medium,
                                 ),
@@ -579,7 +580,7 @@ internal fun McpLabeledField(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).settingsHeading(),
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
             )

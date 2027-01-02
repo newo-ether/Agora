@@ -25,11 +25,16 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.annotation.DrawableRes
@@ -133,6 +138,27 @@ internal fun settingsGroupRowShape(index: Int, count: Int): Shape = when {
     else -> RoundedCornerShape(5.dp)
 }
 
+// Columns propagate the first heading center, including when they hold several labeled fields.
+private val HeadingCenter = HorizontalAlignmentLine(::minOf)
+private val HeadingTop = HorizontalAlignmentLine(::minOf)
+
+internal fun Modifier.settingsHeading() = layout { measurable, constraints ->
+    val heading = measurable.measure(constraints)
+    layout(heading.width, heading.height, mapOf(HeadingTop to 0, HeadingCenter to heading.height / 2)) {
+        heading.placeRelative(0, 0)
+    }
+}
+
+// A tall action already leaves space above its centered label. Count that space once.
+private fun Modifier.settingsHeadingInset() = layout { measurable, constraints ->
+    val row = measurable.measure(constraints)
+    val innerTop = row[HeadingTop].takeUnless { it == AlignmentLine.Unspecified } ?: 0
+    val inset = (16.dp.roundToPx() - innerTop).coerceAtLeast(4.dp.roundToPx())
+    layout(row.width, constraints.constrainHeight(row.height + inset)) {
+        row.placeRelative(0, inset)
+    }
+}
+
 /** Shared body for a [SettingsGroup] item with a primary-tinted leading icon and content column. */
 @Composable
 fun SettingsIconContent(
@@ -140,16 +166,25 @@ fun SettingsIconContent(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    val iconSize = 24.dp
+    val iconCenter = with(LocalDensity.current) { iconSize.roundToPx() / 2 }
+    Column(modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().settingsHeadingInset()) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.size(iconSize).alignBy { it.measuredHeight / 2 }
+                    .testTag("settings-leading-icon"),
             )
             Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f), content = content)
+            Column(
+                modifier = Modifier.weight(1f).alignBy {
+                    val center = it[HeadingCenter]
+                    if (center == AlignmentLine.Unspecified) iconCenter else center
+                },
+                content = content,
+            )
         }
     }
 }

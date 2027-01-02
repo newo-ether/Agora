@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.ui.settings.SettingsIconContent
+import com.newoether.agora.ui.settings.settingsHeading
 
 /** A group row whose value is typed in place. Icon-bearing fields use the same leading-icon
  *  content column as the Proxy settings page, so the label and field share its left inset. */
@@ -37,6 +38,7 @@ internal fun TaskLabeledField(
     val fieldContent: @Composable () -> Unit = {
         Text(
             label,
+            modifier = Modifier.settingsHeading(),
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface,
         )

@@ -443,6 +443,7 @@ private fun ProviderConnectionGroup(
                     SettingsIconContent(icon = Icons.Rounded.DataObject) {
                         Text(
                             stringResource(R.string.custom_provider_protocol_label),
+                            modifier = Modifier.settingsHeading(),
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurface,
                         )

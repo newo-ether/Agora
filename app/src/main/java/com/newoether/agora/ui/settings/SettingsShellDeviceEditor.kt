@@ -372,6 +372,7 @@ private fun ShellConnectionGroup(
                 SettingsIconContent(Icons.Rounded.SwapHoriz) {
                     Text(
                         stringResource(R.string.shell_device_type),
+                        modifier = Modifier.settingsHeading(),
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface,
                     )

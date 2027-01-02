@@ -137,6 +137,7 @@ internal fun SettingsWebUiPage(webUi: WebUiController, onBack: () -> Unit) {
                             val urls = running?.let { webUi.accessUrls(it.port, it.https) }.orEmpty()
                             Text(
                                 stringResource(R.string.about_links),
+                                modifier = Modifier.settingsHeading(),
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -168,6 +169,7 @@ internal fun SettingsWebUiPage(webUi: WebUiController, onBack: () -> Unit) {
                         SettingsIconContent(icon = Icons.Rounded.Warning) {
                             Text(
                                 stringResource(R.string.webui_http_warning),
+                                modifier = Modifier.settingsHeading(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -219,6 +221,7 @@ private fun WebUiHttpsGroup(webUi: WebUiController, https: Boolean) {
                     SettingsIconContent(icon = Icons.Rounded.Fingerprint) {
                         Text(
                             stringResource(R.string.webui_certificate_fingerprint),
+                            modifier = Modifier.settingsHeading(),
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -311,6 +314,7 @@ private fun WebUiPortField(port: Int, onPortChange: (Int) -> Unit) {
     SettingsIconContent(icon = Icons.Rounded.Numbers) {
         Text(
             stringResource(R.string.webui_port),
+            modifier = Modifier.settingsHeading(),
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface,
         )

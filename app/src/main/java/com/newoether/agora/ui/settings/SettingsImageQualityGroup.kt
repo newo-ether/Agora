@@ -110,7 +110,7 @@ private fun ImageQualitySlider(
     val titleText = stringResource(title)
     val valueText = format(selected)
     SettingsIconContent(icon = icon) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().settingsHeading(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 titleText,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),

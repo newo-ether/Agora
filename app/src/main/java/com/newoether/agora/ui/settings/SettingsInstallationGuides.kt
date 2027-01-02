@@ -94,6 +94,7 @@ private fun InstallationGuide(conch: Boolean, platform: Int, onPlatform: (Int) -
                         ) {
                             Text(
                                 stringResource(R.string.install_guide_platform),
+                                modifier = Modifier.settingsHeading(),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                             )

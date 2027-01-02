@@ -3,12 +3,16 @@ package com.newoether.agora.ui.settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.*
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.newoether.agora.R
+import com.newoether.agora.ui.components.AgoraDropdownMenu
+import com.newoether.agora.ui.components.AgoraDropdownMenuItem
 
 @Composable
 internal fun TailcatField(
@@ -41,9 +45,9 @@ internal fun TailcatField(
                         Text(options[if (tunnel) 1 else 0])
                         Icon(Icons.Rounded.ArrowDropDown, null)
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    AgoraDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         options.forEachIndexed { index, text ->
-                            DropdownMenuItem(text = { Text(text) }, onClick = {
+                            AgoraDropdownMenuItem(text = { Text(text) }, onClick = {
                                 menu = false
                                 if ((index == 1) != tunnel) {
                                     val next = previous.ifEmpty { if (tunnel) "" else "tc" }
