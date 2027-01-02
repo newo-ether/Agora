@@ -7,7 +7,9 @@ plugins {
 }
 
 import java.util.Properties
+import java.util.zip.ZipFile
 
+val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-2.0.3.aar")
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("local.properties")
 if (keystorePropertiesFile.exists()) {
@@ -120,12 +122,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // The upstream sherpa-onnx static-link AAR ships a stray x86 libonnxruntime.so that
-            // collides with onnxruntime-android during merge (relevant for local development,
-            // which uses the prebuilt AAR via .github/fetch-sherpa-aar.sh; the release build's
-            // source-built AAR from .github/build-sherpa-aar.sh contains no libonnxruntime.so).
-            // Agora only packages arm64-v8a (release) and x86_64 (debug).
-            excludes += "lib/x86/libonnxruntime.so"
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
@@ -181,11 +177,8 @@ dependencies {
     implementation(project(":core:presentation"))
     implementation(project(":data:database"))
     implementation(project(":provider:cloud"))
-    // On-device speech recognition. Prebuilt, git-ignored like jniLibs. The release APK build
-    // compiles this AAR from the pinned sherpa-onnx commit via .github/build-sherpa-aar.sh
-    // (dynamically linked against the onnxruntime-android dependency below); local development
-    // and unit tests fetch the upstream prebuilt AAR via .github/fetch-sherpa-aar.sh.
-    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    // Both ABIs must share the single Maven runtime, including local debug builds.
+    implementation(files(sherpaAar))
     // On-device Smart Turn v3.2 endpoint detection (1.24.4+ avoids Snapdragon SME SIGILL crashes).
     implementation(libs.onnxruntime.android)
     implementation("dev.rikka.shizuku:api:13.1.5")
@@ -251,3 +244,30 @@ tasks.whenTaskAdded {
         enabled = false
     }
 }
+
+// Reject legacy static AARs even when Gradle is run outside the bootstrap scripts.
+val ndkHome = androidComponents.sdkComponents.ndkDirectory
+val verifySharedSherpa = tasks.register("verifySharedSherpa") {
+    inputs.file(sherpaAar)
+    doLast {
+        val bins = ndkHome.get().dir("toolchains/llvm/prebuilt").asFile
+        val reader = bins.listFiles().orEmpty().flatMap { host ->
+            listOf("llvm-readelf", "llvm-readelf.exe").map { host.resolve("bin/$it") }
+        }.first { it.isFile }
+        val remedy = "Rebuild shared Sherpa with .github/build-sherpa-aar.sh or .github/prepare-sherpa.ps1"
+        ZipFile(sherpaAar.asFile).use { archive ->
+            check(archive.entries().asSequence().none { it.name.contains("/libonnxruntime") }) { remedy }
+            for (abi in listOf("arm64-v8a", "x86_64")) {
+                val entry = checkNotNull(archive.getEntry("jni/$abi/libsherpa-onnx-jni.so")) { remedy }
+                val library = temporaryDir.resolve("$abi.so")
+                archive.getInputStream(entry).use { input -> library.outputStream().use { input.copyTo(it) } }
+                val process = ProcessBuilder(reader.path, "-d", library.path).redirectErrorStream(true).start()
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                check(process.waitFor() == 0 && output.lineSequence().any {
+                    "(NEEDED)" in it && "[libonnxruntime.so]" in it
+                }) { "$abi does not link shared ONNX Runtime. $remedy" }
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifySharedSherpa) }

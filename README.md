@@ -173,6 +173,13 @@ bash build-proot.sh
 bash gradlew assembleFdroidRelease
 ```
 
+Local and CI builds use the same pinned Sherpa source and the Microsoft Android ONNX Runtime
+from Maven Central. The legacy static AAR is incompatible. On Linux, run
+`bash .github/fetch-sherpa-aar.sh` to reuse a verified build or rebuild it when the inputs change.
+On Windows, run `pwsh -File .github/prepare-sherpa.ps1` with a Linux SDK in WSL
+(including Android 34 and NDK 28.2.13676358). The first build needs network access.
+The app checks the shared library dependency before building.
+
 The APK goes under `app/build/outputs/apk/fdroid/release/`. Without a release keystore in `local.properties`, Gradle signs the build with the debug key.
 
 [Architecture](ARCHITECTURE.md) · [Development contracts](development/README.md) · [Manual sources](docs/en/) · [Documentation maintenance](development/documentation-maintenance.md)

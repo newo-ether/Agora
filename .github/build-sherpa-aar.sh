@@ -48,7 +48,7 @@ mkdir -p "$WORK"
 
 # ── ONNX Runtime from Maven Central (headers + shared libs) ────────────────
 ORT_AAR="$WORK/onnxruntime-android-$ORT_VERSION.aar"
-if [ ! -f "$ORT_AAR" ]; then
+if ! echo "$ORT_AAR_SHA256  $ORT_AAR" | sha256sum -c --status; then
   curl -fL --retry 5 --retry-all-errors -o "$ORT_AAR" \
     "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ORT_VERSION/onnxruntime-android-$ORT_VERSION.aar"
 fi
@@ -118,6 +118,16 @@ chmod +x "$AAR_PROJ/gradlew"
 
 TARGET="app/libs/sherpa-onnx-$SHERPA_VERSION.aar"
 mkdir -p app/libs
-cp "$AAR_PROJ/sherpa_onnx/build/outputs/aar/sherpa_onnx-release.aar" "$TARGET"
+candidate="$AAR_PROJ/sherpa_onnx/build/outputs/aar/sherpa_onnx-release.aar"
+for abi in $ABIS; do
+  unzip -p "$candidate" "jni/$abi/libsherpa-onnx-jni.so" > "$WORK/check-$abi.so"
+  readelf -d "$WORK/check-$abi.so" | grep -F '(NEEDED)' | grep -F '[libonnxruntime.so]'
+done
+if unzip -Z1 "$candidate" | grep -E '(^|/)libonnxruntime[^/]*[.]so$'; then
+  echo "Sherpa must not bundle the Maven runtime" >&2
+  exit 1
+fi
+cp "$candidate" "$TARGET.new"
+mv -f "$TARGET.new" "$TARGET"
 echo "=== built $TARGET ==="
 sha256sum "$TARGET"

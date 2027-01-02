@@ -18,7 +18,7 @@ jobs:
   test:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,12 +31,14 @@ jobs:
 
       - uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools"
+          packages: "platform-tools ndk;28.2.13676358"
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Fetch sherpa-onnx AAR
-        run: bash ./.github/fetch-sherpa-aar.sh
+      - name: Build shared-runtime Sherpa for tests
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash ./.github/build-sherpa-aar.sh
 
       - name: Restore Robolectric SDKs
         uses: actions/cache/restore@v4

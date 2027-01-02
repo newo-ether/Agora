@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
-# app/libs/*.aar is git-ignored; app/build.gradle.kts links app/libs/sherpa-onnx-2.0.3.aar.
-# Local development and the unit-test job download the upstream prebuilt AAR under that
-# name; the release APK build instead compiles the AAR from source (build-sherpa-aar.sh),
-# as F-Droid does not accept prebuilt binaries.
+# Local bootstrap. CI and F-Droid invoke the source recipe directly.
 set -euo pipefail
-version=2.0.3
-sha256=7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4
-download=$(mktemp)
+cd "$(dirname "$0")/.."
+recipe=.github/build-sherpa-aar.sh
+version=$(sed -n 's/^SHERPA_VERSION="\(.*\)"/\1/p' "$recipe")
 target="app/libs/sherpa-onnx-$version.aar"
-mkdir -p app/libs
-curl -fL --retry 5 --retry-all-errors -o "$download" \
-  "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/sherpa-onnx-static-link-onnxruntime-$version.aar"
-echo "$sha256  $download" | sha256sum -c -
-mv "$download" "$target"
+cache=.build-sherpa-aar
+mkdir -p "$cache" app/libs
+exec 9>"$cache/prepare.lock"
+flock 9
+key=$(sha256sum "$recipe" gradle/libs.versions.toml | sha256sum | cut -d' ' -f1)
+stamp="$cache/local-$key.sha256"
+if [[ -s "$target" && -f "$stamp" ]] && [[ $(sha256sum "$target") == "$(cat "$stamp")" ]]; then
+  echo "Verified cached shared Sherpa $version"
+  exit 0
+fi
+# Use a Linux filesystem even when the app checkout lives on a Windows drive.
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+mkdir "$stage/.github" "$stage/.build-sherpa-aar"
+cp "$recipe" "$stage/.github/"
+for aar in "$cache"/onnxruntime-android-*.aar; do
+  if [[ -f "$aar" ]]; then cp "$aar" "$stage/.build-sherpa-aar/"; fi
+done
+bash "$stage/$recipe"
+cp "$stage/$target" "$target.new"
+mv -f "$target.new" "$target"
+sha256sum "$target" > "$stamp"
