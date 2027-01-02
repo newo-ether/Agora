@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -50,6 +52,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.os.Environment
+import android.widget.Toast
+import java.io.File
 import com.mikepenz.markdown.compose.LocalMarkdownColors
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
 import com.mikepenz.markdown.compose.LocalMarkdownPadding
@@ -348,6 +353,7 @@ internal fun ChatCodeBlockHeader(
     trailingActions: @Composable () -> Unit = {},
 ) = WithUiFontSize {
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
     // Header controls and their popup/dialog roots are not part of the message's text selection.
     DisableSelection {
         Surface(color = containerColor) {
@@ -371,6 +377,14 @@ internal fun ChatCodeBlockHeader(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     actions()
+                    ChatCodeBlockAction(
+                        icon = Icons.Rounded.FileDownload,
+                        label = stringResource(R.string.download),
+                        enabled = enabled,
+                        onClick = {
+                            downloadCodeBlock(context, code, language)
+                        },
+                    )
                     if (showCopy) ChatCodeBlockAction(
                         icon = Icons.Rounded.ContentCopy,
                         label = stringResource(R.string.copy),
@@ -435,4 +449,46 @@ internal fun markdownCodeSourceRange(
     val safeStart = start.coerceIn(0, content.length)
     val safeEnd = endExclusive.coerceIn(safeStart, content.length)
     return safeStart until safeEnd
+}
+
+private fun downloadCodeBlock(context: android.content.Context, code: String, language: String?) {
+    val ext = codeBlockExtension(language)
+    val fileName = "code_${System.currentTimeMillis()}$ext"
+    val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+    if (dir != null) {
+        val file = File(dir, fileName)
+        file.writeText(code)
+        Toast.makeText(context, "Saved to ${file.absolutePath}", Toast.LENGTH_LONG).show()
+    } else {
+        Toast.makeText(context, "Cannot access downloads folder", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun codeBlockExtension(language: String?): String {
+    return when (language?.lowercase()) {
+        "python", "py" -> ".py"
+        "javascript", "js" -> ".js"
+        "typescript", "ts" -> ".ts"
+        "java" -> ".java"
+        "kotlin", "kt" -> ".kt"
+        "c" -> ".c"
+        "cpp", "c++" -> ".cpp"
+        "c#", "csharp" -> ".cs"
+        "go" -> ".go"
+        "rust", "rs" -> ".rs"
+        "ruby", "rb" -> ".rb"
+        "php" -> ".php"
+        "swift" -> ".swift"
+        "json" -> ".json"
+        "xml" -> ".xml"
+        "html" -> ".html"
+        "css" -> ".css"
+        "sql" -> ".sql"
+        "bash", "sh", "shell" -> ".sh"
+        "yaml", "yml" -> ".yml"
+        "markdown", "md" -> ".md"
+        "csv" -> ".csv"
+        "text", "txt" -> ".txt"
+        else -> ".txt"
+    }
 }
