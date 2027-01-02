@@ -142,6 +142,12 @@ internal class RemoteToolStore(
 
     suspend fun awaitReady() = loaded.await()
 
+    // A worker can be the first caller after process startup, before any settings UI exists.
+    suspend fun admittedRevision(): String? {
+        awaitReady()
+        return revision()
+    }
+
     // Keep the former startup suffix for existing receipts. Pairing edits are
     // checked during dispatch and no longer change unrelated receipt owners.
     fun revision(): String? = current.value.takeIf {

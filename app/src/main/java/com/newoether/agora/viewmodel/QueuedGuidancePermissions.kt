@@ -64,7 +64,7 @@ private fun ToolAdmission.narrowPermissions(restrictions: List<ToolAdmission>, a
                 AutomationScope.FULL else AutomationScope.NONE,
             mcpToolsEnabled = allowed { it.actions.mcpToolsEnabled },
             remoteRevision = actions.remoteRevision?.takeIf { revision ->
-                !automaticSource && restrictions.all { it.actions.remoteRevision == revision }
+                restrictions.all { it.actions.remoteRevision == revision }
             },
         ),
         plans = plans.copy(

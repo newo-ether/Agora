@@ -91,8 +91,11 @@ Follow its operation_id with get_operation. Never infer the target from title al
 ## Integration and recovery
 
 Use the ordinary ToolAdmission, provider projection, session tool switch, dispatcher
-and interactive approval paths. Only admit manual local phone conversations.
-Exclude child, Task, Loop, WebUI, delegated, tool-free and low-context passes.
+and interactive approval paths. Local phone chats, scheduled Tasks and Loop cycles use the
+same Remote settings, selected devices and per-action policies. Both foreground and headless
+runs await the local policy snapshot. Never auto-approve Ask when the UI is absent.
+Queued inputs retain Remote only if every captured scope matches; missing admission grants nothing.
+Exclude child, WebUI, delegated, tool-free and low-context passes.
 Revalidate admitted scope, selected pairing, action and live grant. Scope changes
 retire handles. Policy edits retire affected in-flight approvals and write tokens
 without invalidating unrelated operations or receipts. Recheck the original

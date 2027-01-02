@@ -23,7 +23,6 @@ internal data class InteractiveToolGrants(
 
     fun forAutomation(kind: String) = copy(
         automationScope = if (automationToolsEnabled && kind == "loop") AutomationScope.LOOP_ONLY else AutomationScope.NONE,
-        remoteRevision = null,
     )
 }
 

@@ -26,7 +26,7 @@ public class ChatToolBindings(
     val sandboxFactory: SandboxManagerFactory?,
     val additionalToolProviders: () -> List<ScopedToolProvider<*>>,
     val phoneReady: suspend (String) -> Boolean,
-    val remoteRevision: () -> String?,
+    val remoteRevision: suspend () -> String?,
     val onConfirmShellCommand: suspend (String, String, String?, ShellActionDetail?, String) -> Boolean,
 )
 

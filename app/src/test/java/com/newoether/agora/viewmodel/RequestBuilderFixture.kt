@@ -23,6 +23,7 @@ internal class RequestBuilderFixture(
     lowContextModeEnabled: Boolean,
     compactPreserveSystemPrompt: Boolean = false,
     accessActiveMemory: Boolean = true,
+    remoteRevision: suspend () -> String? = { null },
     phoneReady: suspend (String) -> Boolean = { false },
 ) {
     companion object {
@@ -173,6 +174,7 @@ internal class RequestBuilderFixture(
             ragManager = ragManager,
             appContext = appContext,
             phoneReady = phoneReady,
+            remoteRevision = remoteRevision,
         )
     }
 }

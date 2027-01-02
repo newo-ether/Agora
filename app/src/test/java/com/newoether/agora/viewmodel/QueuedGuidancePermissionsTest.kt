@@ -363,6 +363,27 @@ class QueuedGuidancePermissionsTest {
         assertEquals(chosen.conversationId, result.conversationId)
     }
 
+    @Test fun scheduledGuidanceKeepsOnlyMatchingRemoteAdmissions() {
+        fun admitted(revision: String?) = snapshot("model", context().let {
+            it.copy(actions = it.actions.copy(remoteRevision = revision))
+        })
+        val current = admitted("current")
+        for (source in listOf(MessageSource.TASK, MessageSource.LOOP)) {
+            fun merge(earlier: GenerationAdmissionSnapshot?) = narrowQueuedGuidancePermissions(
+                listOf(queued("first", earlier, source), queued("second", current)), current,
+            )
+            val same = merge(current)
+            assertEquals("current", same.context.actions.remoteRevision)
+            assertEquals("current", same.automaticCompact.generationContext.actions.remoteRevision)
+            assertFalse(same.context.actions.automationToolsEnabled)
+            for (row in listOf(null, admitted(null), admitted("old"))) {
+                val result = merge(row)
+                assertNull(result.context.actions.remoteRevision)
+                assertNull(result.automaticCompact.generationContext.actions.remoteRevision)
+            }
+        }
+    }
+
     @Test fun earlierGroupDenialCannotBeRestoredByLaterInputOrCompact() {
         val earlier = snapshot("before", context().copy(
             disabledToolGroups = setOf("todo", "web", "terminal", "unknown-before"),

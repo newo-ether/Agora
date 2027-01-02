@@ -461,6 +461,31 @@ class RemoteToolProviderTest {
         coVerify(exactly = 1) { client.sendReceipt(any(), any(), any(), any()) }
     }
 
+    @Test fun scheduledCallsUseTheSameRouterAndLivePolicyAsPhoneChat() = runTest {
+        start(backgroundScope)
+        val executor = com.newoether.agora.viewmodel.GenerationToolExecutor.forTest(listOf(provider))
+        for (kind in listOf("task", "loop")) {
+            val grant = InteractiveToolGrants(remoteRevision = store.revision()).forAutomation(kind)
+            val tools = ToolAdmission(conversationId = effect.conversationId, actions = grant)
+            assertEquals(setOf(RemoteToolCatalog.SEARCH, RemoteToolCatalog.CALL),
+                executor.definitions(tools).map { it.function.name }.toSet())
+            assertTrue(executor.definitions(tools.copy(disabledToolGroups = setOf("remote"))).isEmpty())
+            assertTrue(executor.minimalDefinitions(tools).isEmpty())
+            ctx = com.newoether.agora.tool.ToolProjection.remote.select(tools, effect.copy(runId = kind), null)
+            browse()
+            enabled = false
+            call("list_devices", error = "disabled")
+            enabled = true
+        }
+        answer = { false }
+        call("send_message", sendArgs(), "confirmation_denied")
+        assertEquals(1, prompts.size)
+        coVerify(exactly = 0) { client.sendReceipt(any(), any(), any(), any()) }
+        assertTrue(store.save(store.state.value, settings.copy(enabled = false)))
+        assertTrue(provider.definitions(ctx).isEmpty())
+        call("list_devices", error = "disabled")
+    }
+
     @Test fun noImplicitGrantsAndOptionalCrossRunDiscovery() = runTest {
         start(backgroundScope)
         assertEquals(2, provider.definitions(ctx).size)
@@ -584,7 +609,7 @@ class RemoteToolProviderTest {
         val updated = current.settings.copy(enabled = true, deviceKeys = setOf("pair"), read = RemotePolicy.ASK)
         assertTrue(migrated.save(current, updated))
         val restored = RemoteToolStore(file, connections, backgroundScope)
-        restored.awaitReady()
+        assertEquals(migrated.revision(), restored.admittedRevision())
         assertEquals(updated, restored.state.value.settings)
         assertNotNull(restored.revision())
         assertFalse("grants" in file.readText())

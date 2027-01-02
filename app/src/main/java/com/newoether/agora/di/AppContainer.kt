@@ -349,6 +349,16 @@ class AppContainer(
     // Drives a full generation with no ViewModel/UI, reusing the shared generation
     // singletons above. Background Task/Loop runners call its runOnce(...).
 
+    // Resolve lazily: the automation and subagent providers themselves depend on the engine.
+    private fun additionalChatTools() = listOfNotNull(
+        if (PHONE_USE_SUPPORTED) phoneUse.provider else null,
+        automationToolProvider,
+        subagentToolProvider,
+        mcpToolProvider,
+        remoteToolProvider,
+        com.newoether.agora.tool.AskUserToolProvider(askUserController),
+    )
+
     val taskExecutionEngine: TaskExecutionEngine by lazy {
         TaskExecutionEngine(
             application = application,
@@ -364,17 +374,10 @@ class AppContainer(
             executionCoordinator = conversationExecutionCoordinator,
             shellConfirmation = shellConfirmationController,
             automationExecutionGate = automationExecutionGate,
-            mcpToolProvider = mcpToolProvider,
-            askUser = askUserController,
+            remoteRevision = remoteToolStore::admittedRevision,
             generationRegistry = conversationStateRegistry,
             pauseConversationLoop = { conversationId -> loopManager.stopLoop(conversationId) },
-            additionalTools = {
-                listOfNotNull(
-                    automationToolProvider,
-                    subagentToolProvider,
-                    if (PHONE_USE_SUPPORTED) phoneUse.provider else null,
-                )
-            },
+            additionalTools = ::additionalChatTools,
             phoneReady = { PHONE_USE_SUPPORTED && phoneUse.readiness(it) },
         )
     }
@@ -444,7 +447,7 @@ class AppContainer(
         )
     }
 
-    /** Scheduled contexts disable this provider; delegated contexts inherit the parent's switch. */
+    /** Task and Loop callers narrow this group independently of their Remote settings. */
     val automationToolProvider: AutomationToolProvider by lazy {
         AutomationToolProvider(taskManager, loopManager, { settingsManager.systemPromptStore.systemPrompts.first() }) {
             settingsManager.automation.automationToolsEnabled.first()
@@ -481,26 +484,8 @@ class AppContainer(
                 memoryManager = memoryManager,
                 skillManager = skillManager,
                 sandboxFactory = sandboxManagerFactory,
-                additionalToolProviders = run {
-                    // Capture the same process owners now; build the list and Ask User wrapper lazily.
-                    val phone = if (PHONE_USE_SUPPORTED) phoneUse.provider else null
-                    val automation = automationToolProvider
-                    val subagent = subagentToolProvider
-                    val mcp = mcpToolProvider
-                    val remote = remoteToolProvider
-                    val askUser = askUserController
-                    return@run {
-                        listOfNotNull(
-                            phone,
-                            automation,
-                            subagent,
-                            mcp,
-                            remote,
-                            com.newoether.agora.tool.AskUserToolProvider(askUser),
-                        )
-                    }
-                },
-                remoteRevision = remoteToolStore::revision,
+                additionalToolProviders = ::additionalChatTools,
+                remoteRevision = remoteToolStore::admittedRevision,
                 phoneReady = { PHONE_USE_SUPPORTED && phoneUse.readiness(it) },
                 onConfirmShellCommand = { server, summary, conversationId, detail, description ->
                     shellConfirmationController.confirm(server, summary, conversationId, detail, description)

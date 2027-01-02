@@ -60,7 +60,7 @@ class GenerationRequestBuilder(
     private val ragManager: RagManager,
     private val appContext: Context,
     private val phoneReady: suspend (String) -> Boolean = { false },
-    private val remoteRevision: () -> String? = { null },
+    private val remoteRevision: suspend () -> String? = { null },
 ) {
     private val voicePrompt = java.util.concurrent.atomic.AtomicReference<((String) -> String?)?>()
 
@@ -566,7 +566,7 @@ class GenerationRequestBuilder(
                 automationScope = if (settings.automation.automationToolsEnabled.state.value) AutomationScope.FULL
                     else AutomationScope.NONE,
                 mcpToolsEnabled = settings.mcp.enabled.state.value,
-                remoteRevision = if ((fromPhone || preview) && !automationCaller && !lowContextModeEnabled)
+                remoteRevision = if ((fromPhone || automationCaller || preview) && !lowContextModeEnabled)
                     remoteRevision() else null,
             ),
             plans = PlanAccess(

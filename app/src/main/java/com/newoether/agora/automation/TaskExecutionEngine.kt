@@ -21,7 +21,6 @@ import com.newoether.agora.model.RunStatus
 import com.newoether.agora.sandbox.SandboxManagerFactory
 import com.newoether.agora.util.DebugLog
 import com.newoether.agora.viewmodel.AutomaticCompactContinuationRequest
-import com.newoether.agora.viewmodel.AskUserController
 import com.newoether.agora.viewmodel.BoundRunGenerationRequest
 import com.newoether.agora.viewmodel.AcceptedInputGraphWriter
 import com.newoether.agora.viewmodel.ConversationTitleGenerator
@@ -38,8 +37,6 @@ import com.newoether.agora.viewmodel.RunFinalizationEffectCoordinator
 import com.newoether.agora.viewmodel.ShellConfirmationController
 import com.newoether.agora.viewmodel.fallbackConversationTitle
 import com.newoether.agora.viewmodel.toUiChatMessage
-import com.newoether.agora.tool.AskUserToolProvider
-import com.newoether.agora.tool.McpToolProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
@@ -76,15 +73,14 @@ class TaskExecutionEngine(
     private val appScope: CoroutineScope,
     private val executionCoordinator: ConversationExecutionCoordinator,
     shellConfirmation: ShellConfirmationController,
-    mcpToolProvider: McpToolProvider,
-    askUser: AskUserController,
+    remoteRevision: suspend () -> String?,
     private val generationRegistry: ConversationStateRegistry,
     private val automationExecutionGate: AutomationExecutionGate = AutomationExecutionGate(),
     private val automationWakeLockOwner: AutomationWakeLockOwner =
         AutomationWakeLockOwner(appContext),
     private val pauseConversationLoop: suspend (String) -> Unit = {},
-    private val additionalTools: () -> List<com.newoether.agora.tool.ScopedToolProvider<*>> = { emptyList() },
-    private val phoneReady: suspend (String) -> Boolean = { false },
+    private val additionalTools: () -> List<com.newoether.agora.tool.ScopedToolProvider<*>>,
+    phoneReady: suspend (String) -> Boolean = { false },
 ) {
     sealed interface Result {
         data class Success(val modelMessageId: String, val text: String) : Result
@@ -152,6 +148,19 @@ class TaskExecutionEngine(
         scope = appScope,
         emitSnackbar = {},
     )
+    // Reuse the builder, never a permission snapshot. Each occurrence reads the current policy.
+    private val requestBuilder = GenerationRequestBuilder(
+        phoneReady = phoneReady,
+        remoteRevision = remoteRevision,
+        settings = settings,
+        convRepo = convRepo,
+        memoryManager = memoryManager,
+        skillManager = skillManager,
+        providerRegistry = providerRegistry,
+        ragManager = ragManager,
+        appContext = appContext,
+    )
+
     private val stopFinalizer = GenerationFinalizer(convRepo, ragManager::indexMessageForRag)
     internal suspend fun stopConversationAndAwait(conversationId: String) {
         val state = generationRegistry.get(conversationId) ?: return
@@ -194,7 +203,7 @@ class TaskExecutionEngine(
         sandboxFactory = sandboxFactory,
         // A background run can ask the user too: the question surfaces in the chat screen's
         // interaction bar, or as a notification while that screen is not showing.
-        additionalToolProviders = listOf(mcpToolProvider, AskUserToolProvider(askUser)) + additionalTools(),
+        additionalToolProviders = additionalTools(),
         notificationOptions = { settings.notifications.options.value },
         customProviders = { settings.providers.customProviders.value },
         generatingConversationIds = {
@@ -345,17 +354,7 @@ class TaskExecutionEngine(
                 return Result.Failure("Provider not configured: $providerName")
             }
 
-            val builder = GenerationRequestBuilder(
-                phoneReady = phoneReady,
-                settings = settings,
-                convRepo = convRepo,
-                memoryManager = memoryManager,
-                skillManager = skillManager,
-                providerRegistry = providerRegistry,
-                ragManager = ragManager,
-                appContext = appContext,
-            )
-            val captured = builder.captureAdmissionSnapshot(
+            val captured = requestBuilder.captureAdmissionSnapshot(
                 taskProviders = directory,
                 conversationId = conversationId,
                 runId = runId,

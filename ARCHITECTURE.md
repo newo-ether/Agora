@@ -39,7 +39,8 @@ AppContainer owns process-scoped dependencies. Foreground-open automation bridge
 controller and joins the exact generation Job. Headless automation enters the same direct-only
 conversation mailbox and accepted-input graph transaction, while `TaskExecutionEngine` remains a
 bounded adapter for headless request building, Provider-effect execution, and the external
-body of mailbox-approved Compact effects.
+body of mailbox-approved Compact effects. Both routes use the same process-owned Remote
+provider and snapshot its loaded device scope at admission. Remote checks live policy at dispatch.
 
 The project uses manual dependency injection through `di/AppContainer.kt`. Shared
 providers, repositories, automation coordinators, and the local inference engine are

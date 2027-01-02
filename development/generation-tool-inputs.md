@@ -100,7 +100,7 @@ Compact removes tool grants. Preserve Context retains declarations and refuses e
 | `automationToolsEnabled` | Automation preference | AutomationToolProvider and session group | Session permissions |
 | `foregroundServiceManagedExternally` | Task execution owner | GenerationAdmissionSnapshot.managedExternally and AutomaticCompactConfig | Worker ownership reaches GenerationManager separately from grants |
 | `shellEnabled` | Conversation or default switch | ShellToolDefinitions and image references | Linked switch, live grant checks |
-| `remoteRevision` | Local phone admission and [Remote scope](remote-tools.md) revision | RemoteToolProvider and session group | Current policy, chat switch, discovery, pairing, binding and native capabilities. Never inherited by children or automation |
+| `remoteRevision` | Local phone, Task or Loop admission and [Remote scope](remote-tools.md) revision | RemoteToolProvider and session group | Current policy, chat switch, pairing, binding and native capabilities. Children do not inherit access. Queued snapshots must agree. |
 | `mcpToolsEnabled` | MCP preference | McpToolProvider and session group | Registry checks the current server and tool after permission |
 | `shellDevices` | Enabled entries captured at admission | ShellGrant | Require an exact unique current match before use |
 | `sandboxEnabled` | Sandbox setting | Shell backends and image reference handling | Require installed local backend |
